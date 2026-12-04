@@ -1,0 +1,41 @@
+name: Daily Drop Scheduled Jobs
+
+on:
+  schedule:
+    # 8:00 AM IST (02:30 UTC) — Fetch & curate candidate stories
+    - cron: "30 2 * * *"
+    # 9:00 AM IST (03:30 UTC) — Publish scheduled drops & trigger push notifications
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Job to trigger manually"
+        required: true
+        default: "fetch"
+        type: choice
+        options:
+          - fetch
+          - publish
+
+jobs:
+  trigger-agent-fetch:
+    if: github.event.schedule == '30 2 * * *' || github.event.inputs.action == 'fetch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger AI Agent Fetch
+        run: |
+          curl -fsS -X POST "${{ secrets.AGENT_SERVICE_URL }}/agents/run" \
+            -H "Content-Type: application/json" \
+            -H "X-ADMIN-API-KEY: ${{ secrets.ADMIN_API_KEY }}" \
+            -d '{"agent": "all"}'
+
+  trigger-daily-publish:
+    if: github.event.schedule == '30 3 * * *' || github.event.inputs.action == 'publish'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish Scheduled Drops
+        run: |
+          curl -fsS -X POST "${{ secrets.AGENT_SERVICE_URL }}/drops/publish-scheduled" \
+            -H "Content-Type: application/json" \
+            -H "X-ADMIN-API-KEY: ${{ secrets.ADMIN_API_KEY }}"
+
