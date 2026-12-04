@@ -147,6 +147,7 @@ export function MobileShell({
 
               <Link
                 href="/settings"
+                prefetch
                 aria-label="Open Settings and Options"
                 title="Options & Settings"
                 className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition ${

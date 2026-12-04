@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { signIn, signOut } from "next-auth/react";
+import { signIn, signOut, useSession } from "next-auth/react";
 import {
   ArrowLeft,
   Bell,
@@ -27,12 +27,10 @@ import {
   type ImageQualityOption,
   type TextSizeOption,
 } from "@/components/settings/preferences-provider";
+import { isAdminEmail } from "@/lib/auth/admin-policy";
 import type { ConfiguredOAuthProviders } from "@/lib/auth/options";
-import type { Profile } from "@/types/database";
 
 interface OptionsClientProps {
-  profile: Profile | null;
-  isAdmin: boolean;
   configuredProviders: ConfiguredOAuthProviders;
 }
 
@@ -78,11 +76,17 @@ function LinkedInBadge() {
   );
 }
 
-export function OptionsClient({
-  profile,
-  isAdmin,
-  configuredProviders,
-}: OptionsClientProps) {
+export function OptionsClient({ configuredProviders }: OptionsClientProps) {
+  const { data: session } = useSession();
+  const sessionEmail = session?.user?.email?.toLowerCase() ?? null;
+  const profile = sessionEmail
+    ? {
+        email: sessionEmail,
+        display_name: session?.user?.name || sessionEmail.split("@")[0],
+        avatar_url: session?.user?.image ?? null,
+      }
+    : null;
+  const isAdmin = Boolean(sessionEmail && isAdminEmail(sessionEmail));
   const { preferences, updatePreferences } = usePreferences();
   const [sharedCopied, setSharedCopied] = useState(false);
   const [notifHint, setNotifHint] = useState<string | null>(null);

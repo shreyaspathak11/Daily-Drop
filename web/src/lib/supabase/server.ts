@@ -52,6 +52,19 @@ export function createServiceSupabaseClient() {
 }
 
 export async function getCurrentUserProfile(): Promise<Profile | null> {
+  if (!isSupabaseConfigured()) {
+    return null;
+  }
+
+  // Skip remote Supabase Auth round-trip when no Supabase auth cookie is present
+  const cookieStore = await cookies();
+  const hasSupabaseAuthCookie = cookieStore
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
+  if (!hasSupabaseAuthCookie) {
+    return null;
+  }
+
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
     return null;

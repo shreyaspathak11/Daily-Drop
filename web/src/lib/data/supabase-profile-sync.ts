@@ -5,6 +5,8 @@ import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import type { Profile, UserRole } from "@/types/database";
 
 let cachedSchemaReady: { ready: boolean; checkedAt: number } | null = null;
+const profileCache = new Map<string, { profile: Profile; cachedAt: number }>();
+const PROFILE_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export async function isSupabaseSchemaReady(): Promise<boolean> {
   if (!isSupabaseConfigured()) {
@@ -45,6 +47,17 @@ export async function upsertProfileToStorage(input: {
   const displayName = input.displayName.trim() || email.split("@")[0];
   const role: UserRole = isAdminEmail(email) ? "admin" : "member";
 
+  const cached = profileCache.get(email);
+  if (
+    cached &&
+    Date.now() - cached.cachedAt < PROFILE_CACHE_TTL_MS &&
+    cached.profile.display_name === displayName &&
+    cached.profile.avatar_url === input.avatarUrl &&
+    cached.profile.role === role
+  ) {
+    return cached.profile;
+  }
+
   if (await isSupabaseSchemaReady()) {
     const supabase = createServiceSupabaseClient();
     if (supabase) {
@@ -63,7 +76,9 @@ export async function upsertProfileToStorage(input: {
         .single();
 
       if (!error && data) {
-        return data as Profile;
+        const synced = data as Profile;
+        profileCache.set(email, { profile: synced, cachedAt: Date.now() });
+        return synced;
       }
     }
   }
