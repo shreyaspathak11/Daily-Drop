@@ -96,11 +96,11 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                     Row(
                       children: [
                         Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
+                          width: 32,
+                          height: 32,
+                          decoration: const BoxDecoration(
                             gradient: DailyDropColors.brandGradient,
-                            borderRadius: BorderRadius.circular(9),
+                            shape: BoxShape.circle,
                           ),
                           child: const Icon(
                             LucideIcons.headphones,
@@ -673,11 +673,11 @@ class AudioMiniPlayerBar extends ConsumerWidget {
         child: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
+              width: 36,
+              height: 36,
+              decoration: const BoxDecoration(
                 gradient: DailyDropColors.brandGradient,
-                borderRadius: BorderRadius.circular(11),
+                shape: BoxShape.circle,
               ),
               child: const Icon(
                 LucideIcons.headphones,

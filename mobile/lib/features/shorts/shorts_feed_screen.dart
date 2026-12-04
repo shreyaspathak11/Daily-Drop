@@ -132,12 +132,11 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                     },
                     child: Row(
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(9),
+                        ClipOval(
                           child: Image.asset(
                             'assets/images/logo.png',
-                            width: 28,
-                            height: 28,
+                            width: 30,
+                            height: 30,
                             fit: BoxFit.cover,
                           ),
                         ),

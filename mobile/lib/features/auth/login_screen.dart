@@ -91,14 +91,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       );
     }
 
-    final outerBg = palette.isLight ? const Color(0xFFF3F6FB) : palette.background;
-    final cardBg = palette.isLight ? const Color(0xFFFFFFFF) : palette.surface;
-
     return Scaffold(
-      backgroundColor: outerBg,
+      backgroundColor: palette.background,
       body: Stack(
         children: [
-          // Subtle architectural dotted grid across the full viewport
+          // Edge-to-edge subtle architectural dotted grid across the full screen
           Positioned.fill(
             child: CustomPaint(
               painter: _DotMatrixBackdropPainter(isLight: palette.isLight),
@@ -110,30 +107,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               builder: (context, constraints) {
                 return SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - 30,
+                      minHeight: constraints.maxHeight,
                     ),
                     child: IntrinsicHeight(
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(32),
-                          border: Border.all(
-                            color: palette.border.withValues(alpha: 0.9),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF0F172A).withValues(
-                                alpha: palette.isLight ? 0.05 : 0.35,
-                              ),
-                              blurRadius: 32,
-                              offset: const Offset(0, 12),
-                            ),
-                          ],
-                        ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(26, 16, 26, 28),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -147,8 +127,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     context.pop();
                                   },
                                   child: Container(
-                                    width: 38,
-                                    height: 38,
+                                    width: 40,
+                                    height: 40,
                                     decoration: BoxDecoration(
                                       color: palette.surface,
                                       shape: BoxShape.circle,
@@ -156,7 +136,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ),
                                     child: Icon(
                                       LucideIcons.arrowLeft,
-                                      size: 17,
+                                      size: 18,
                                       color: palette.textPrimary,
                                     ),
                                   ),
@@ -165,28 +145,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                             const Spacer(flex: 2),
 
-                            // Glowing Daily Drop Emblem
+                            // Fully Rounded Daily Drop Emblem
                             Center(
                               child: Container(
                                 padding: const EdgeInsets.all(3.5),
                                 decoration: BoxDecoration(
                                   gradient: DailyDropColors.brandGradient,
-                                  borderRadius: BorderRadius.circular(22),
+                                  shape: BoxShape.circle,
                                   boxShadow: [
                                     BoxShadow(
                                       color: DailyDropColors.electricSky
-                                          .withValues(alpha: 0.28),
-                                      blurRadius: 24,
+                                          .withValues(alpha: 0.30),
+                                      blurRadius: 26,
                                       offset: const Offset(0, 10),
                                     ),
                                   ],
                                 ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(18.5),
+                                child: ClipOval(
                                   child: Image.asset(
                                     'assets/images/logo.png',
-                                    width: 64,
-                                    height: 64,
+                                    width: 72,
+                                    height: 72,
                                     fit: BoxFit.cover,
                                   ),
                                 ),
@@ -202,7 +181,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                             const SizedBox(height: 22),
 
-                            // Monospace Feature Pill Badge
+                            // Feature Pill Badge
                             Center(
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
@@ -219,7 +198,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   'REACT  ·  SQUAD CHAT  ·  DROP LINKS',
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w700,
                                     letterSpacing: 1.0,
                                     color: palette.isLight
                                         ? const Color(0xFF3B5BDB)
@@ -239,7 +218,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               textAlign: TextAlign.center,
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 32,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
                                 height: 1.12,
                                 letterSpacing: -0.8,
                                 color: palette.textPrimary,
@@ -268,7 +247,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             const SizedBox(height: 24),
 
                             if (user != null) ...[
-                              // Signed-in Profile Card
                               Container(
                                 padding: const EdgeInsets.all(16),
                                 decoration: BoxDecoration(
@@ -348,8 +326,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 label: 'Continue with Google',
                                 isPrimaryGradient: true,
                                 leadingBadge: Container(
-                                  width: 34,
-                                  height: 34,
+                                  width: 36,
+                                  height: 36,
                                   decoration: const BoxDecoration(
                                     color: Colors.white,
                                     shape: BoxShape.circle,
@@ -368,14 +346,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   .fadeIn(delay: 140.ms, duration: 280.ms)
                                   .slideY(begin: 0.08, end: 0),
 
-                              const SizedBox(height: 13),
+                              const SizedBox(height: 14),
 
                               // Secondary Pill: Continue with GitHub
                               _PillOAuthButton(
                                 label: 'Continue with GitHub',
                                 leadingBadge: Container(
-                                  width: 34,
-                                  height: 34,
+                                  width: 36,
+                                  height: 36,
                                   decoration: BoxDecoration(
                                     color: palette.isLight
                                         ? const Color(0xFFF1F5F9)
@@ -400,14 +378,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   .fadeIn(delay: 180.ms, duration: 280.ms)
                                   .slideY(begin: 0.08, end: 0),
 
-                              const SizedBox(height: 13),
+                              const SizedBox(height: 14),
 
                               // Secondary Pill: Continue with LinkedIn
                               _PillOAuthButton(
                                 label: 'Continue with LinkedIn',
                                 leadingBadge: Container(
-                                  width: 34,
-                                  height: 34,
+                                  width: 36,
+                                  height: 36,
                                   decoration: BoxDecoration(
                                     color: palette.isLight
                                         ? const Color(0xFFF1F5F9)
@@ -454,7 +432,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ],
 
                               const Spacer(flex: 2),
-                              const SizedBox(height: 22),
+                              const SizedBox(height: 24),
 
                               // Hairline Divider: OR BROWSE AS GUEST
                               Row(
@@ -494,13 +472,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               Material(
                                 color: palette.isLight
                                     ? const Color(0xFFF8FAFC)
-                                    : palette.elevated,
+                                    : palette.surface,
                                 borderRadius: BorderRadius.circular(999),
                                 child: InkWell(
                                   onTap: _skipForNow,
                                   borderRadius: BorderRadius.circular(999),
                                   child: Container(
-                                    height: 56,
+                                    height: 58,
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(999),
                                       border: Border.all(color: palette.border),
@@ -594,7 +572,7 @@ class _PillOAuthButton extends StatelessWidget {
             : null,
         color: isPrimaryGradient
             ? null
-            : (palette.isLight ? Colors.white : palette.background),
+            : (palette.isLight ? Colors.white : palette.surface),
         borderRadius: BorderRadius.circular(999),
         border: isPrimaryGradient ? null : Border.all(color: palette.border),
         boxShadow: isPrimaryGradient
@@ -622,13 +600,13 @@ class _PillOAuthButton extends StatelessWidget {
           onTap: isLoading ? null : onTap,
           borderRadius: BorderRadius.circular(999),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 11),
             child: Stack(
               alignment: Alignment.center,
               children: [
                 Align(alignment: Alignment.centerLeft, child: leadingBadge),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 44),
                   child: Text(
                     label,
                     maxLines: 1,
@@ -787,17 +765,17 @@ class _LinkedInLogoMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 20,
-      height: 20,
+      width: 22,
+      height: 22,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: const Color(0xFF0A66C2),
-        borderRadius: BorderRadius.circular(4.5),
+      decoration: const BoxDecoration(
+        color: Color(0xFF0A66C2),
+        shape: BoxShape.circle,
       ),
       child: Text(
         'in',
         style: GoogleFonts.plusJakartaSans(
-          fontSize: 12,
+          fontSize: 11.5,
           fontWeight: FontWeight.w800,
           height: 1.0,
           color: Colors.white,
@@ -816,10 +794,10 @@ class _DotMatrixBackdropPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final dotPaint = Paint()
       ..color = (isLight ? const Color(0xFF64748B) : Colors.white)
-          .withValues(alpha: isLight ? 0.14 : 0.07);
-    const spacing = 22.0;
-    for (double y = 12; y < size.height; y += spacing) {
-      for (double x = 12; x < size.width; x += spacing) {
+          .withValues(alpha: isLight ? 0.11 : 0.06);
+    const spacing = 24.0;
+    for (double y = 14; y < size.height; y += spacing) {
+      for (double x = 14; x < size.width; x += spacing) {
         canvas.drawCircle(Offset(x, y), 1.0, dotPaint);
       }
     }

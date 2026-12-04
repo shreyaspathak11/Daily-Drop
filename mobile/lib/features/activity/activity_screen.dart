@@ -177,13 +177,12 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Container(
-                                        width: 36,
-                                        height: 36,
+                                        width: 38,
+                                        height: 38,
                                         alignment: Alignment.center,
                                         decoration: BoxDecoration(
                                           color: palette.accentSoft,
-                                          borderRadius:
-                                              BorderRadius.circular(12),
+                                          shape: BoxShape.circle,
                                         ),
                                         child: item.type == 'reaction'
                                             ? Text(
