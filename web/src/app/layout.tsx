@@ -78,7 +78,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B1120",
+  themeColor: "#FFFFFF",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -93,9 +93,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${jetbrainsMono.variable} dark`}
+      data-theme="light"
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-dvh bg-[#0B1120] font-sans text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-100">
+      <body className="min-h-dvh bg-[#F1F5F9] font-sans text-slate-900 antialiased selection:bg-blue-500/20 selection:text-blue-900">
         <AuthProvider>
           <PreferencesProvider>
             <PwaRegistrar />

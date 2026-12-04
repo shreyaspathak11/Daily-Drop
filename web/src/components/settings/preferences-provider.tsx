@@ -14,7 +14,7 @@ export interface UserPreferences {
 }
 
 const DEFAULT_PREFERENCES: UserPreferences = {
-  theme: "dark",
+  theme: "light",
   textSize: "medium",
   imageQuality: "hd",
   audioSpeed: 1,
@@ -87,4 +87,3 @@ export function PreferencesProvider({
 export function usePreferences() {
   return useContext(PreferencesContext);
 }
-
