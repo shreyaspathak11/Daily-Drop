@@ -9,6 +9,20 @@ import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/data/preferences_provider.dart';
 import 'package:daily_drop/features/audio_briefing/audio_controller.dart';
 
+class _LyricLine {
+  const _LyricLine({
+    required this.segmentIndex,
+    required this.text,
+    required this.charStart,
+    required this.charEnd,
+  });
+
+  final int segmentIndex;
+  final String text;
+  final int charStart;
+  final int charEnd;
+}
+
 class AudioBriefingSheet extends ConsumerStatefulWidget {
   const AudioBriefingSheet({
     super.key,
@@ -30,9 +44,81 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
     color3: DailyDropColors.signalGreen,
   );
 
+  final Map<int, GlobalKey> _lineKeys = {};
+  int _lastScrolledLine = -1;
+
+  static final RegExp _sentenceSplitter = RegExp(r'[^.!?]+(?:[.!?]+|$)');
+
   String _formatSpeed(double speed) {
     if (speed == speed.roundToDouble()) return '${speed.toInt()}x';
     return '${speed}x';
+  }
+
+  /// Merges all story scripts into one continuous YouTube Music-style lyric stream.
+  List<_LyricLine> _buildMergedLyrics(List<AudioSegment> segments) {
+    final lines = <_LyricLine>[];
+    for (var sIdx = 0; sIdx < segments.length; sIdx++) {
+      final raw = segments[sIdx].scriptText;
+      final matches = _sentenceSplitter.allMatches(raw);
+      for (final m in matches) {
+        final piece = m.group(0)?.trim() ?? '';
+        if (piece.isEmpty) continue;
+        final leadingSpaces = (m.group(0) ?? '').indexOf(piece);
+        final start = m.start + (leadingSpaces > 0 ? leadingSpaces : 0);
+        final end = start + piece.length;
+        lines.add(
+          _LyricLine(
+            segmentIndex: sIdx,
+            text: piece,
+            charStart: start,
+            charEnd: end,
+          ),
+        );
+      }
+    }
+    return lines;
+  }
+
+  int _findActiveLineIndex(
+    List<_LyricLine> lines,
+    AudioBriefingState state,
+  ) {
+    if (lines.isEmpty) return -1;
+    var firstInSegment = -1;
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      if (line.segmentIndex != state.activeIndex) continue;
+      if (firstInSegment == -1) firstInSegment = i;
+      if (state.wordStart >= line.charStart && state.wordStart < line.charEnd) {
+        return i;
+      }
+    }
+    if (firstInSegment != -1) {
+      // If TTS progressed past the last sentence of this segment, hold on its last line
+      if (state.wordStart > 0) {
+        for (var i = lines.length - 1; i >= 0; i--) {
+          if (lines[i].segmentIndex == state.activeIndex) return i;
+        }
+      }
+      return firstInSegment;
+    }
+    return 0;
+  }
+
+  void _autoScrollToLine(int activeLineIndex) {
+    if (activeLineIndex < 0 || activeLineIndex == _lastScrolledLine) return;
+    _lastScrolledLine = activeLineIndex;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _lineKeys[activeLineIndex]?.currentContext;
+      if (ctx != null && mounted) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutCubic,
+          alignment: 0.34,
+        );
+      }
+    });
   }
 
   @override
@@ -46,10 +132,14 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
     _siriController.amplitude = state.isPlaying ? 0.85 : 0.08;
     _siriController.speed = state.isPlaying ? 0.18 : 0.04;
 
+    final lyricLines = _buildMergedLyrics(state.segments);
+    final activeLineIdx = _findActiveLineIndex(lyricLines, state);
+    _autoScrollToLine(activeLineIdx);
+
     return DraggableScrollableSheet(
-      initialChildSize: isSingle ? 0.68 : 0.76,
-      minChildSize: 0.48,
-      maxChildSize: 0.90,
+      initialChildSize: isSingle ? 0.72 : 0.82,
+      minChildSize: 0.50,
+      maxChildSize: 0.92,
       expand: false,
       builder: (context, scrollController) {
         return Container(
@@ -71,9 +161,9 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                 ),
               ),
 
-              // Minimal Header: clean icon + Top News / Audio + close icon
+              // Minimal Header
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 10, 12),
+                padding: const EdgeInsets.fromLTRB(20, 4, 10, 10),
                 child: Row(
                   children: [
                     Icon(
@@ -103,14 +193,14 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                 ),
               ),
 
-              // Clean Audio Stage (Waveform + Title)
+              // Compact Waveform & Current Headline Stage
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                   decoration: BoxDecoration(
                     color: const Color(0xFF0A101F),
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: palette.isLight
                           ? Colors.transparent
@@ -122,12 +212,12 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                       SiriWaveform.ios9(
                         controller: _siriController,
                         options: const IOS9SiriWaveformOptions(
-                          height: 62,
+                          height: 48,
                           width: double.infinity,
                           showSupportBar: false,
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 6),
                       if (current != null)
                         Text(
                           current.title,
@@ -135,9 +225,9 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: AppFonts.display(
-                            size: 15.5,
+                            size: 14.5,
                             weight: FontWeight.w700,
-                            height: 1.28,
+                            height: 1.26,
                             color: Colors.white,
                           ),
                         ),
@@ -146,46 +236,96 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                 ),
               ),
 
-              // Clean Live Subtitles Area (single focused story subtitle)
+              // ONE MERGED YOUTUBE MUSIC-STYLE LIVE LYRICS FLOW
               Expanded(
-                child: SingleChildScrollView(
-                  controller: scrollController,
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
-                  child: current == null
-                      ? Center(
-                          child: Text(
-                            'No audio queued.',
-                            style: AppFonts.body(
-                              size: 14,
-                              color: palette.textMuted,
-                            ),
+                child: lyricLines.isEmpty
+                    ? Center(
+                        child: Text(
+                          state.isOptimizingScript
+                              ? 'Preparing audio...'
+                              : 'No audio queued.',
+                          style: AppFonts.body(
+                            size: 14,
+                            color: palette.textMuted,
                           ),
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (state.isOptimizingScript)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: Text(
-                                  'Preparing audio...',
-                                  style: AppFonts.label(
-                                    size: 11.5,
-                                    color: palette.textMuted,
-                                    letterSpacing: 0.2,
+                        ),
+                      )
+                    : ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: [0.0, 0.12, 0.86, 1.0],
+                          colors: [
+                            Colors.transparent,
+                            Colors.white,
+                            Colors.white,
+                            Colors.transparent,
+                          ],
+                        ).createShader(bounds),
+                        blendMode: BlendMode.dstIn,
+                        child: ListView.builder(
+                          controller: scrollController,
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(24, 34, 24, 96),
+                          itemCount: lyricLines.length,
+                          itemBuilder: (context, index) {
+                            final line = lyricLines[index];
+                            final isCurrentLine = index == activeLineIdx;
+                            final isPast =
+                                activeLineIdx >= 0 && index < activeLineIdx;
+                            final lineKey = _lineKeys.putIfAbsent(
+                              index,
+                              () => GlobalKey(),
+                            );
+
+                            final localStart =
+                                (state.wordStart - line.charStart)
+                                    .clamp(0, line.text.length);
+                            final localEnd =
+                                (state.wordEnd - line.charStart)
+                                    .clamp(0, line.text.length);
+
+                            return GestureDetector(
+                              key: lineKey,
+                              onTap: () {
+                                MotionCurves.tapTick();
+                                controller.speakIndex(line.segmentIndex);
+                              },
+                              behavior: HitTestBehavior.opaque,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                child: AnimatedDefaultTextStyle(
+                                  duration: const Duration(milliseconds: 260),
+                                  curve: Curves.easeOutCubic,
+                                  style: AppFonts.display(
+                                    size: isCurrentLine ? 21 : 18.5,
+                                    weight: isCurrentLine
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    height: 1.42,
+                                    letterSpacing: -0.35,
+                                    color: isCurrentLine
+                                        ? palette.textPrimary
+                                        : palette.textMuted.withValues(
+                                            alpha: isPast ? 0.34 : 0.48,
+                                          ),
+                                  ),
+                                  child: _LyricLineText(
+                                    text: line.text,
+                                    highlightWord:
+                                        isCurrentLine && state.isPlaying,
+                                    wordStart: localStart,
+                                    wordEnd: localEnd,
+                                    accentColor: palette.accent,
                                   ),
                                 ),
                               ),
-                            _HighlightedSubtitleText(
-                              text: current.scriptText,
-                              isActive: state.isPlaying,
-                              wordStart: state.wordStart,
-                              wordEnd: state.wordEnd,
-                            ),
-                          ],
+                            );
+                          },
                         ),
-                ),
+                      ),
               ),
 
               // Minimal Clean Transport Bar
@@ -208,7 +348,6 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Speed pill
                     GestureDetector(
                       onTap: () async {
                         MotionCurves.tapTick();
@@ -231,7 +370,6 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                       ),
                     ),
 
-                    // Center controls
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -291,22 +429,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                       ],
                     ),
 
-                    // Subtle spacer / quiet counter only for Top News
-                    SizedBox(
-                      width: 48,
-                      child: isSingle
-                          ? const SizedBox.shrink()
-                          : Text(
-                              '${state.activeIndex + 1}/${state.segments.length}',
-                              textAlign: TextAlign.right,
-                              style: AppFonts.label(
-                                size: 12,
-                                weight: FontWeight.w600,
-                                color: palette.textMuted,
-                                letterSpacing: 0,
-                              ),
-                            ),
-                    ),
+                    const SizedBox(width: 48),
                   ],
                 ),
               ),
@@ -318,30 +441,25 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
   }
 }
 
-class _HighlightedSubtitleText extends StatelessWidget {
-  const _HighlightedSubtitleText({
+class _LyricLineText extends StatelessWidget {
+  const _LyricLineText({
     required this.text,
-    required this.isActive,
+    required this.highlightWord,
     required this.wordStart,
     required this.wordEnd,
+    required this.accentColor,
   });
 
   final String text;
-  final bool isActive;
+  final bool highlightWord;
   final int wordStart;
   final int wordEnd;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final baseStyle = AppFonts.body(
-      size: 16.5,
-      height: 1.65,
-      weight: FontWeight.w500,
-      color: isActive ? palette.textSecondary : palette.textPrimary,
-    );
-
-    if (!isActive ||
+    final baseStyle = DefaultTextStyle.of(context).style;
+    if (!highlightWord ||
         wordEnd <= wordStart ||
         wordStart < 0 ||
         wordEnd > text.length) {
@@ -352,16 +470,10 @@ class _HighlightedSubtitleText extends StatelessWidget {
       text: TextSpan(
         style: baseStyle,
         children: [
-          TextSpan(
-            text: text.substring(0, wordStart),
-            style: baseStyle.copyWith(color: palette.textPrimary),
-          ),
+          TextSpan(text: text.substring(0, wordStart)),
           TextSpan(
             text: text.substring(wordStart, wordEnd),
-            style: baseStyle.copyWith(
-              fontWeight: FontWeight.w700,
-              color: palette.accent,
-            ),
+            style: baseStyle.copyWith(color: accentColor),
           ),
           TextSpan(text: text.substring(wordEnd)),
         ],
@@ -370,7 +482,7 @@ class _HighlightedSubtitleText extends StatelessWidget {
   }
 }
 
-/// Sleek, minimal Spotify/Apple-style mini-player bar shown when audio plays in background.
+/// Sleek, minimal mini-player bar shown when audio plays in background.
 class AudioMiniPlayerBar extends ConsumerWidget {
   const AudioMiniPlayerBar({
     super.key,
