@@ -49,7 +49,7 @@ const SLIDES: SlideItem[] = [
     badge: "COMMUNITY POWERED",
     title: "Contribute to Today's News",
     description:
-      "Spotted an exciting AI tool, paper, or tech story? Submit the link right from the app — once verified, it gets published as a Short for everyone.",
+      "Spotted an exciting AI tool, paper, or tech story? Submit the link right from the app, once verified, it gets published as a Short for everyone.",
     darkAccent: "from-amber-500/25 via-[#0D162B] to-cyan-500/30",
     lightAccent: "from-amber-100 via-white to-sky-100",
   },
@@ -58,7 +58,7 @@ const SLIDES: SlideItem[] = [
     badge: "REAL-TIME DISCUSSION",
     title: "React & Discuss Live",
     description:
-      "Sign in with Google, GitHub, or LinkedIn to react on stories, join Squad Chat, and even dictate comments with your voice.",
+      "Sign in to react on shorts, join community chats, and share your insights.",
     darkAccent: "from-emerald-500/30 via-[#0D162B] to-cyan-500/30",
     lightAccent: "from-emerald-100 via-white to-sky-100",
   },
