@@ -448,28 +448,28 @@ export function FeedClient({
               </span>
             </div>
           ) : !hasMore ? (
-            <div className="flex h-full snap-start snap-always items-center justify-center p-4">
-              <div
-                className={`flex w-full max-w-[360px] flex-col items-center rounded-3xl border px-6 py-10 text-center ${
-                  isLight
-                    ? "border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.08)]"
-                    : isAmoled
-                    ? "border-white/10 bg-[#090C14]"
-                    : "border-white/[0.08] bg-[#111B30]"
-                }`}
-              >
+            <div
+              className={`flex h-full w-full snap-start snap-always flex-col items-center justify-center px-8 text-center ${
+                isLight
+                  ? "bg-white text-slate-900"
+                  : isAmoled
+                  ? "bg-black text-slate-100"
+                  : "bg-[#0B1120] text-slate-100"
+              }`}
+            >
+              <div className="flex w-full max-w-[320px] flex-col items-center">
                 <div
-                  className={`flex h-12 w-12 items-center justify-center rounded-full ${
+                  className={`flex h-14 w-14 items-center justify-center rounded-full ${
                     isLight
                       ? "bg-emerald-50 text-emerald-600"
                       : "bg-emerald-500/15 text-emerald-400"
                   }`}
                 >
-                  <CheckCircle2 className="h-6 w-6" />
+                  <CheckCircle2 className="h-7 w-7" />
                 </div>
 
                 <h3
-                  className={`mt-4 text-lg font-bold tracking-tight ${
+                  className={`mt-5 text-xl font-bold tracking-tight ${
                     isLight ? "text-slate-900" : "text-white"
                   }`}
                 >
@@ -477,7 +477,7 @@ export function FeedClient({
                 </h3>
 
                 <p
-                  className={`mt-1.5 text-xs leading-relaxed ${
+                  className={`mt-2 text-xs leading-relaxed ${
                     isLight ? "text-slate-500" : "text-slate-400"
                   }`}
                 >
@@ -489,7 +489,7 @@ export function FeedClient({
                   onClick={() =>
                     deckRef.current?.scrollTo({ top: 0, behavior: "smooth" })
                   }
-                  className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-xs font-extrabold tracking-wide transition hover:brightness-110 active:scale-[0.99] ${
+                  className={`mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3.5 text-xs font-extrabold tracking-wide transition hover:brightness-110 active:scale-[0.99] ${
                     isLight
                       ? "bg-blue-600 text-white shadow-sm"
                       : "cta-gradient text-slate-950 shadow-glow"
@@ -503,7 +503,7 @@ export function FeedClient({
                   type="button"
                   disabled={refreshing}
                   onClick={() => void handleRefreshLatest()}
-                  className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-semibold transition ${
+                  className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-semibold transition ${
                     isLight
                       ? "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
                       : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-200"

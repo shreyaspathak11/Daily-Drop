@@ -140,24 +140,24 @@ export function ShortsNewsCard({
   return (
     <div
       data-drop-id={drop.id}
-      className="flex h-full w-full shrink-0 snap-start snap-always flex-col px-3 pb-3 pt-2.5"
+      className="flex h-full w-full shrink-0 snap-start snap-always flex-col"
     >
       <article
-        className={`flex h-full w-full flex-col overflow-hidden rounded-[22px] border transition-colors ${
+        className={`flex h-full w-full flex-col overflow-hidden transition-colors ${
           isLight
-            ? "border-slate-200 bg-white text-slate-900 shadow-[0_10px_28px_rgba(15,23,42,0.08)]"
+            ? "bg-white text-slate-900"
             : isAmoled
-            ? "border-white/15 bg-[#090C14] text-slate-100 shadow-[0_14px_38px_rgba(0,0,0,0.85)]"
-            : "border-white/[0.09] bg-[#111B30] text-slate-100 shadow-[0_14px_38px_rgba(2,6,23,0.65)]"
+            ? "bg-black text-slate-100"
+            : "bg-[#0B1120] text-slate-100"
         }`}
       >
-        {/* 1. UNCROPPED HERO ARTICLE PICTURE (respects HD / Standard / Data Saver setting) */}
+        {/* 1. FULL-BLEED HERO ARTICLE MEDIA (edge-to-edge like Reels) */}
         <div
           className={`relative w-full shrink-0 overflow-hidden ${
             preferences.imageQuality === "text-only"
               ? "h-28"
-              : "aspect-[16/9]"
-          } ${isLight ? "bg-slate-900" : "bg-[#0A1020]"}`}
+              : "h-[38%] min-h-[190px] max-h-[280px]"
+          } ${isLight ? "bg-slate-900" : "bg-[#070C17]"}`}
         >
           {showImage ? (
             <>
@@ -211,12 +211,12 @@ export function ShortsNewsCard({
 
           {/* Subtle bottom gradient vignette */}
           <div
-            className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-gradient-to-t to-transparent ${
+            className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 h-12 bg-gradient-to-t to-transparent ${
               isLight
                 ? "from-white"
                 : isAmoled
-                ? "from-[#090C14]"
-                : "from-[#111B30]"
+                ? "from-black"
+                : "from-[#0B1120]"
             }`}
           />
 
@@ -426,10 +426,10 @@ export function ShortsNewsCard({
         <div
           className={`relative shrink-0 overflow-hidden border-t px-4 py-3 ${
             isLight
-              ? "border-slate-200 bg-slate-100"
+              ? "border-slate-200 bg-slate-50"
               : isAmoled
-              ? "border-white/10 bg-[#101522]"
-              : "border-white/[0.08] bg-[#16233E]"
+              ? "border-white/10 bg-[#0A0D16]"
+              : "border-white/[0.08] bg-[#111B30]"
           }`}
         >
           {showImage && !isLight && (
