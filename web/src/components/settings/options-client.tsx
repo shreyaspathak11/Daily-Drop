@@ -21,6 +21,7 @@ import {
   Type,
 } from "lucide-react";
 
+import { InstallAppSettingsRow } from "@/components/pwa/install-app-prompt";
 import {
   usePreferences,
   type AppTheme,
@@ -515,6 +516,8 @@ export function OptionsClient({ configuredProviders }: OptionsClientProps) {
 
         {/* Secondary Links Section (Inshorts bottom options rows) */}
         <div className="py-1">
+          <InstallAppSettingsRow isLight={isLight} subTextColor={subTextColor} />
+
           <button
             type="button"
             onClick={() => void handleShareApp()}

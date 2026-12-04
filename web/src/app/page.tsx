@@ -13,21 +13,27 @@ export const dynamic = "force-dynamic";
 const LINK_PREVIEW_BOT_RE =
   /whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|slackbot|discordbot|telegrambot|applebot|googlebot|bingbot|preview|crawler/i;
 
-export default async function HomeFeedPage() {
-  const [cookieStore, headerStore, profile] = await Promise.all([
+export default async function HomeFeedPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ source?: string }>;
+}) {
+  const [cookieStore, headerStore, params, profile] = await Promise.all([
     cookies(),
     headers(),
+    searchParams,
     getActiveProfile(),
   ]);
 
   const userAgent = headerStore.get("user-agent") || "";
   const isLinkPreviewBot = LINK_PREVIEW_BOT_RE.test(userAgent);
+  const isPwaStartCheck = params?.source === "pwa";
   const hasOnboarded = cookieStore.get("dd_onboarded")?.value === "1";
   const hasSeenAuth = cookieStore.get("dd_auth_seen")?.value === "1";
 
   // 3-step entry flow for human visitors: 1. Onboarding -> 2. Auth (/login) -> 3. Shorts Feed (/)
-  // Let link-preview scrapers (WhatsApp, LinkedIn, X, Slack) receive 200 OK directly on /
-  if (!profile && !isLinkPreviewBot) {
+  // Let link-preview scrapers & PWA start_url checks receive 200 OK directly on /
+  if (!profile && !isLinkPreviewBot && !isPwaStartCheck) {
     if (!hasOnboarded) {
       redirect("/onboarding");
     }

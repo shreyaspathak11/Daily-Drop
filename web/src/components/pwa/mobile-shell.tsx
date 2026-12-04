@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { AppSplashScreen } from "@/components/pwa/app-splash-screen";
+import { InstallAppHeaderButton } from "@/components/pwa/install-app-prompt";
 import { usePreferences } from "@/components/settings/preferences-provider";
 
 interface MobileShellProps {
@@ -92,6 +93,7 @@ export function MobileShell({
             </Link>
 
             <div className="flex items-center gap-2">
+              <InstallAppHeaderButton isLight={isLight} />
               {isAdmin && (
                 <Link
                   href="/admin"
