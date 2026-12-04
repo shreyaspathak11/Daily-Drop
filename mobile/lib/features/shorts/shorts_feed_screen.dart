@@ -476,33 +476,47 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
 
                   // Clean Center Circular Drop Action
                   Expanded(
-                    child: Center(
-                      child: GestureDetector(
-                        onTap: () {
-                          MotionCurves.impactLight();
-                          context.push('/submit');
-                        },
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            gradient: DailyDropColors.brandGradient,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: DailyDropColors.neuralIndigo
-                                    .withValues(alpha: 0.28),
-                                blurRadius: 14,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
+                    child: GestureDetector(
+                      onTap: () {
+                        MotionCurves.impactLight();
+                        context.push('/submit');
+                      },
+                      behavior: HitTestBehavior.opaque,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              gradient: DailyDropColors.brandGradient,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: DailyDropColors.neuralIndigo
+                                      .withValues(alpha: 0.28),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              LucideIcons.plus,
+                              size: 17,
+                              color: Colors.white,
+                            ),
                           ),
-                          child: const Icon(
-                            LucideIcons.plus,
-                            size: 20,
-                            color: Colors.white,
+                          const SizedBox(height: 3),
+                          Text(
+                            'Drop',
+                            style: AppFonts.label(
+                              size: 11,
+                              weight: FontWeight.w600,
+                              color: palette.textPrimary,
+                              letterSpacing: 0,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
