@@ -337,12 +337,8 @@ class _ShortReelPageState extends State<ShortReelPage> {
           ),
 
           // 3. SINGLE UNIFIED CLEAN FOOTER (Reactions + Chat + Read Full Story)
-          Container(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-            decoration: BoxDecoration(
-              color: palette.background,
-              border: Border(top: BorderSide(color: palette.border.withValues(alpha: 0.7))),
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
             child: Row(
               children: [
                 // Compact Reactions

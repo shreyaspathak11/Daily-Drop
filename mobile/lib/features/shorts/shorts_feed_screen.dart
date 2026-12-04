@@ -417,137 +417,133 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
               ),
             ),
 
-            // FLOATING CAPSULE BOTTOM DOCK
-            Padding(
+            // SLEEK FLUSH NATIVE BOTTOM NAVIGATION BAR
+            Container(
               padding: EdgeInsets.fromLTRB(
-                22,
-                4,
-                22,
-                10 + MediaQuery.paddingOf(context).bottom,
+                24,
+                8,
+                24,
+                8 + MediaQuery.paddingOf(context).bottom,
               ),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
+              decoration: BoxDecoration(
+                color: palette.background,
+                border: Border(
+                  top: BorderSide(
+                    color: palette.border.withValues(alpha: 0.75),
+                    width: 0.8,
+                  ),
                 ),
-                decoration: BoxDecoration(
-                  color: palette.isLight ? Colors.white : palette.surface,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: palette.border),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0F172A).withValues(
-                        alpha: palette.isLight ? 0.06 : 0.35,
-                      ),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: _scrollToTop,
-                        behavior: HitTestBehavior.opaque,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              LucideIcons.layoutGrid,
-                              size: 17,
+              ),
+              child: Row(
+                children: [
+                  // Feed (Active)
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: _scrollToTop,
+                      behavior: HitTestBehavior.opaque,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.accentSoft,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Icon(
+                              LucideIcons.layers,
+                              size: 19,
                               color: palette.accent,
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Feed',
-                              style: AppFonts.label(
-                                size: 12.5,
-                                weight: FontWeight.w700,
-                                color: palette.accent,
-                                letterSpacing: 0,
-                              ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'Feed',
+                            style: AppFonts.label(
+                              size: 11,
+                              weight: FontWeight.w700,
+                              color: palette.accent,
+                              letterSpacing: 0,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                    GestureDetector(
-                      onTap: () {
-                        MotionCurves.impactLight();
-                        context.push('/submit');
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: DailyDropColors.brandGradient,
-                          borderRadius: BorderRadius.circular(999),
-                          boxShadow: [
-                            BoxShadow(
-                              color: DailyDropColors.neuralIndigo
-                                  .withValues(alpha: 0.32),
-                              blurRadius: 16,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              LucideIcons.plus,
-                              size: 15,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'Drop',
-                              style: AppFonts.label(
-                                size: 13,
-                                weight: FontWeight.w700,
-                                color: Colors.white,
-                                letterSpacing: 0,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Expanded(
+                  ),
+
+                  // Clean Center Circular Drop Action
+                  Expanded(
+                    child: Center(
                       child: GestureDetector(
                         onTap: () {
-                          MotionCurves.tapTick();
-                          context.push('/activity');
+                          MotionCurves.impactLight();
+                          context.push('/submit');
                         },
-                        behavior: HitTestBehavior.opaque,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              LucideIcons.users,
-                              size: 17,
-                              color: palette.textMuted,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Activity',
-                              style: AppFonts.label(
-                                size: 12.5,
-                                weight: FontWeight.w600,
-                                color: palette.textMuted,
-                                letterSpacing: 0,
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            gradient: DailyDropColors.brandGradient,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: DailyDropColors.neuralIndigo
+                                    .withValues(alpha: 0.28),
+                                blurRadius: 14,
+                                offset: const Offset(0, 4),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
+                          child: const Icon(
+                            LucideIcons.plus,
+                            size: 20,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+
+                  // Activity
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        MotionCurves.tapTick();
+                        context.push('/activity');
+                      },
+                      behavior: HitTestBehavior.opaque,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 5,
+                            ),
+                            child: Icon(
+                              LucideIcons.activity,
+                              size: 19,
+                              color: palette.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'Activity',
+                            style: AppFonts.label(
+                              size: 11,
+                              weight: FontWeight.w500,
+                              color: palette.textMuted,
+                              letterSpacing: 0,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
