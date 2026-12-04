@@ -100,10 +100,6 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
     final controller = ref.read(shortsFeedProvider.notifier);
 
     final totalPages = feed.drops.length + 1;
-    final showTop5Fab =
-        feed.drops.isNotEmpty &&
-        !audioState.isPlaying &&
-        !audioState.hasActiveSession;
     final hasStoryUnderHeader =
         !feed.isLoadingInitial &&
         feed.drops.isNotEmpty &&
@@ -248,6 +244,30 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
+                            // Left Audio Briefing Icon
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: IconButton(
+                                onPressed: () {
+                                  MotionCurves.tapTick();
+                                  _openAudioSheet(AudioBriefingMode.top5);
+                                },
+                                icon: Icon(
+                                  LucideIcons.headphones,
+                                  size: 21,
+                                  color: headerInkColor,
+                                  shadows: hasStoryUnderHeader
+                                      ? const [
+                                          Shadow(
+                                            color: Color(0x77000000),
+                                            blurRadius: 10,
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                              ),
+                            ),
+
                             // Centered Title (no app icon)
                             GestureDetector(
                               onTap: () {
@@ -304,42 +324,6 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                     ),
                   ),
                 ),
-
-                // FLOATING ACTION BUTTON: TOP 5 AUDIO BRIEFING
-                if (showTop5Fab)
-                  Positioned(
-                    right: 16,
-                    bottom: 66,
-                    child: GestureDetector(
-                      onTap: () {
-                        MotionCurves.impactLight();
-                        _openAudioSheet(AudioBriefingMode.top5);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 11,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: DailyDropColors.brandGradient,
-                          borderRadius: BorderRadius.circular(999),
-                          boxShadow: [
-                            BoxShadow(
-                              color: DailyDropColors.neuralIndigo
-                                  .withValues(alpha: 0.36),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                              LucideIcons.headphones,
-                              size: 32,
-                              color: Colors.white,
-                            ),                            
-                      ),
-                    ),
-                  ),
 
                 // Floating Mini-Player when native audio is active
                 if (audioState.isPlaying || audioState.hasActiveSession)

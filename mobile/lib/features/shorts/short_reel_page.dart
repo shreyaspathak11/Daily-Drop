@@ -203,7 +203,7 @@ class _ShortReelPageState extends State<ShortReelPage> {
           Expanded(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 56),
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
