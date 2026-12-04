@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { FeedClient } from "@/components/pwa/feed-client";
 import { MobileShell } from "@/components/pwa/mobile-shell";
 import { isAdminEmail } from "@/lib/auth/admin-policy";
-import { getPublishedDrops } from "@/lib/data/repository";
+import { getPublishedDropsPage } from "@/lib/data/repository";
 import { getActiveProfile } from "@/lib/session";
 import { isLocalStoreMode } from "@/lib/supabase/config";
 
@@ -37,7 +37,10 @@ export default async function HomeFeedPage() {
   }
 
   const localMode = isLocalStoreMode();
-  const drops = await getPublishedDrops(profile?.id ?? null, 15);
+  const initialPage = await getPublishedDropsPage(profile?.id ?? null, {
+    limit: 5,
+    offset: 0,
+  });
 
   return (
     <MobileShell
@@ -46,7 +49,11 @@ export default async function HomeFeedPage() {
       userAvatarUrl={profile?.avatar_url ?? null}
       isAdmin={Boolean(profile && isAdminEmail(profile.email))}
     >
-      <FeedClient initialDrops={drops} demoMode={localMode} />
+      <FeedClient
+        initialDrops={initialPage.drops}
+        initialHasMore={initialPage.hasMore}
+        demoMode={localMode}
+      />
     </MobileShell>
   );
 }

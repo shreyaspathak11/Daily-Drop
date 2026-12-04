@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Headphones, RefreshCw, Volume2 } from "lucide-react";
+import { CheckCircle2, Headphones, Loader2, RefreshCw, Volume2 } from "lucide-react";
 
 import { AudioBriefingPlayer } from "@/components/pwa/audio-briefing-player";
 import { ShortsNewsCard } from "@/components/pwa/shorts-news-card";
@@ -15,10 +15,19 @@ import type { DropSource, DropWithMeta, ReactionEmoji } from "@/types/database";
 
 interface FeedClientProps {
   initialDrops: DropWithMeta[];
+  initialHasMore: boolean;
   demoMode: boolean;
 }
 
+interface DropsPageResponse {
+  drops: DropWithMeta[];
+  hasMore: boolean;
+  nextOffset: number;
+}
+
 type CategoryTab = "all" | DropSource;
+
+const PAGE_SIZE = 5;
 
 const CATEGORY_TABS: Array<{ id: CategoryTab; label: string }> = [
   { id: "all", label: "My Feed" },
@@ -31,13 +40,32 @@ const CATEGORY_TABS: Array<{ id: CategoryTab; label: string }> = [
   { id: "friend", label: "Community" },
 ];
 
-export function FeedClient({ initialDrops, demoMode }: FeedClientProps) {
+function buildDropsUrl(category: CategoryTab, offset: number, limit = PAGE_SIZE): string {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  if (category !== "all") {
+    params.set("source", category);
+  }
+  return `/api/drops?${params.toString()}`;
+}
+
+export function FeedClient({
+  initialDrops,
+  initialHasMore,
+  demoMode,
+}: FeedClientProps) {
   const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
   const { preferences } = usePreferences();
   const isLight = preferences.theme === "light";
   const isAmoled = preferences.theme === "amoled";
+
   const [drops, setDrops] = useState<DropWithMeta[]>(initialDrops);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [switchingCategory, setSwitchingCategory] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [activeCategory, setActiveCategory] = useState<CategoryTab>("all");
   const [authNotice, setAuthNotice] = useState<string | null>(null);
@@ -49,18 +77,78 @@ export function FeedClient({ initialDrops, demoMode }: FeedClientProps) {
   const [autoPlaySignal, setAutoPlaySignal] = useState(0);
 
   const deckRef = useRef<HTMLDivElement | null>(null);
+  const nextOffsetRef = useRef<number>(initialDrops.length);
+  const loadingMoreRef = useRef<boolean>(false);
+  const activeCategoryRef = useRef<CategoryTab>("all");
 
+  const fetchFirstPage = useCallback(async (category: CategoryTab, scrollTop = false) => {
+    const response = await fetch(buildDropsUrl(category, 0), { cache: "no-store" });
+    if (!response.ok) return;
+    const data = (await response.json()) as DropsPageResponse;
+    if (activeCategoryRef.current !== category) return;
+    setDrops(data.drops);
+    setHasMore(data.hasMore);
+    nextOffsetRef.current = data.nextOffset;
+    if (scrollTop) {
+      deckRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
+  const loadMoreDrops = useCallback(async () => {
+    if (loadingMoreRef.current || !hasMore) return;
+    const category = activeCategoryRef.current;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const response = await fetch(buildDropsUrl(category, nextOffsetRef.current), {
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+      const data = (await response.json()) as DropsPageResponse;
+      if (activeCategoryRef.current !== category) return;
+
+      setDrops((prev) => {
+        const seen = new Set(prev.map((item) => item.id));
+        const uniqueNext = data.drops.filter((item) => !seen.has(item.id));
+        return [...prev, ...uniqueNext];
+      });
+      setHasMore(data.hasMore);
+      nextOffsetRef.current = data.nextOffset;
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [hasMore]);
+
+  // Instagram-style on-demand fetch: preload the next batch as soon as user gets within 2 cards of the end
+  const handleDeckScroll = useCallback(() => {
+    const el = deckRef.current;
+    if (!el || !hasMore || loadingMoreRef.current) return;
+    const cardHeight = el.clientHeight || 600;
+    const remainingPx = el.scrollHeight - el.scrollTop - cardHeight;
+    if (remainingPx <= cardHeight * 1.6) {
+      void loadMoreDrops();
+    }
+  }, [hasMore, loadMoreDrops]);
+
+  // Realtime sync: when a new story is published or reactions update, refresh the currently loaded window
   useEffect(() => {
     if (demoMode) return;
     const supabase = createBrowserSupabaseClient();
     if (!supabase) return;
 
-    const refresh = async () => {
-      const response = await fetch("/api/drops", { cache: "no-store" });
-      if (response.ok) {
-        const data = (await response.json()) as { drops: DropWithMeta[] };
-        setDrops(data.drops);
-      }
+    const refreshCurrentWindow = async () => {
+      const count = Math.max(PAGE_SIZE, nextOffsetRef.current);
+      const category = activeCategoryRef.current;
+      const response = await fetch(buildDropsUrl(category, 0, Math.min(20, count)), {
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+      const data = (await response.json()) as DropsPageResponse;
+      if (activeCategoryRef.current !== category) return;
+      setDrops(data.drops);
+      setHasMore(data.hasMore);
+      nextOffsetRef.current = data.nextOffset;
     };
 
     const channel = supabase
@@ -68,12 +156,12 @@ export function FeedClient({ initialDrops, demoMode }: FeedClientProps) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "drops" },
-        () => void refresh()
+        () => void refreshCurrentWindow()
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "reactions" },
-        () => void refresh()
+        () => void refreshCurrentWindow()
       )
       .subscribe();
 
@@ -82,10 +170,20 @@ export function FeedClient({ initialDrops, demoMode }: FeedClientProps) {
     };
   }, [demoMode]);
 
-  const filteredDrops = useMemo(() => {
-    if (activeCategory === "all") return drops;
-    return drops.filter((d) => d.source === activeCategory);
-  }, [activeCategory, drops]);
+  const handleSelectCategory = async (category: CategoryTab) => {
+    if (category === activeCategory) {
+      deckRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    activeCategoryRef.current = category;
+    setActiveCategory(category);
+    setSwitchingCategory(true);
+    try {
+      await fetchFirstPage(category, true);
+    } finally {
+      setSwitchingCategory(false);
+    }
+  };
 
   const handleToggleReaction = async (dropId: string, emoji: ReactionEmoji) => {
     if (sessionStatus !== "loading" && !session?.user) {
@@ -120,7 +218,6 @@ export function FeedClient({ initialDrops, demoMode }: FeedClientProps) {
     });
 
     if (response.status === 401) {
-      setDrops(initialDrops);
       router.push("/login?next=/");
       return;
     }
@@ -140,12 +237,7 @@ export function FeedClient({ initialDrops, demoMode }: FeedClientProps) {
   const handleRefreshLatest = async () => {
     setRefreshing(true);
     try {
-      const response = await fetch("/api/drops", { cache: "no-store" });
-      if (response.ok) {
-        const data = (await response.json()) as { drops: DropWithMeta[] };
-        setDrops(data.drops);
-        deckRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-      }
+      await fetchFirstPage(activeCategoryRef.current, true);
     } finally {
       setRefreshing(false);
     }
@@ -231,10 +323,7 @@ export function FeedClient({ initialDrops, demoMode }: FeedClientProps) {
             <button
               key={tab.id}
               type="button"
-              onClick={() => {
-                setActiveCategory(tab.id);
-                deckRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-              }}
+              onClick={() => void handleSelectCategory(tab.id)}
               className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
                 activeCategory === tab.id
                   ? "bg-sky-500 text-white shadow-sm"
@@ -272,21 +361,47 @@ export function FeedClient({ initialDrops, demoMode }: FeedClientProps) {
         </div>
       )}
 
-      {/* Vertical Full-Screen Snap-Scroll Shorts Deck */}
-      {filteredDrops.length === 0 ? (
+      {/* Vertical Full-Screen Snap-Scroll Shorts Deck with Instagram-style On-Demand Fetching */}
+      {switchingCategory ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2.5 px-6 text-center">
+          <Loader2
+            className={`h-6 w-6 animate-spin ${
+              isLight ? "text-blue-600" : "text-cyan-400"
+            }`}
+          />
+          <p
+            className={`text-xs font-medium ${
+              isLight ? "text-slate-600" : "text-slate-400"
+            }`}
+          >
+            Loading stories...
+          </p>
+        </div>
+      ) : drops.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-          <p className="text-sm font-semibold text-slate-200">
+          <p
+            className={`text-sm font-semibold ${
+              isLight ? "text-slate-800" : "text-slate-200"
+            }`}
+          >
             No published stories in this category yet.
           </p>
-          <p className="mt-1 text-xs text-slate-400">
-            Switch to My Feed or publish new drafts from the Admin Control
-            Center.
+          <p
+            className={`mt-1 text-xs ${
+              isLight ? "text-slate-500" : "text-slate-400"
+            }`}
+          >
+            Switch back to My Feed or check back soon for new drops.
           </p>
           {activeCategory !== "all" && (
             <button
               type="button"
-              onClick={() => setActiveCategory("all")}
-              className="mt-4 rounded-full bg-cyan-400 px-4 py-1.5 text-xs font-bold text-slate-950"
+              onClick={() => void handleSelectCategory("all")}
+              className={`mt-4 rounded-full px-4 py-1.5 text-xs font-bold ${
+                isLight
+                  ? "bg-blue-600 text-white"
+                  : "bg-cyan-400 text-slate-950"
+              }`}
             >
               Back to My Feed
             </button>
@@ -295,19 +410,60 @@ export function FeedClient({ initialDrops, demoMode }: FeedClientProps) {
       ) : (
         <div
           ref={deckRef}
+          onScroll={handleDeckScroll}
           className="flex-1 snap-y snap-mandatory overflow-y-scroll scroll-smooth"
         >
-          {filteredDrops.map((drop, index) => (
+          {drops.map((drop, index) => (
             <ShortsNewsCard
               key={drop.id}
               drop={drop}
-              index={index}
-              total={filteredDrops.length}
+              showSwipeHint={index === 0 && (drops.length > 1 || hasMore)}
               onToggleReaction={handleToggleReaction}
               onListenStory={(id) => openAudioBriefing("single", id, true)}
               onOpenTranscript={(id) => openAudioBriefing("single", id, false)}
             />
           ))}
+
+          {/* On-demand infinite scroll loader / caught-up footer */}
+          {loadingMore ? (
+            <div className="flex items-center justify-center gap-2 py-6">
+              <Loader2
+                className={`h-4 w-4 animate-spin ${
+                  isLight ? "text-blue-600" : "text-cyan-400"
+                }`}
+              />
+              <span
+                className={`text-xs font-medium ${
+                  isLight ? "text-slate-500" : "text-slate-400"
+                }`}
+              >
+                Loading more drops...
+              </span>
+            </div>
+          ) : !hasMore ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-7 text-center">
+              <div
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                  isLight ? "text-slate-600" : "text-slate-300"
+                }`}
+              >
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                You&apos;re all caught up
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleRefreshLatest()}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold transition ${
+                  isLight
+                    ? "border-slate-300 bg-white text-slate-700 hover:border-blue-400 hover:text-blue-600"
+                    : "border-white/15 bg-white/[0.05] text-slate-200 hover:border-cyan-400/40 hover:text-cyan-200"
+                }`}
+              >
+                <RefreshCw className="h-3 w-3" />
+                Check for new drops
+              </button>
+            </div>
+          ) : null}
         </div>
       )}
 
@@ -321,7 +477,7 @@ export function FeedClient({ initialDrops, demoMode }: FeedClientProps) {
         onModeChange={(nextMode) => setAudioMode(nextMode)}
         onClose={() => setAudioOpen(false)}
         onJumpToDrop={(dropId) => {
-          setActiveCategory("all");
+          void handleSelectCategory("all");
           scrollToDrop(dropId);
         }}
       />

@@ -20,6 +20,7 @@ import {
   type AgentRun,
   type CommentWithProfile,
   type Drop,
+  type DropSource,
   type DropStatus,
   type DropWithMeta,
   type Profile,
@@ -193,8 +194,13 @@ async function ensureSupabaseLiveNewsPopulated(): Promise<void> {
 
 export async function getPublishedDrops(
   currentUserId: string | null = null,
-  limit = 5
+  limit = 5,
+  offset = 0,
+  source?: DropSource
 ): Promise<DropWithMeta[]> {
+  const safeOffset = Math.max(0, offset);
+  const safeLimit = Math.max(1, Math.min(50, limit));
+
   if (!(await isSupabaseSchemaReady())) {
     await ensureLiveNewsPopulated();
     const store = getLocalStore();
@@ -204,13 +210,13 @@ export async function getPublishedDrops(
     }
 
     return store.drops
-      .filter((d) => d.status === "published")
+      .filter((d) => d.status === "published" && (!source || d.source === source))
       .sort(
         (a, b) =>
           new Date(b.published_at ?? b.created_at).getTime() -
           new Date(a.published_at ?? a.created_at).getTime()
       )
-      .slice(0, limit)
+      .slice(safeOffset, safeOffset + safeLimit)
       .map((drop) =>
         hydrateDrop(drop, store.profiles, store.reactions, commentCounts, currentUserId)
       );
@@ -220,13 +226,19 @@ export async function getPublishedDrops(
   const supabase = createServiceSupabaseClient() ?? (await createServerSupabaseClient());
   if (!supabase) return [];
 
-  const { data: drops } = await supabase
+  let query = supabase
     .from("drops")
     .select("*")
-    .eq("status", "published")
+    .eq("status", "published");
+
+  if (source) {
+    query = query.eq("source", source);
+  }
+
+  const { data: drops } = await query
     .order("published_at", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .range(safeOffset, safeOffset + safeLimit - 1);
 
   const dropList = (drops as Drop[] | null) ?? [];
   if (dropList.length === 0) return [];
@@ -253,6 +265,22 @@ export async function getPublishedDrops(
       currentUserId
     )
   );
+}
+
+export async function getPublishedDropsPage(
+  currentUserId: string | null = null,
+  options: { limit?: number; offset?: number; source?: DropSource } = {}
+): Promise<{ drops: DropWithMeta[]; hasMore: boolean; nextOffset: number }> {
+  const limit = Math.max(1, Math.min(20, options.limit ?? 5));
+  const offset = Math.max(0, options.offset ?? 0);
+  const rows = await getPublishedDrops(currentUserId, limit + 1, offset, options.source);
+  const hasMore = rows.length > limit;
+  const pageDrops = hasMore ? rows.slice(0, limit) : rows;
+  return {
+    drops: pageDrops,
+    hasMore,
+    nextOffset: offset + pageDrops.length,
+  };
 }
 
 export async function getDropDetail(

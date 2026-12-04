@@ -20,8 +20,7 @@ import type { DropWithMeta, ReactionEmoji } from "@/types/database";
 
 interface ShortsNewsCardProps {
   drop: DropWithMeta;
-  index: number;
-  total: number;
+  showSwipeHint?: boolean;
   onToggleReaction: (dropId: string, emoji: ReactionEmoji) => void;
   onListenStory: (dropId: string) => void;
   onOpenTranscript: (dropId: string) => void;
@@ -84,8 +83,7 @@ function stripBulletPrefix(raw: string): string {
 
 export function ShortsNewsCard({
   drop,
-  index,
-  total,
+  showSwipeHint = false,
   onToggleReaction,
   onListenStory,
   onOpenTranscript,
@@ -222,13 +220,8 @@ export function ShortsNewsCard({
             }`}
           />
 
-          {/* Top-right index badge */}
-          <span className="absolute right-3 top-2.5 z-20 rounded-full border border-white/15 bg-black/65 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-100 backdrop-blur-md">
-            {index + 1} / {total}
-          </span>
-
           {sharedFeedback && (
-            <span className="absolute right-3 top-9 z-20 rounded-full bg-emerald-400 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-950">
+            <span className="absolute right-3 top-2.5 z-20 rounded-full bg-emerald-400 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-950">
               Link Copied!
             </span>
           )}
@@ -477,7 +470,7 @@ export function ShortsNewsCard({
               </p>
             </a>
 
-            {index === 0 && total > 1 && (
+            {showSwipeHint && (
               <span
                 className={`hidden items-center gap-1 text-[10px] sm:inline-flex ${
                   isLight ? "text-slate-500" : "text-slate-300/80"
