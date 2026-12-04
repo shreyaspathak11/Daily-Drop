@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -31,7 +31,7 @@ const SLIDES: SlideItem[] = [
     badge: "ONE STORY PER SCREEN",
     title: "Swipe Through Today's AI & Tech Shorts",
     description:
-      "Live breakthroughs from Anthropic, Reddit, OpenAI, HackerNews, GitHub, and arXiv distilled into 3 crisp takeaways — open the full story anytime.",
+      "Live breakthroughs from top sources distilled into crisp takeaways, open the full story anytime.",
     darkAccent: "from-cyan-500/30 via-[#0D162B] to-violet-600/30",
     lightAccent: "from-sky-100 via-white to-violet-100",
   },
@@ -64,14 +64,22 @@ const SLIDES: SlideItem[] = [
   },
 ];
 
-function SlideVisual({ slideId, isLight }: { slideId: string; isLight: boolean }) {
+function SlideVisual({
+  slideId,
+  isLight,
+}: {
+  slideId: string;
+  isLight: boolean;
+}) {
   const cardClass = isLight
     ? "border-slate-200 bg-white text-slate-900 shadow-[0_14px_32px_rgba(15,23,42,0.1)]"
     : "border-white/12 bg-[#111B30] text-white shadow-[0_18px_40px_rgba(2,6,23,0.7)]";
 
   if (slideId === "shorts") {
     return (
-      <div className={`mx-auto w-full max-w-[285px] rounded-2xl border p-3.5 ${cardClass}`}>
+      <div
+        className={`mx-auto w-full max-w-[285px] rounded-2xl border p-3.5 ${cardClass}`}
+      >
         <div
           className={`flex h-24 items-end justify-between rounded-xl p-3 ${
             isLight
@@ -141,7 +149,9 @@ function SlideVisual({ slideId, isLight }: { slideId: string; isLight: boolean }
 
   if (slideId === "audio") {
     return (
-      <div className={`mx-auto w-full max-w-[285px] rounded-2xl border p-4 ${cardClass}`}>
+      <div
+        className={`mx-auto w-full max-w-[285px] rounded-2xl border p-4 ${cardClass}`}
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-tr from-violet-500 to-cyan-400 text-slate-950">
@@ -182,7 +192,9 @@ function SlideVisual({ slideId, isLight }: { slideId: string; isLight: boolean }
           >
             <span
               className={`mr-1.5 rounded px-1.5 py-0.5 text-[9px] font-bold ${
-                isLight ? "bg-blue-600 text-white" : "bg-cyan-400 text-slate-950"
+                isLight
+                  ? "bg-blue-600 text-white"
+                  : "bg-cyan-400 text-slate-950"
               }`}
             >
               #1
@@ -214,7 +226,9 @@ function SlideVisual({ slideId, isLight }: { slideId: string; isLight: boolean }
 
   if (slideId === "contribute") {
     return (
-      <div className={`mx-auto w-full max-w-[285px] rounded-2xl border p-4 text-left ${cardClass}`}>
+      <div
+        className={`mx-auto w-full max-w-[285px] rounded-2xl border p-4 text-left ${cardClass}`}
+      >
         <div
           className={`flex items-center justify-between border-b pb-2.5 ${
             isLight ? "border-slate-200" : "border-white/[0.07]"
@@ -266,7 +280,8 @@ function SlideVisual({ slideId, isLight }: { slideId: string; isLight: boolean }
                 : "bg-white/[0.04] text-slate-300"
             }`}
           >
-            &ldquo;Super fast local coding agent — just hit 12k stars today!&rdquo;
+            &ldquo;Super fast local coding agent — just hit 12k stars
+            today!&rdquo;
           </div>
 
           <div
@@ -288,7 +303,9 @@ function SlideVisual({ slideId, isLight }: { slideId: string; isLight: boolean }
   }
 
   return (
-    <div className={`mx-auto w-full max-w-[285px] rounded-2xl border p-4 ${cardClass}`}>
+    <div
+      className={`mx-auto w-full max-w-[285px] rounded-2xl border p-4 ${cardClass}`}
+    >
       <div
         className={`flex items-center justify-between border-b pb-2.5 ${
           isLight ? "border-slate-200" : "border-white/[0.07]"
@@ -401,26 +418,85 @@ export function OnboardingClient() {
   const router = useRouter();
   const { preferences } = usePreferences();
   const [step, setStep] = useState(0);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const isLight = preferences.theme === "light";
   const currentSlide = SLIDES[step];
   const isLastSlide = step === SLIDES.length - 1;
 
-  const completeOnboardingAndGoToAuth = () => {
+  const completeOnboardingAndGoToAuth = useCallback(() => {
     document.cookie = "dd_onboarded=1; path=/; max-age=31536000; samesite=lax";
     router.push("/login?from=onboarding");
-  };
+  }, [router]);
 
-  const handlePrimaryAction = () => {
-    if (!isLastSlide) {
+  const goNextSlide = useCallback(() => {
+    if (step < SLIDES.length - 1) {
       setStep((prev) => prev + 1);
       return;
     }
     completeOnboardingAndGoToAuth();
+  }, [completeOnboardingAndGoToAuth, step]);
+
+  const goPrevSlide = useCallback(() => {
+    setStep((prev) => Math.max(0, prev - 1));
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "ArrowRight") {
+        goNextSlide();
+      } else if (event.key === "ArrowLeft") {
+        goPrevSlide();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [goNextSlide, goPrevSlide]);
+
+  const handleSwipeStart = (clientX: number, clientY: number) => {
+    swipeStartRef.current = { x: clientX, y: clientY };
+  };
+
+  const handleSwipeEnd = (clientX: number, clientY: number) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start) return;
+
+    const deltaX = clientX - start.x;
+    const deltaY = clientY - start.y;
+    if (Math.abs(deltaX) < 45 || Math.abs(deltaX) <= Math.abs(deltaY)) {
+      return;
+    }
+
+    if (deltaX < 0) {
+      goNextSlide();
+    } else {
+      goPrevSlide();
+    }
   };
 
   return (
-    <div className="flex min-h-[calc(100dvh-2rem)] flex-col justify-between py-2">
+    <div
+      onTouchStart={(e) => {
+        const touch = e.changedTouches[0];
+        if (touch) handleSwipeStart(touch.clientX, touch.clientY);
+      }}
+      onTouchEnd={(e) => {
+        const touch = e.changedTouches[0];
+        if (touch) handleSwipeEnd(touch.clientX, touch.clientY);
+      }}
+      onPointerDown={(e) => {
+        if (e.pointerType === "mouse") {
+          handleSwipeStart(e.clientX, e.clientY);
+        }
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerType === "mouse") {
+          handleSwipeEnd(e.clientX, e.clientY);
+        }
+      }}
+      className="flex min-h-[calc(100dvh-2rem)] touch-pan-y select-none flex-col justify-between py-2"
+    >
       {/* Top Bar */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -509,8 +585,8 @@ export function OnboardingClient() {
                     ? "w-8 bg-gradient-to-r from-blue-600 to-violet-600"
                     : "w-8 bg-gradient-to-r from-violet-400 to-cyan-400"
                   : isLight
-                  ? "w-2 bg-slate-300 hover:bg-slate-400"
-                  : "w-2 bg-white/20 hover:bg-white/40"
+                    ? "w-2 bg-slate-300 hover:bg-slate-400"
+                    : "w-2 bg-white/20 hover:bg-white/40"
               }`}
             />
           ))}
@@ -518,7 +594,7 @@ export function OnboardingClient() {
 
         <button
           type="button"
-          onClick={handlePrimaryAction}
+          onClick={goNextSlide}
           className={`flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-extrabold tracking-wide transition hover:brightness-110 active:scale-[0.99] ${
             isLight
               ? "bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_10px_24px_rgba(37,99,235,0.28)]"
