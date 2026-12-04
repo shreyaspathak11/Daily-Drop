@@ -17,7 +17,6 @@ import {
   Play,
   Share2,
   ShieldCheck,
-  Sparkles,
   Sun,
   Type,
 } from "lucide-react";
@@ -508,24 +507,6 @@ export function OptionsClient({
             Live preview: Swipe through today&apos;s top AI &amp; tech shorts
             effortlessly.
           </p>
-        </div>
-
-        {/* Live Channels Summary */}
-        <div
-          className={`flex items-center justify-between border-b px-5 py-4 ${dividerColor}`}
-        >
-          <div className="flex items-center gap-4">
-            <Sparkles className={`h-5 w-5 ${subTextColor}`} />
-            <div>
-              <p className="text-[14.5px] font-medium">Live News Channels</p>
-              <p className={`text-xs ${subTextColor}`}>
-                Anthropic, Reddit, OpenAI, DeepMind, HF, HN, GitHub, arXiv
-              </p>
-            </div>
-          </div>
-          <span className="font-mono text-xs font-bold text-emerald-400">
-            6 ACTIVE
-          </span>
         </div>
 
         {/* Secondary Links Section (Inshorts bottom options rows) */}
