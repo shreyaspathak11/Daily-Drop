@@ -227,37 +227,17 @@ class _ShortReelPageState extends State<ShortReelPage> {
 
                   const SizedBox(height: 16),
 
-                  // 3 Clean Plain-English Bullets (simple subtle dots, zero heavy accent bars)
-                  ...drop.cleanBullets.take(3).map(
-                    (bullet) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            margin: const EdgeInsets.only(top: 9),
-                            width: 4.5,
-                            height: 4.5,
-                            decoration: BoxDecoration(
-                              color: palette.textMuted.withValues(alpha: 0.55),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 11),
-                          Expanded(
-                            child: Text(
-                              bullet,
-                              style: AppFonts.body(
-                                size: _bodySize,
-                                height: 1.54,
-                                color: palette.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
+                  // Clean editorial paragraph summary (no bullet points)
+                  if (drop.cleanBullets.isNotEmpty)
+                    Text(
+                      drop.cleanBullets.take(3).join(' '),
+                      style: AppFonts.body(
+                        size: _bodySize,
+                        height: 1.62,
+                        color: palette.textSecondary,
                       ),
                     ),
-                  ),
+                  const SizedBox(height: 10),
 
                   if (drop.squadNote != null &&
                       drop.squadNote!.trim().isNotEmpty) ...[

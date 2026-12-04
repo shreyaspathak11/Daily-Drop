@@ -305,54 +305,24 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
 
                             const SizedBox(height: 16),
 
-                            // Summary Bullets Card
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: palette.surface,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: palette.border),
+                            // Summary Paragraph Card
+                            if (drop.cleanBullets.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: palette.surface,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: palette.border),
+                                ),
+                                child: Text(
+                                  drop.cleanBullets.join(' '),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 14,
+                                    height: 1.62,
+                                    color: palette.textSecondary,
+                                  ),
+                                ),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  for (final bullet in drop.cleanBullets)
-                                    Padding(
-                                      padding:
-                                          const EdgeInsets.only(bottom: 10),
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Container(
-                                            margin: const EdgeInsets.only(
-                                              top: 7,
-                                              right: 10,
-                                            ),
-                                            width: 4.5,
-                                            height: 4.5,
-                                            decoration: BoxDecoration(
-                                              color: palette.textMuted
-                                                  .withValues(alpha: 0.55),
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                          Expanded(
-                                            child: Text(
-                                              bullet,
-                                              style: GoogleFonts.plusJakartaSans(
-                                                fontSize: 14,
-                                                height: 1.5,
-                                                color: palette.textSecondary,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
 
                             const SizedBox(height: 14),
 
