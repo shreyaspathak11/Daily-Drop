@@ -128,8 +128,10 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
       if (nextIndex < state.segments.length) {
         speakIndex(nextIndex);
       } else {
+        // Completed all stories: reset back to top and stop
         state = state.copyWith(
           isPlaying: false,
+          activeIndex: 0,
           wordStart: 0,
           wordEnd: 0,
         );

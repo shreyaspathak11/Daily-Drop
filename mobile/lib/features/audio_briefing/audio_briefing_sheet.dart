@@ -126,7 +126,6 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
     final palette = context.palette;
     final state = ref.watch(audioBriefingProvider);
     final controller = ref.read(audioBriefingProvider.notifier);
-    final current = state.currentSegment;
     final isSingle = state.mode == AudioBriefingMode.single;
 
     _siriController.amplitude = state.isPlaying ? 0.85 : 0.08;
@@ -137,9 +136,9 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
     _autoScrollToLine(activeLineIdx);
 
     return DraggableScrollableSheet(
-      initialChildSize: isSingle ? 0.72 : 0.82,
-      minChildSize: 0.50,
-      maxChildSize: 0.92,
+      initialChildSize: isSingle ? 0.52 : 0.62,
+      minChildSize: 0.38,
+      maxChildSize: 0.78,
       expand: false,
       builder: (context, scrollController) {
         return Container(
@@ -163,19 +162,19 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
 
               // Minimal Header
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 10, 10),
+                padding: const EdgeInsets.fromLTRB(18, 0, 8, 6),
                 child: Row(
                   children: [
                     Icon(
                       LucideIcons.headphones,
-                      size: 19,
+                      size: 17,
                       color: palette.textPrimary,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Text(
                       isSingle ? 'Audio' : 'Top News',
                       style: AppFonts.display(
-                        size: 18,
+                        size: 16,
                         weight: FontWeight.w700,
                         color: palette.textPrimary,
                       ),
@@ -183,9 +182,10 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                     const Spacer(),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
+                      visualDensity: VisualDensity.compact,
                       icon: Icon(
                         LucideIcons.x,
-                        size: 20,
+                        size: 18,
                         color: palette.textSecondary,
                       ),
                     ),
@@ -193,45 +193,30 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                 ),
               ),
 
-              // Compact Waveform & Current Headline Stage
+              // Slim Waveform-Only Audio Strip (no headline clutter)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF0A101F),
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: palette.isLight
                           ? Colors.transparent
                           : palette.border,
                     ),
                   ),
-                  child: Column(
-                    children: [
-                      SiriWaveform.ios9(
-                        controller: _siriController,
-                        options: const IOS9SiriWaveformOptions(
-                          height: 48,
-                          width: double.infinity,
-                          showSupportBar: false,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      if (current != null)
-                        Text(
-                          current.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: AppFonts.display(
-                            size: 14.5,
-                            weight: FontWeight.w700,
-                            height: 1.26,
-                            color: Colors.white,
-                          ),
-                        ),
-                    ],
+                  child: SiriWaveform.ios9(
+                    controller: _siriController,
+                    options: const IOS9SiriWaveformOptions(
+                      height: 40,
+                      width: double.infinity,
+                      showSupportBar: false,
+                    ),
                   ),
                 ),
               ),
@@ -266,7 +251,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                         child: ListView.builder(
                           controller: scrollController,
                           physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(24, 34, 24, 96),
+                          padding: const EdgeInsets.fromLTRB(20, 22, 20, 64),
                           itemCount: lyricLines.length,
                           itemBuilder: (context, index) {
                             final line = lyricLines[index];
@@ -294,22 +279,22 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                               behavior: HitTestBehavior.opaque,
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
+                                  vertical: 7,
                                 ),
                                 child: AnimatedDefaultTextStyle(
                                   duration: const Duration(milliseconds: 260),
                                   curve: Curves.easeOutCubic,
                                   style: AppFonts.display(
-                                    size: isCurrentLine ? 21 : 18.5,
+                                    size: isCurrentLine ? 16.5 : 14.5,
                                     weight: isCurrentLine
                                         ? FontWeight.w700
-                                        : FontWeight.w600,
-                                    height: 1.42,
-                                    letterSpacing: -0.35,
+                                        : FontWeight.w500,
+                                    height: 1.48,
+                                    letterSpacing: -0.2,
                                     color: isCurrentLine
                                         ? palette.textPrimary
                                         : palette.textMuted.withValues(
-                                            alpha: isPast ? 0.34 : 0.48,
+                                            alpha: isPast ? 0.34 : 0.50,
                                           ),
                                   ),
                                   child: _LyricLineText(
@@ -331,10 +316,10 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
               // Minimal Clean Transport Bar
               Container(
                 padding: EdgeInsets.fromLTRB(
-                  24,
-                  12,
-                  24,
-                  14 + MediaQuery.paddingOf(context).bottom,
+                  20,
+                  8,
+                  20,
+                  10 + MediaQuery.paddingOf(context).bottom,
                 ),
                 decoration: BoxDecoration(
                   color: palette.background,
@@ -357,11 +342,11 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                             .setAudioSpeed(speed);
                       },
                       child: SizedBox(
-                        width: 48,
+                        width: 44,
                         child: Text(
                           _formatSpeed(state.speed),
                           style: AppFonts.label(
-                            size: 13,
+                            size: 12.5,
                             weight: FontWeight.w700,
                             color: palette.textPrimary,
                             letterSpacing: 0,
@@ -379,13 +364,14 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                               MotionCurves.tapTick();
                               controller.previous();
                             },
+                            visualDensity: VisualDensity.compact,
                             icon: Icon(
                               LucideIcons.skipBack,
-                              size: 20,
+                              size: 18,
                               color: palette.textPrimary,
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                         ],
                         GestureDetector(
                           onTap: () {
@@ -393,8 +379,8 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                             controller.togglePlayPause();
                           },
                           child: Container(
-                            width: 54,
-                            height: 54,
+                            width: 44,
+                            height: 44,
                             decoration: BoxDecoration(
                               color: palette.isLight
                                   ? const Color(0xFF0F172A)
@@ -405,7 +391,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                               state.isPlaying
                                   ? LucideIcons.pause
                                   : LucideIcons.play,
-                              size: 22,
+                              size: 19,
                               color: palette.isLight
                                   ? Colors.white
                                   : const Color(0xFF0F172A),
@@ -413,15 +399,16 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                           ),
                         ),
                         if (!isSingle) ...[
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           IconButton(
                             onPressed: () {
                               MotionCurves.tapTick();
                               controller.next();
                             },
+                            visualDensity: VisualDensity.compact,
                             icon: Icon(
                               LucideIcons.skipForward,
-                              size: 20,
+                              size: 18,
                               color: palette.textPrimary,
                             ),
                           ),
@@ -429,7 +416,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                       ],
                     ),
 
-                    const SizedBox(width: 48),
+                    const SizedBox(width: 44),
                   ],
                 ),
               ),
@@ -502,18 +489,18 @@ class AudioMiniPlayerBar extends ConsumerWidget {
     return GestureDetector(
       onTap: onExpand,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+        padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
         decoration: BoxDecoration(
           color: palette.isLight ? Colors.white : palette.surface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: palette.border),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(
                 alpha: palette.isLight ? 0.08 : 0.35,
               ),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
@@ -521,17 +508,17 @@ class AudioMiniPlayerBar extends ConsumerWidget {
           children: [
             Icon(
               LucideIcons.headphones,
-              size: 18,
+              size: 16,
               color: palette.accent,
             ),
-            const SizedBox(width: 11),
+            const SizedBox(width: 9),
             Expanded(
               child: Text(
                 current.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppFonts.body(
-                  size: 13.5,
+                  size: 12.5,
                   weight: FontWeight.w600,
                   color: palette.textPrimary,
                 ),
@@ -544,7 +531,7 @@ class AudioMiniPlayerBar extends ConsumerWidget {
               },
               icon: Icon(
                 state.isPlaying ? LucideIcons.pause : LucideIcons.play,
-                size: 18,
+                size: 16,
                 color: palette.textPrimary,
               ),
               visualDensity: VisualDensity.compact,
@@ -556,7 +543,7 @@ class AudioMiniPlayerBar extends ConsumerWidget {
               },
               icon: Icon(
                 LucideIcons.x,
-                size: 17,
+                size: 15,
                 color: palette.textMuted,
               ),
               visualDensity: VisualDensity.compact,
