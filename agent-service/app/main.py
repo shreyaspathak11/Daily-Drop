@@ -48,6 +48,15 @@ def verify_admin_api_key(
         )
 
 
+@app.get("/")
+async def root_status() -> dict:
+    return {
+        "service": "Daily Drop AI Agent Service",
+        "status": "ok",
+        "health": "/health",
+    }
+
+
 @app.get("/health")
 async def health_check(current_settings: Settings = Depends(get_settings)) -> dict:
     return {

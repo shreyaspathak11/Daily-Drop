@@ -1,0 +1,14 @@
+services:
+  agent-service:
+    build:
+      context: ./agent-service
+      dockerfile: Dockerfile
+    container_name: daily-drop-agent
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./agent-service/.env
+    environment:
+      PORT: "8000"
+    restart: unless-stopped
+
