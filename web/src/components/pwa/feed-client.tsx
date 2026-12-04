@@ -8,12 +8,12 @@ import {
   ArrowUp,
   CheckCircle2,
   Headphones,
-  Loader2,
   RefreshCw,
   Volume2,
 } from "lucide-react";
 
 import { AudioBriefingPlayer } from "@/components/pwa/audio-briefing-player";
+import { DropLoader } from "@/components/pwa/drop-loader";
 import { ShortsNewsCard } from "@/components/pwa/shorts-news-card";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import type { AudioBriefingMode } from "@/lib/audio-briefing";
@@ -370,19 +370,8 @@ export function FeedClient({
 
       {/* Vertical Full-Screen Snap-Scroll Shorts Deck with Instagram-style On-Demand Fetching */}
       {switchingCategory ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2.5 px-6 text-center">
-          <Loader2
-            className={`h-6 w-6 animate-spin ${
-              isLight ? "text-blue-600" : "text-cyan-400"
-            }`}
-          />
-          <p
-            className={`text-xs font-medium ${
-              isLight ? "text-slate-600" : "text-slate-400"
-            }`}
-          >
-            Loading stories...
-          </p>
+        <div className="flex flex-1 flex-col items-center justify-center px-6">
+          <DropLoader label="Loading stories..." />
         </div>
       ) : drops.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
@@ -433,19 +422,8 @@ export function FeedClient({
 
           {/* On-demand infinite scroll loader / snap-aligned end-of-feed card */}
           {loadingMore ? (
-            <div className="flex h-28 snap-start items-center justify-center gap-2 py-6">
-              <Loader2
-                className={`h-4 w-4 animate-spin ${
-                  isLight ? "text-blue-600" : "text-cyan-400"
-                }`}
-              />
-              <span
-                className={`text-xs font-medium ${
-                  isLight ? "text-slate-500" : "text-slate-400"
-                }`}
-              >
-                Loading more drops...
-              </span>
+            <div className="flex h-32 snap-start items-center justify-center py-4">
+              <DropLoader compact label="Dropping more stories..." />
             </div>
           ) : !hasMore ? (
             <div

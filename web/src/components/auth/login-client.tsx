@@ -8,11 +8,11 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Loader2,
   LogOut,
   ShieldCheck,
 } from "lucide-react";
 
+import { DropLoader } from "@/components/pwa/drop-loader";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import type { ConfiguredOAuthProviders } from "@/lib/auth/options";
 import type { Profile } from "@/types/database";
@@ -110,41 +110,11 @@ export function LoginClient({
   if (openingFeed) {
     return (
       <div
-        className={`flex min-h-[calc(100dvh-2rem)] flex-col items-center justify-center gap-4 text-center ${
-          isLight
-            ? "text-slate-900"
-            : isAmoled
-            ? "bg-black text-white"
-            : "text-white"
+        className={`flex min-h-[calc(100dvh-2rem)] flex-col items-center justify-center ${
+          isAmoled ? "bg-black" : ""
         }`}
       >
-        <div className="relative flex items-center justify-center">
-          <span
-            aria-hidden
-            className={`animate-dd-ring absolute h-20 w-20 rounded-3xl border-2 ${
-              isLight ? "border-blue-500/40" : "border-cyan-400/50"
-            }`}
-          />
-          <img
-            src="/logo.png"
-            alt="Daily Drop"
-            className="h-16 w-16 rounded-2xl border border-white/15 shadow-lg"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <Loader2
-            className={`h-4 w-4 animate-spin ${
-              isLight ? "text-blue-600" : "text-cyan-400"
-            }`}
-          />
-          <p
-            className={`text-sm font-semibold ${
-              isLight ? "text-slate-700" : "text-slate-200"
-            }`}
-          >
-            Loading today&apos;s latest drops...
-          </p>
-        </div>
+        <DropLoader label="Dropping today's latest stories..." />
       </div>
     );
   }
