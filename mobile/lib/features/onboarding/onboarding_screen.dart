@@ -32,34 +32,30 @@ class _OnboardingSlide {
 
 const _slides = <_OnboardingSlide>[
   _OnboardingSlide(
-    badge: '60-SECOND SHORTS',
+    badge: 'SHORTS',
     title: 'Pure tech signal.\nZero noise.',
-    subtitle:
-        'Swipe vertically through crisp 3-bullet breakdowns of the biggest AI, research, and engineering releases.',
+    subtitle: 'AI & engineering news in 60 seconds.',
     visual: _SlideVisualType.dropShorts,
     accentColor: DailyDropColors.electricSky,
   ),
   _OnboardingSlide(
-    badge: 'TV ANCHOR AUDIO',
+    badge: 'AUDIO',
     title: 'Listen to the\nTop 5 Briefing.',
-    subtitle:
-        'Tap once for an AI-crafted TV news anchor briefing with live word-highlighted transcripts while you commute.',
+    subtitle: 'Hands-free audio news on the go.',
     visual: _SlideVisualType.audioAnchor,
     accentColor: DailyDropColors.neuralIndigo,
   ),
   _OnboardingSlide(
-    badge: 'CONTRIBUTE TO TODAY\'S NEWS',
+    badge: 'CONTRIBUTE',
     title: 'Drop a link.\nShape the feed.',
-    subtitle:
-        'Spotted a killer repo, paper, or launch? Paste the URL or dictate a quick note to contribute to today\'s briefing.',
+    subtitle: 'Share repos, papers, and launches.',
     visual: _SlideVisualType.contributeLink,
     accentColor: DailyDropColors.signalGreen,
   ),
   _OnboardingSlide(
-    badge: 'REAL-TIME SQUAD CHAT',
+    badge: 'COMMUNITY',
     title: 'React & discuss\nwith builders.',
-    subtitle:
-        'Drop instant reactions, jump into live story threads, and share takes with voice dictation.',
+    subtitle: 'Live threads on every story.',
     visual: _SlideVisualType.squadChat,
     accentColor: DailyDropColors.electricSky,
   ),
@@ -315,14 +311,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           ],
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Swipe left or right to explore',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
-                      color: palette.textMuted,
                     ),
                   ),
                 ],

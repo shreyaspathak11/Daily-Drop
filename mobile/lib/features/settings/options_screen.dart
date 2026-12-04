@@ -112,7 +112,7 @@ class OptionsScreen extends ConsumerWidget {
                               Text(
                                 user != null
                                     ? (user.email ?? '')
-                                    : 'Sign in with Google, GitHub, or LinkedIn',
+                                    : 'Not signed in',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 12,
                                   color: palette.textMuted,
@@ -241,7 +241,7 @@ class OptionsScreen extends ConsumerWidget {
                             border: Border.all(color: palette.border),
                           ),
                           child: Text(
-                            'Preview: Fast, crisp 3-bullet AI & tech summaries tuned for your reading comfort.',
+                            'Sample summary text size.',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 13.5 * prefs.bulletScale,
                               height: 1.45,

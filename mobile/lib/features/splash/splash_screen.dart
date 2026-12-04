@@ -52,22 +52,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               const DropLoader(size: 88),
               const SizedBox(height: 16),
               Text(
-                'DAILY DROP',
+                'Daily Drop',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 2.2,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
                   color: palette.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'AI & TECH SHORTS · PURE SIGNAL',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.4,
-                  color: palette.textMuted,
                 ),
               ),
             ],

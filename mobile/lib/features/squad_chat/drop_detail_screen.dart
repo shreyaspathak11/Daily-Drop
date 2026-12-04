@@ -501,7 +501,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                   border: Border.all(color: palette.border),
                                 ),
                                 child: Text(
-                                  'No takes yet. Start the discussion below or tap the mic to dictate.',
+                                  'No comments yet.',
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 13,
                                     color: palette.textMuted,

@@ -201,19 +201,9 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                       physics: const BouncingScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
                       children: [
-                        Text(
-                          'Found a breakthrough paper, repo, or AI launch? Drop the link and we will summarize it into a 60-second Short.',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 13.5,
-                            height: 1.5,
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-
                         // URL Input
                         Text(
-                          'ARTICLE OR REPO URL',
+                          'LINK',
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
@@ -322,7 +312,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'WHY THIS MATTERS (OPTIONAL)',
+                              'NOTE (OPTIONAL)',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
@@ -380,18 +370,11 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                             onChanged: (v) =>
                                 setState(() => _notifyInstantly = v),
                             title: Text(
-                              'Mark as breaking drop',
+                              'Breaking drop',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: palette.textPrimary,
-                              ),
-                            ),
-                            subtitle: Text(
-                              'Prioritize for immediate review',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                color: palette.textMuted,
                               ),
                             ),
                           ),

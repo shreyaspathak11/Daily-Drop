@@ -179,41 +179,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   curve: MotionCurves.smoothOut,
                                 ),
 
-                            const SizedBox(height: 22),
-
-                            // Feature Pill Badge
-                            Center(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 7,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: palette.isLight
-                                      ? const Color(0xFFEEF3FF)
-                                      : palette.accentSoft,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  'REACT  ·  SQUAD CHAT  ·  DROP LINKS',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.0,
-                                    color: palette.isLight
-                                        ? const Color(0xFF3B5BDB)
-                                        : DailyDropColors.electricSkyLight,
-                                  ),
-                                ),
-                              ),
-                            ).animate().fadeIn(delay: 50.ms, duration: 260.ms),
-
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 20),
 
                             // Bold Display Heading
                             Text(
                               user != null
-                                  ? 'Signed in to Daily Drop'
+                                  ? 'Daily Drop'
                                   : 'Join Daily Drop',
                               textAlign: TextAlign.center,
                               style: GoogleFonts.plusJakartaSans(
@@ -223,25 +194,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 letterSpacing: -0.8,
                                 color: palette.textPrimary,
                               ),
-                            ).animate().fadeIn(delay: 80.ms, duration: 260.ms),
+                            ).animate().fadeIn(delay: 60.ms, duration: 260.ms),
 
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
 
-                            // Crisp 2-line Subtitle
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 6),
-                              child: Text(
-                                user != null
-                                    ? 'Your account is synced for reactions, Squad Chat, and story drops.'
-                                    : 'Sign in with one tap to react, join Squad Chat, and drop breaking tech links.',
-                                textAlign: TextAlign.center,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 14.5,
-                                  height: 1.5,
-                                  color: palette.textSecondary,
-                                ),
+                            // Crisp 1-line Subtitle
+                            Text(
+                              user != null
+                                  ? 'Signed in and synced.'
+                                  : 'React, discuss, and share tech drops.',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 14.5,
+                                height: 1.45,
+                                color: palette.textSecondary,
                               ),
-                            ).animate().fadeIn(delay: 110.ms, duration: 260.ms),
+                            ).animate().fadeIn(delay: 90.ms, duration: 260.ms),
 
                             const Spacer(flex: 2),
                             const SizedBox(height: 24),
@@ -448,9 +416,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       horizontal: 14,
                                     ),
                                     child: Text(
-                                      'OR BROWSE AS GUEST',
+                                      'OR',
                                       style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 10.5,
+                                        fontSize: 11,
                                         fontWeight: FontWeight.w600,
                                         letterSpacing: 1.0,
                                         color: palette.textMuted,
@@ -494,7 +462,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         ),
                                         const SizedBox(width: 8),
                                         Text(
-                                          'Skip for now — Browse Shorts',
+                                          'Skip for now',
                                           style: GoogleFonts.plusJakartaSans(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w600,
@@ -506,19 +474,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   ),
                                 ),
                               ).animate().fadeIn(delay: 260.ms, duration: 280.ms),
-
-                              const SizedBox(height: 16),
-
-                              // Helper Caption
-                              Text(
-                                'You can read Shorts and listen to the Top 5 Audio Briefing\nwithout signing in.',
-                                textAlign: TextAlign.center,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12,
-                                  height: 1.45,
-                                  color: palette.textMuted,
-                                ),
-                              ),
                             ],
 
                             const Spacer(flex: 1),

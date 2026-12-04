@@ -109,25 +109,13 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Audio Briefing',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: palette.textPrimary,
-                              ),
-                            ),
-                            Text(
-                              'TV Anchor Story Mode · Live Transcript',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                color: palette.textMuted,
-                              ),
-                            ),
-                          ],
+                        Text(
+                          'Audio Briefing',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: palette.textPrimary,
+                          ),
                         ),
                       ],
                     ),
@@ -190,7 +178,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                 child: Row(
                   children: [
                     _ModeTab(
-                      label: 'Top 5 Audio',
+                      label: 'Top 5',
                       selected: state.mode == AudioBriefingMode.top5,
                       onTap: () {
                         MotionCurves.tapTick();
@@ -199,7 +187,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                     ),
                     const SizedBox(width: 8),
                     _ModeTab(
-                      label: 'Full Feed',
+                      label: 'All',
                       selected: state.mode == AudioBriefingMode.full,
                       onTap: () {
                         MotionCurves.tapTick();
@@ -208,7 +196,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                     ),
                     const SizedBox(width: 8),
                     _ModeTab(
-                      label: 'This Story',
+                      label: 'Story',
                       selected: state.mode == AudioBriefingMode.single,
                       onTap: () {
                         MotionCurves.tapTick();
@@ -262,14 +250,8 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                           const SizedBox(width: 7),
                           Text(
                             state.isOptimizingScript
-                                ? 'CRAFTING TV ANCHOR SCRIPT...'
-                                : (state.isPlaying
-                                    ? (state.isAiAnchorScript
-                                        ? 'AI ANCHOR · ON AIR'
-                                        : 'ON AIR')
-                                    : (state.isAiAnchorScript
-                                        ? 'AI ANCHOR · READY'
-                                        : 'PAUSED')),
+                                ? 'PREPARING...'
+                                : (state.isPlaying ? 'PLAYING' : 'PAUSED'),
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
