@@ -2,7 +2,6 @@ import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shimmer/shimmer.dart';
@@ -42,8 +41,8 @@ class _ShortReelPageState extends State<ShortReelPage> {
 
   double get _headlineSize => switch (widget.preferences.textSize) {
         TextSizeOption.small => 18.5,
-        TextSizeOption.medium => 21.0,
-        TextSizeOption.large => 23.5,
+        TextSizeOption.medium => 20.5,
+        TextSizeOption.large => 23.0,
       };
 
   double get _bodySize => switch (widget.preferences.textSize) {
@@ -69,12 +68,12 @@ class _ShortReelPageState extends State<ShortReelPage> {
   }
 
   List<Color> _heroGradientColors(String source) => switch (source) {
-        'anthropic' => const [Color(0xFF1E1B4B), Color(0xFF0F172A)],
-        'reddit' => const [Color(0xFF431407), Color(0xFF0F172A)],
-        'github' => const [Color(0xFF1E1B4B), Color(0xFF0B1120)],
-        'hackernews' => const [Color(0xFF0C4A6E), Color(0xFF0B1120)],
-        'arxiv' => const [Color(0xFF064E3B), Color(0xFF0B1120)],
-        _ => const [Color(0xFF0F172A), Color(0xFF1E3A8A)],
+        'anthropic' => const [Color(0xFF1E293B), Color(0xFF312E81)],
+        'reddit' => const [Color(0xFF431407), Color(0xFF1E1B4B)],
+        'github' => const [Color(0xFF0F172A), Color(0xFF1E293B)],
+        'hackernews' => const [Color(0xFF0C4A6E), Color(0xFF1E1B4B)],
+        'arxiv' => const [Color(0xFF064E3B), Color(0xFF0F172A)],
+        _ => const [Color(0xFF0F172A), Color(0xFF1D4ED8)],
       };
 
   @override
@@ -83,171 +82,199 @@ class _ShortReelPageState extends State<ShortReelPage> {
     final drop = widget.drop;
     final showImage =
         widget.preferences.imageQuality != ImageQualityOption.textOnly &&
-            drop.ogImageUrl != null &&
-            drop.ogImageUrl!.isNotEmpty;
+        drop.ogImageUrl != null &&
+        drop.ogImageUrl!.isNotEmpty;
 
     final heroHeight =
         widget.preferences.imageQuality == ImageQualityOption.textOnly
-            ? 110.0
-            : (MediaQuery.sizeOf(context).height * 0.30).clamp(185.0, 250.0);
+            ? 104.0
+            : (MediaQuery.sizeOf(context).height * 0.28).clamp(180.0, 235.0);
 
     final visibleReactions = drop.reactions
-        .where((r) =>
-            r.count > 0 ||
-            r.emoji == '🔥' ||
-            r.emoji == '🚀' ||
-            r.emoji == '🤯')
+        .where(
+          (r) =>
+              r.count > 0 ||
+              r.emoji == '🔥' ||
+              r.emoji == '🚀' ||
+              r.emoji == '🤯',
+        )
         .take(3)
         .toList();
 
-    return ColoredBox(
-      color: palette.background,
-      child: Column(
-        children: [
-          // 1. FULL-BLEED PARALLAX HERO MEDIA
-          SizedBox(
-            height: heroHeight,
-            width: double.infinity,
-            child: ClipRect(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Transform.translate(
-                    offset: Offset(0, widget.parallaxOffset * 36),
-                    child: Transform.scale(
-                      scale: 1.0 + widget.parallaxOffset.abs() * 0.06,
-                      child: showImage
-                          ? _HeroImageBackdrop(
-                              imageUrl: drop.ogImageUrl!,
-                              palette: palette,
-                              fallbackColors: _heroGradientColors(drop.source),
-                              drop: drop,
-                            )
-                          : _EditorialHeroArt(
-                              colors: _heroGradientColors(drop.source),
-                              drop: drop,
-                            ),
-                    ),
-                  ),
-                  // Bottom seamless gradient fade into reading surface
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: 60,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            palette.background.withValues(alpha: 0),
-                            palette.background,
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+    final cardColor = palette.isLight ? Colors.white : palette.surface;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+      child: Container(
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: palette.border),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F172A).withValues(
+                alpha: palette.isLight ? 0.05 : 0.30,
               ),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
             ),
-          ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(27),
+          child: Column(
+            children: [
+              // 1. FRAMED PARALLAX HERO MEDIA WITH FLOATING GLASS OVERLAYS
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                child: SizedBox(
+                  height: heroHeight,
+                  width: double.infinity,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Transform.translate(
+                          offset: Offset(0, widget.parallaxOffset * 28),
+                          child: Transform.scale(
+                            scale: 1.04 + widget.parallaxOffset.abs() * 0.05,
+                            child: showImage
+                                ? CachedNetworkImage(
+                                    imageUrl: drop.ogImageUrl!,
+                                    fit: BoxFit.cover,
+                                    placeholder: (_, __) => Shimmer.fromColors(
+                                      baseColor: palette.elevated,
+                                      highlightColor: palette.surface,
+                                      child: const ColoredBox(
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    errorWidget: (_, __, ___) =>
+                                        _EditorialHeroArt(
+                                          colors: _heroGradientColors(
+                                            drop.source,
+                                          ),
+                                          drop: drop,
+                                        ),
+                                  )
+                                : _EditorialHeroArt(
+                                    colors: _heroGradientColors(drop.source),
+                                    drop: drop,
+                                  ),
+                          ),
+                        ),
 
-          // 2. AIRY FUTURISTIC EDITORIAL BODY
-          Expanded(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Source pill + quick audio/bookmark/share tools
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
+                        // Subtle vignette for crisp floating badges
+                        DecoratedBox(
                           decoration: BoxDecoration(
-                            color: palette.accentSoft,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: palette.accentBorder),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: const [0.0, 0.45, 1.0],
+                              colors: [
+                                Colors.black.withValues(alpha: 0.28),
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: 0.62),
+                              ],
+                            ),
                           ),
+                        ),
+
+                        // Top-right glass action pills (Listen, Save, Share)
+                        Positioned(
+                          top: 10,
+                          right: 10,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _GlassCircleButton(
+                                icon: LucideIcons.volume2,
+                                onTap: () {
+                                  MotionCurves.tapTick();
+                                  widget.onOpenAudio();
+                                },
+                              ),
+                              const SizedBox(width: 6),
+                              _GlassCircleButton(
+                                icon: LucideIcons.bookmark,
+                                iconColor: _bookmarked
+                                    ? const Color(0xFFFBBF24)
+                                    : Colors.white,
+                                onTap: () {
+                                  MotionCurves.impactLight();
+                                  setState(() => _bookmarked = !_bookmarked);
+                                },
+                              ),
+                              const SizedBox(width: 6),
+                              _GlassCircleButton(
+                                icon: LucideIcons.share2,
+                                onTap: _shareStory,
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // Bottom-left floating source & time pill
+                        Positioned(
+                          left: 12,
+                          bottom: 12,
+                          right: 12,
+                          child: Row(
+                            children: [
+                              _GlassPillBadge(
+                                text: '${drop.sourceLabel} · ${drop.relativeTime}',
+                              ),
+                              const Spacer(),
+                              GestureDetector(
+                                onTap: () {
+                                  MotionCurves.tapTick();
+                                  widget.onOpenTranscript();
+                                },
+                                child: const _GlassPillBadge(
+                                  text: 'Transcript',
+                                  icon: LucideIcons.alignLeft,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // 2. CRISP EDITORIAL READING BODY
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Hero-linked Plus Jakarta Sans Headline
+                      Hero(
+                        tag: 'drop-title-${drop.id}',
+                        child: Material(
+                          color: Colors.transparent,
                           child: Text(
-                            '${drop.sourceLabel} · ${drop.relativeTime}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.jetBrainsMono(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.6,
-                              color: palette.accent,
+                            drop.title,
+                            style: AppFonts.display(
+                              size: _headlineSize,
+                              weight: FontWeight.w700,
+                              height: 1.24,
+                              letterSpacing: -0.45,
+                              color: palette.textPrimary,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _QuickIconButton(
-                            icon: LucideIcons.volume2,
-                            color: palette.accent,
-                            palette: palette,
-                            onTap: () {
-                              MotionCurves.tapTick();
-                              widget.onOpenAudio();
-                            },
-                          ),
-                          const SizedBox(width: 6),
-                          _QuickIconButton(
-                            icon: LucideIcons.bookmark,
-                            color: _bookmarked
-                                ? const Color(0xFFF59E0B)
-                                : palette.textSecondary,
-                            palette: palette,
-                            onTap: () {
-                              MotionCurves.impactLight();
-                              setState(() => _bookmarked = !_bookmarked);
-                            },
-                          ),
-                          const SizedBox(width: 6),
-                          _QuickIconButton(
-                            icon: LucideIcons.share2,
-                            color: palette.textSecondary,
-                            palette: palette,
-                            onTap: _shareStory,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
 
-                  // Bold Space Grotesk Headline (Hero-linked into Squad Chat)
-                  Hero(
-                    tag: 'drop-title-${drop.id}',
-                    child: Material(
-                      color: Colors.transparent,
-                      child: Text(
-                        drop.title,
-                        style: GoogleFonts.spaceGrotesk(
-                          fontSize: _headlineSize,
-                          fontWeight: FontWeight.w700,
-                          height: 1.24,
-                          letterSpacing: -0.4,
-                          color: palette.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
+                      const SizedBox(height: 14),
 
-                  // 3 Plain-English Summary Points (no robotic labels)
-                  ...drop.cleanBullets.take(3).map(
+                      // 3 Clean Plain-English Bullets
+                      ...drop.cleanBullets.take(3).map(
                         (bullet) => Padding(
                           padding: const EdgeInsets.only(bottom: 11),
                           child: Row(
@@ -255,20 +282,20 @@ class _ShortReelPageState extends State<ShortReelPage> {
                             children: [
                               Container(
                                 margin: const EdgeInsets.only(top: 7),
-                                width: 6,
-                                height: 6,
+                                width: 5,
+                                height: 14,
                                 decoration: BoxDecoration(
-                                  color: palette.accent,
-                                  shape: BoxShape.circle,
+                                  gradient: DailyDropColors.brandGradient,
+                                  borderRadius: BorderRadius.circular(999),
                                 ),
                               ),
                               const SizedBox(width: 11),
                               Expanded(
                                 child: Text(
                                   bullet,
-                                  style: GoogleFonts.inter(
-                                    fontSize: _bodySize,
-                                    height: 1.5,
+                                  style: AppFonts.body(
+                                    size: _bodySize,
+                                    height: 1.52,
                                     color: palette.textSecondary,
                                   ),
                                 ),
@@ -278,127 +305,94 @@ class _ShortReelPageState extends State<ShortReelPage> {
                         ),
                       ),
 
-                  if (drop.squadNote != null &&
-                      drop.squadNote!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: DailyDropColors.neuralIndigo
-                            .withValues(alpha: palette.isLight ? 0.08 : 0.14),
-                        borderRadius: BorderRadius.circular(14),
-                        border: const Border(
-                          left: BorderSide(
-                            color: DailyDropColors.neuralIndigo,
-                            width: 3,
+                      if (drop.squadNote != null &&
+                          drop.squadNote!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.accentSoft,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: palette.accentBorder),
+                          ),
+                          child: Text(
+                            '"${drop.squadNote!}"',
+                            style: AppFonts.body(
+                              size: 12.5,
+                              fontStyle: FontStyle.italic,
+                              color: palette.textPrimary,
+                            ),
                           ),
                         ),
-                      ),
-                      child: Text(
-                        '"${drop.squadNote!}"',
-                        style: GoogleFonts.inter(
-                          fontSize: 12.5,
-                          fontStyle: FontStyle.italic,
-                          color: palette.textPrimary,
+                      ],
+
+                      if (drop.tags.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: drop.tags.take(3).map((tag) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.surface,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: palette.border),
+                              ),
+                              child: Text(
+                                '#${tag.toLowerCase()}',
+                                style: AppFonts.label(
+                                  size: 10.5,
+                                  weight: FontWeight.w600,
+                                  color: palette.textMuted,
+                                  letterSpacing: 0.1,
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
-                      ),
-                    ),
-                  ],
+                      ],
+                    ],
+                  ),
+                ),
+              ),
 
-                  const SizedBox(height: 10),
-
-                  // Micro-tags
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: drop.tags
-                        .take(3)
-                        .map(
-                          (tag) => Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: palette.elevated,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: palette.border),
-                            ),
-                            child: Text(
-                              '#$tag',
-                              style: GoogleFonts.jetBrainsMono(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: palette.textMuted,
+              // 3. SINGLE UNIFIED CLEAN FOOTER (Reactions + Chat + Read Full Story)
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  border: Border(top: BorderSide(color: palette.border)),
+                ),
+                child: Row(
+                  children: [
+                    // Compact Reactions
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: visibleReactions
+                          .map(
+                            (r) => Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: _SpringReactionChip(
+                                reaction: r,
+                                palette: palette,
+                                onTap: () => widget.onToggleReaction(r.emoji),
                               ),
                             ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // 3. FLOATING ACTION STRIP (Reactions + Transcript + Chat)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            decoration: BoxDecoration(
-              color: palette.background,
-              border: Border(
-                top: BorderSide(color: palette.border.withValues(alpha: 0.7)),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: visibleReactions
-                      .map(
-                        (r) => Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: _SpringReactionChip(
-                            reaction: r,
-                            palette: palette,
-                            onTap: () => widget.onToggleReaction(r.emoji),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                ),
-                Row(
-                  children: [
-                    GestureDetector(
-                      onTap: () {
-                        MotionCurves.tapTick();
-                        widget.onOpenTranscript();
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.accentSoft,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: palette.accentBorder),
-                        ),
-                        child: Text(
-                          'Transcript',
-                          style: GoogleFonts.jetBrainsMono(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: palette.accent,
-                          ),
-                        ),
-                      ),
+                          )
+                          .toList(),
                     ),
-                    const SizedBox(width: 6),
+
+                    const Spacer(),
+
+                    // Squad Chat pill
                     GestureDetector(
                       onTap: () {
                         MotionCurves.tapTick();
@@ -406,11 +400,11 @@ class _ShortReelPageState extends State<ShortReelPage> {
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
+                          horizontal: 11,
+                          vertical: 7,
                         ),
                         decoration: BoxDecoration(
-                          color: palette.surface,
+                          color: palette.background,
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(color: palette.border),
                         ),
@@ -419,15 +413,15 @@ class _ShortReelPageState extends State<ShortReelPage> {
                           children: [
                             Icon(
                               LucideIcons.messageSquare,
-                              size: 13,
+                              size: 13.5,
                               color: palette.textSecondary,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 5),
                             Text(
-                              'Chat · ${drop.commentCount}',
-                              style: GoogleFonts.inter(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
+                              '${drop.commentCount}',
+                              style: AppFonts.label(
+                                size: 11.5,
+                                weight: FontWeight.w700,
                                 color: palette.textPrimary,
                               ),
                             ),
@@ -435,110 +429,132 @@ class _ShortReelPageState extends State<ShortReelPage> {
                         ),
                       ),
                     ),
+
+                    const SizedBox(width: 8),
+
+                    // Compact Read Original pill
+                    GestureDetector(
+                      onTap: _openSourceUrl,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.isLight
+                              ? const Color(0xFF0F172A)
+                              : DailyDropColors.electricSky,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Read',
+                              style: AppFonts.label(
+                                size: 11.5,
+                                weight: FontWeight.w700,
+                                color: Colors.white,
+                                letterSpacing: 0.1,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              LucideIcons.arrowUpRight,
+                              size: 13.5,
+                              color: Colors.white,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-              ],
-            ),
-          ),
-
-          // 4. COMPACT SOURCE LINK BAR
-          InkWell(
-            onTap: _openSourceUrl,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              decoration: BoxDecoration(
-                color: palette.surface,
-                border: Border(top: BorderSide(color: palette.border)),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Text(
-                          'Read full story',
-                          style: GoogleFonts.inter(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: palette.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            '· ${drop.domain}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.jetBrainsMono(
-                              fontSize: 11,
-                              color: palette.textMuted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    LucideIcons.externalLink,
-                    size: 14,
-                    color: palette.accent,
-                  ),
-                ],
-              ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _HeroImageBackdrop extends StatelessWidget {
-  const _HeroImageBackdrop({
-    required this.imageUrl,
-    required this.palette,
-    required this.fallbackColors,
-    required this.drop,
+class _GlassCircleButton extends StatelessWidget {
+  const _GlassCircleButton({
+    required this.icon,
+    required this.onTap,
+    this.iconColor = Colors.white,
   });
 
-  final String imageUrl;
-  final AppPalette palette;
-  final List<Color> fallbackColors;
-  final DropItem drop;
+  final IconData icon;
+  final VoidCallback onTap;
+  final Color iconColor;
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // Blurred ambient fill
-        CachedNetworkImage(
-          imageUrl: imageUrl,
-          fit: BoxFit.cover,
-          placeholder: (_, __) => Shimmer.fromColors(
-            baseColor: palette.elevated,
-            highlightColor: palette.surface,
-            child: const ColoredBox(color: Colors.white),
-          ),
-          errorWidget: (_, __, ___) =>
-              _EditorialHeroArt(colors: fallbackColors, drop: drop),
-        ),
-        BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: ColoredBox(
-            color: const Color(0xFF060A13).withValues(alpha: 0.45),
+    return GestureDetector(
+      onTap: onTap,
+      child: ClipOval(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.38),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+            ),
+            child: Icon(icon, size: 15, color: iconColor),
           ),
         ),
-        // Crisp uncropped hero photo
-        CachedNetworkImage(
-          imageUrl: imageUrl,
-          fit: BoxFit.contain,
-          errorWidget: (_, __, ___) =>
-              _EditorialHeroArt(colors: fallbackColors, drop: drop),
+      ),
+    );
+  }
+}
+
+class _GlassPillBadge extends StatelessWidget {
+  const _GlassPillBadge({
+    required this.text,
+    this.icon,
+  });
+
+  final String text;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.44),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 12, color: Colors.white),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                text,
+                style: AppFonts.label(
+                  size: 10.5,
+                  weight: FontWeight.w600,
+                  color: Colors.white,
+                  letterSpacing: 0.3,
+                ),
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -565,97 +581,33 @@ class _EditorialHeroArt extends StatelessWidget {
       child: Stack(
         children: [
           Positioned(
-            right: -30,
-            top: -30,
+            right: -28,
+            top: -28,
             child: Container(
-              width: 170,
-              height: 170,
+              width: 160,
+              height: 160,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: DailyDropColors.electricSkyLight.withValues(alpha: 0.16),
+                color: DailyDropColors.electricSkyLight.withValues(alpha: 0.2),
               ),
             ),
           ),
           Positioned(
-            left: 22,
-            bottom: 42,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF060A13).withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.2),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    drop.sourceLabel,
-                    style: GoogleFonts.jetBrainsMono(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.0,
-                      color: const Color(0xFF7DD3FC),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    drop.domain.toUpperCase(),
-                    style: GoogleFonts.spaceGrotesk(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'LIVE SIGNAL · VERIFIED',
-                    style: GoogleFonts.jetBrainsMono(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.8,
-                      color: const Color(0xFF34D399),
-                    ),
-                  ),
-                ],
+            left: 16,
+            bottom: 46,
+            right: 16,
+            child: Text(
+              drop.domain,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.display(
+                size: 20,
+                weight: FontWeight.w700,
+                color: Colors.white.withValues(alpha: 0.92),
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _QuickIconButton extends StatelessWidget {
-  const _QuickIconButton({
-    required this.icon,
-    required this.color,
-    required this.palette,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color color;
-  final AppPalette palette;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 30,
-        height: 30,
-        decoration: BoxDecoration(
-          color: palette.surface,
-          shape: BoxShape.circle,
-          border: Border.all(color: palette.border),
-        ),
-        child: Icon(icon, size: 14, color: color),
       ),
     );
   }
@@ -712,25 +664,28 @@ class _SpringReactionChipState extends State<_SpringReactionChip>
         },
         child: AnimatedContainer(
           duration: MotionCurves.fast,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
           decoration: BoxDecoration(
-            color: active ? p.accentSoft : p.surface,
+            color: active ? p.accentSoft : p.background,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: active ? p.accent : p.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(widget.reaction.emoji, style: const TextStyle(fontSize: 12)),
-              const SizedBox(width: 4),
-              Text(
-                '${widget.reaction.count}',
-                style: GoogleFonts.jetBrainsMono(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: active ? p.accent : p.textPrimary,
+              Text(widget.reaction.emoji, style: const TextStyle(fontSize: 12.5)),
+              if (widget.reaction.count > 0) ...[
+                const SizedBox(width: 4),
+                Text(
+                  '${widget.reaction.count}',
+                  style: AppFonts.label(
+                    size: 11,
+                    weight: FontWeight.w700,
+                    color: active ? p.accent : p.textPrimary,
+                    letterSpacing: 0,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -738,4 +693,3 @@ class _SpringReactionChipState extends State<_SpringReactionChip>
     );
   }
 }
-

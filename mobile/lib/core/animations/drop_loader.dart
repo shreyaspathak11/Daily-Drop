@@ -68,7 +68,7 @@ class _DropLoaderState extends State<DropLoader>
           SizedBox(height: widget.compact ? 6 : 12),
           Text(
             widget.label!,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: widget.compact ? 12 : 14,
               fontWeight: FontWeight.w600,
               color: palette.textSecondary,

@@ -134,7 +134,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       const SizedBox(width: 9),
                       Text(
                         'DAILY DROP',
-                        style: GoogleFonts.spaceGrotesk(
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.0,
@@ -147,7 +147,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     onPressed: _finishToSignIn,
                     child: Text(
                       'Skip',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: palette.textMuted,
@@ -237,7 +237,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           ),
                           child: Text(
                             slide.badge,
-                            style: GoogleFonts.jetBrainsMono(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
@@ -249,7 +249,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         Text(
                           slide.title,
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.spaceGrotesk(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 30,
                             fontWeight: FontWeight.w700,
                             height: 1.15,
@@ -261,7 +261,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         Text(
                           slide.subtitle,
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 14.5,
                             height: 1.55,
                             color: palette.textSecondary,
@@ -322,7 +322,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           children: [
                             Text(
                               isLast ? 'Continue to Sign In' : 'Next',
-                              style: GoogleFonts.spaceGrotesk(
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
@@ -342,7 +342,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   const SizedBox(height: 8),
                   Text(
                     'Swipe left or right to explore',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 11.5,
                       color: palette.textMuted,
                     ),

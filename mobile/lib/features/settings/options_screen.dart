@@ -56,7 +56,7 @@ class OptionsScreen extends ConsumerWidget {
                   const SizedBox(width: 4),
                   Text(
                     'Options',
-                    style: GoogleFonts.spaceGrotesk(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 19,
                       fontWeight: FontWeight.w700,
                       color: palette.textPrimary,
@@ -103,7 +103,7 @@ class OptionsScreen extends ConsumerWidget {
                                         user.email ??
                                         'Signed In')
                                     : 'Guest Mode',
-                                style: GoogleFonts.spaceGrotesk(
+                                style: GoogleFonts.plusJakartaSans(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w700,
                                   color: palette.textPrimary,
@@ -113,7 +113,7 @@ class OptionsScreen extends ConsumerWidget {
                                 user != null
                                     ? (user.email ?? '')
                                     : 'Sign in with Google, GitHub, or LinkedIn',
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.plusJakartaSans(
                                   fontSize: 12,
                                   color: palette.textMuted,
                                 ),
@@ -125,7 +125,7 @@ class OptionsScreen extends ConsumerWidget {
                           onPressed: () => context.push('/login'),
                           child: Text(
                             user != null ? 'Manage' : 'Sign In',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.plusJakartaSans(
                               fontWeight: FontWeight.w700,
                               color: palette.accent,
                             ),
@@ -242,7 +242,7 @@ class OptionsScreen extends ConsumerWidget {
                           ),
                           child: Text(
                             'Preview: Fast, crisp 3-bullet AI & tech summaries tuned for your reading comfort.',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: 13.5 * prefs.bulletScale,
                               height: 1.45,
                               color: palette.textSecondary,
@@ -389,7 +389,7 @@ class OptionsScreen extends ConsumerWidget {
                     child: RichText(
                       textAlign: TextAlign.center,
                       text: TextSpan(
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 12.5,
                           color: palette.textMuted,
                         ),
@@ -397,7 +397,7 @@ class OptionsScreen extends ConsumerWidget {
                           const TextSpan(text: 'Made with ❤️ by '),
                           TextSpan(
                             text: 'Shreyas Pathak',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               color: palette.accent,
@@ -434,7 +434,7 @@ class _SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.only(left: 4, bottom: 8),
       child: Text(
         label,
-        style: GoogleFonts.jetBrainsMono(
+        style: GoogleFonts.plusJakartaSans(
           fontSize: 10.5,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.8,
@@ -492,7 +492,7 @@ class _ChoiceChipButton extends StatelessWidget {
               ],
               Text(
                 label,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 12,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: selected ? Colors.white : palette.textSecondary,
@@ -525,7 +525,7 @@ class _ActionTile extends StatelessWidget {
       leading: Icon(icon, size: 18, color: palette.accent),
       title: Text(
         title,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.plusJakartaSans(
           fontSize: 14,
           fontWeight: FontWeight.w600,
           color: palette.textPrimary,

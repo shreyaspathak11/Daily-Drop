@@ -127,7 +127,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                   const SizedBox(width: 4),
                   Text(
                     'Contribute a Story',
-                    style: GoogleFonts.spaceGrotesk(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
                       color: palette.textPrimary,
@@ -162,7 +162,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                             const SizedBox(height: 18),
                             Text(
                               'Story Dropped!',
-                              style: GoogleFonts.spaceGrotesk(
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 24,
                                 fontWeight: FontWeight.w700,
                                 color: palette.textPrimary,
@@ -172,7 +172,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                             Text(
                               '"$_submittedTitle" is queued for AI summarization and review.',
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 14,
                                 height: 1.5,
                                 color: palette.textSecondary,
@@ -203,7 +203,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                       children: [
                         Text(
                           'Found a breakthrough paper, repo, or AI launch? Drop the link and we will summarize it into a 60-second Short.',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 13.5,
                             height: 1.5,
                             color: palette.textSecondary,
@@ -214,7 +214,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                         // URL Input
                         Text(
                           'ARTICLE OR REPO URL',
-                          style: GoogleFonts.jetBrainsMono(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.7,
@@ -226,13 +226,13 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                           controller: _urlController,
                           onChanged: _onUrlChanged,
                           keyboardType: TextInputType.url,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 14,
                             color: palette.textPrimary,
                           ),
                           decoration: InputDecoration(
                             hintText: 'https://...',
-                            hintStyle: GoogleFonts.inter(
+                            hintStyle: GoogleFonts.plusJakartaSans(
                               color: palette.textMuted,
                             ),
                             prefixIcon: Icon(
@@ -290,7 +290,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                                     children: [
                                       Text(
                                         _preview!.siteName.toUpperCase(),
-                                        style: GoogleFonts.jetBrainsMono(
+                                        style: GoogleFonts.plusJakartaSans(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w700,
                                           color: palette.accent,
@@ -301,7 +301,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                                         _preview!.title,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.spaceGrotesk(
+                                        style: GoogleFonts.plusJakartaSans(
                                           fontSize: 14.5,
                                           fontWeight: FontWeight.w700,
                                           color: palette.textPrimary,
@@ -323,7 +323,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                           children: [
                             Text(
                               'WHY THIS MATTERS (OPTIONAL)',
-                              style: GoogleFonts.jetBrainsMono(
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.7,
@@ -338,13 +338,13 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                           controller: _noteController,
                           minLines: 3,
                           maxLines: 5,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 14,
                             color: palette.textPrimary,
                           ),
                           decoration: InputDecoration(
                             hintText: 'Add a quick insight for the community...',
-                            hintStyle: GoogleFonts.inter(
+                            hintStyle: GoogleFonts.plusJakartaSans(
                               color: palette.textMuted,
                             ),
                             filled: true,
@@ -381,7 +381,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                                 setState(() => _notifyInstantly = v),
                             title: Text(
                               'Mark as breaking drop',
-                              style: GoogleFonts.spaceGrotesk(
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: palette.textPrimary,
@@ -389,7 +389,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                             ),
                             subtitle: Text(
                               'Prioritize for immediate review',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 12,
                                 color: palette.textMuted,
                               ),
@@ -401,7 +401,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                           const SizedBox(height: 14),
                           Text(
                             _error!,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: 13,
                               color: DailyDropColors.coralRose,
                             ),
@@ -437,7 +437,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                                     )
                                   : Text(
                                       'Drop Story for Review',
-                                      style: GoogleFonts.spaceGrotesk(
+                                      style: GoogleFonts.plusJakartaSans(
                                         fontSize: 15.5,
                                         fontWeight: FontWeight.w700,
                                         color: Colors.white,

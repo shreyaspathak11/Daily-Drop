@@ -114,7 +114,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                           children: [
                             Text(
                               'Audio Briefing',
-                              style: GoogleFonts.spaceGrotesk(
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: palette.textPrimary,
@@ -122,7 +122,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                             ),
                             Text(
                               'Live synchronized transcript',
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
                                 color: palette.textMuted,
                               ),
@@ -158,7 +158,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                                 const SizedBox(width: 4),
                                 Text(
                                   _copied ? 'Copied' : 'Copy',
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.plusJakartaSans(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: palette.textSecondary,
@@ -262,7 +262,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                           const SizedBox(width: 7),
                           Text(
                             state.isPlaying ? 'NOW BRIEFING' : 'PAUSED',
-                            style: GoogleFonts.jetBrainsMono(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 1.0,
@@ -273,7 +273,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                           if (current != null)
                             Text(
                               current.sourceLabel,
-                              style: GoogleFonts.jetBrainsMono(
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.white60,
@@ -297,7 +297,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.spaceGrotesk(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             height: 1.25,
@@ -317,7 +317,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                     ? Center(
                         child: Text(
                           'No stories queued for audio briefing.',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 13.5,
                             color: palette.textMuted,
                           ),
@@ -358,7 +358,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                                     children: [
                                       Text(
                                         '0${index + 1}',
-                                        style: GoogleFonts.jetBrainsMono(
+                                        style: GoogleFonts.plusJakartaSans(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
                                           color: isActive
@@ -370,7 +370,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                                       Expanded(
                                         child: Text(
                                           seg.sourceLabel,
-                                          style: GoogleFonts.jetBrainsMono(
+                                          style: GoogleFonts.plusJakartaSans(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w600,
                                             color: palette.textMuted,
@@ -385,7 +385,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                                           },
                                           child: Text(
                                             'Open card ↗',
-                                            style: GoogleFonts.inter(
+                                            style: GoogleFonts.plusJakartaSans(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
                                               color: palette.accent,
@@ -443,7 +443,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                         ),
                         child: Text(
                           _formatSpeed(state.speed),
-                          style: GoogleFonts.jetBrainsMono(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                             color: palette.textPrimary,
@@ -515,7 +515,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                             ? '0 / 0'
                             : '${state.activeIndex + 1} / ${state.segments.length}',
                         textAlign: TextAlign.right,
-                        style: GoogleFonts.jetBrainsMono(
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                           color: palette.textMuted,
@@ -567,7 +567,7 @@ class _ModeTab extends StatelessWidget {
           ),
           child: Text(
             label,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 11.5,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               color: selected ? Colors.white : palette.textSecondary,
@@ -595,7 +595,7 @@ class _HighlightedTranscriptText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final baseStyle = GoogleFonts.inter(
+    final baseStyle = GoogleFonts.plusJakartaSans(
       fontSize: 13.5,
       height: 1.5,
       color: isActive ? palette.textPrimary : palette.textSecondary,
@@ -685,7 +685,7 @@ class AudioMiniPlayerBar extends ConsumerWidget {
                 children: [
                   Text(
                     state.isPlaying ? 'PLAYING BRIEFING' : 'PAUSED BRIEFING',
-                    style: GoogleFonts.jetBrainsMono(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 9.5,
                       fontWeight: FontWeight.w700,
                       color: DailyDropColors.electricSkyLight,
@@ -695,7 +695,7 @@ class AudioMiniPlayerBar extends ConsumerWidget {
                     current.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.spaceGrotesk(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,

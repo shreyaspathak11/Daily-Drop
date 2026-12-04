@@ -53,7 +53,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               const SizedBox(height: 16),
               Text(
                 'DAILY DROP',
-                style: GoogleFonts.spaceGrotesk(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 2.2,
@@ -63,7 +63,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               const SizedBox(height: 6),
               Text(
                 'AI & TECH SHORTS · PURE SIGNAL',
-                style: GoogleFonts.jetBrainsMono(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 1.4,

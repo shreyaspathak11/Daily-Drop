@@ -47,7 +47,7 @@ class EndOfFeedPage extends StatelessWidget {
               Text(
                 'No more stories for you today',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.spaceGrotesk(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                   color: palette.textPrimary,
@@ -57,7 +57,7 @@ class EndOfFeedPage extends StatelessWidget {
               Text(
                 "You've reached the end of today's drops. Jump back to the top anytime.",
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 13.5,
                   height: 1.5,
                   color: palette.textMuted,
@@ -79,7 +79,7 @@ class EndOfFeedPage extends StatelessWidget {
                     icon: const Icon(LucideIcons.arrowUp, size: 17),
                     label: Text(
                       'Go to Top',
-                      style: GoogleFonts.spaceGrotesk(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -109,7 +109,7 @@ class EndOfFeedPage extends StatelessWidget {
                 ),
                 label: Text(
                   isRefreshing ? 'Checking...' : 'Check for new drops',
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: palette.textMuted,

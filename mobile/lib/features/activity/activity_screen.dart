@@ -71,7 +71,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                   const SizedBox(width: 4),
                   Text(
                     'Community Activity',
-                    style: GoogleFonts.spaceGrotesk(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
                       color: palette.textPrimary,
@@ -117,7 +117,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                     Expanded(
                       child: Text(
                         '$_activeToday active in the last 24h · $_memberCount community members',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                           color: palette.textSecondary,
@@ -142,7 +142,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                           child: Text(
                             'No recent activity yet. React to a Short to kick things off!',
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: 13.5,
                               color: palette.textMuted,
                             ),
@@ -222,7 +222,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                                                 Text(
                                                   item.relativeTime,
                                                   style:
-                                                      GoogleFonts.jetBrainsMono(
+                                                      GoogleFonts.plusJakartaSans(
                                                     fontSize: 10.5,
                                                     color: palette.textMuted,
                                                   ),
@@ -234,7 +234,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                                               item.detail,
                                               maxLines: 3,
                                               overflow: TextOverflow.ellipsis,
-                                              style: GoogleFonts.inter(
+                                              style: GoogleFonts.plusJakartaSans(
                                                 fontSize: 13,
                                                 height: 1.4,
                                                 color: palette.textSecondary,

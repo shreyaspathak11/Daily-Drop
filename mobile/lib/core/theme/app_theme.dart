@@ -4,18 +4,19 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:daily_drop/core/models/preferences_model.dart';
 
 class DailyDropColors {
-  // Brand Futuristic Palette (matches Figma concept)
+  // Brand Futuristic Palette
+  static const Color ceramicCanvas = Color(0xFFF3F6FB);
   static const Color ceramicBg = Color(0xFFFFFFFF);
   static const Color ceramicSurface = Color(0xFFF8FAFC);
-  static const Color ceramicBorder = Color(0xFFE2E8F0);
+  static const Color ceramicBorder = Color(0xFFE5EAF2);
 
   static const Color obsidianBg = Color(0xFF060A13);
   static const Color obsidianSurface = Color(0xFF0E1628);
   static const Color obsidianBorder = Color(0xFF1E293B);
 
   static const Color amoledBg = Color(0xFF000000);
-  static const Color amoledSurface = Color(0xFF0A0D16);
-  static const Color amoledBorder = Color(0xFF181C26);
+  static const Color amoledSurface = Color(0xFF0B0E17);
+  static const Color amoledBorder = Color(0xFF1A1F2C);
 
   static const Color electricSky = Color(0xFF0EA5E9);
   static const Color electricSkyLight = Color(0xFF38BDF8);
@@ -26,12 +27,65 @@ class DailyDropColors {
   static const LinearGradient brandGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [electricSky, neuralIndigo],
+    colors: [Color(0xFF5A98F8), Color(0xFF6B7BF6), Color(0xFF6366F1)],
   );
+}
+
+/// Unified crisp typography powered by Plus Jakarta Sans.
+class AppFonts {
+  static TextStyle display({
+    double size = 24,
+    FontWeight weight = FontWeight.w700,
+    Color? color,
+    double? height,
+    double? letterSpacing,
+  }) {
+    return GoogleFonts.plusJakartaSans(
+      fontSize: size,
+      fontWeight: weight,
+      color: color,
+      height: height,
+      letterSpacing: letterSpacing ?? -0.5,
+    );
+  }
+
+  static TextStyle body({
+    double size = 14,
+    FontWeight weight = FontWeight.w400,
+    Color? color,
+    double? height,
+    FontStyle? fontStyle,
+    TextDecoration? decoration,
+  }) {
+    return GoogleFonts.plusJakartaSans(
+      fontSize: size,
+      fontWeight: weight,
+      color: color,
+      height: height,
+      fontStyle: fontStyle,
+      decoration: decoration,
+    );
+  }
+
+  static TextStyle label({
+    double size = 11,
+    FontWeight weight = FontWeight.w600,
+    Color? color,
+    double letterSpacing = 0.4,
+  }) {
+    return GoogleFonts.plusJakartaSans(
+      fontSize: size,
+      fontWeight: weight,
+      color: color,
+      letterSpacing: letterSpacing,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+  }
 }
 
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
+    required this.canvas,
     required this.background,
     required this.surface,
     required this.elevated,
@@ -45,6 +99,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.isLight,
   });
 
+  final Color canvas;
   final Color background;
   final Color surface;
   final Color elevated;
@@ -58,6 +113,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final bool isLight;
 
   static const light = AppPalette(
+    canvas: DailyDropColors.ceramicCanvas,
     background: DailyDropColors.ceramicBg,
     surface: DailyDropColors.ceramicSurface,
     elevated: Color(0xFFF1F5F9),
@@ -65,13 +121,14 @@ class AppPalette extends ThemeExtension<AppPalette> {
     textPrimary: Color(0xFF0F172A),
     textSecondary: Color(0xFF334155),
     textMuted: Color(0xFF64748B),
-    accent: Color(0xFF0284C7),
-    accentSoft: Color(0xFFEFF6FF),
-    accentBorder: Color(0xFFBAE6FD),
+    accent: Color(0xFF4F6EF7),
+    accentSoft: Color(0xFFEEF3FF),
+    accentBorder: Color(0xFFD5E1FF),
     isLight: true,
   );
 
   static const dark = AppPalette(
+    canvas: Color(0xFF04070E),
     background: DailyDropColors.obsidianBg,
     surface: DailyDropColors.obsidianSurface,
     elevated: Color(0xFF15223B),
@@ -86,6 +143,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   );
 
   static const amoled = AppPalette(
+    canvas: DailyDropColors.amoledBg,
     background: DailyDropColors.amoledBg,
     surface: DailyDropColors.amoledSurface,
     elevated: Color(0xFF121622),
@@ -101,6 +159,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   @override
   AppPalette copyWith({
+    Color? canvas,
     Color? background,
     Color? surface,
     Color? elevated,
@@ -114,6 +173,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     bool? isLight,
   }) {
     return AppPalette(
+      canvas: canvas ?? this.canvas,
       background: background ?? this.background,
       surface: surface ?? this.surface,
       elevated: elevated ?? this.elevated,
@@ -132,6 +192,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   AppPalette lerp(ThemeExtension<AppPalette>? other, double t) {
     if (other is! AppPalette) return this;
     return AppPalette(
+      canvas: Color.lerp(canvas, other.canvas, t)!,
       background: Color.lerp(background, other.background, t)!,
       surface: Color.lerp(surface, other.surface, t)!,
       elevated: Color.lerp(elevated, other.elevated, t)!,
@@ -160,49 +221,45 @@ class AppTheme {
       AppThemeMode.amoled => AppPalette.amoled,
     };
 
-    final brightness =
-        palette.isLight ? Brightness.light : Brightness.dark;
-    final baseText = GoogleFonts.interTextTheme(
+    final brightness = palette.isLight ? Brightness.light : Brightness.dark;
+    final baseText = GoogleFonts.plusJakartaSansTextTheme(
       palette.isLight ? ThemeData.light().textTheme : ThemeData.dark().textTheme,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      scaffoldBackgroundColor: palette.background,
+      scaffoldBackgroundColor: palette.canvas,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: DailyDropColors.electricSky,
+        seedColor: DailyDropColors.neuralIndigo,
         brightness: brightness,
         surface: palette.surface,
       ),
       textTheme: baseText.copyWith(
-        headlineMedium: GoogleFonts.spaceGrotesk(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.5,
+        headlineMedium: AppFonts.display(
+          size: 24,
+          weight: FontWeight.w700,
           color: palette.textPrimary,
         ),
-        headlineSmall: GoogleFonts.spaceGrotesk(
-          fontSize: 21,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.4,
+        headlineSmall: AppFonts.display(
+          size: 21,
+          weight: FontWeight.w700,
           height: 1.24,
           color: palette.textPrimary,
         ),
-        titleMedium: GoogleFonts.spaceGrotesk(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
+        titleMedium: AppFonts.display(
+          size: 16,
+          weight: FontWeight.w700,
           color: palette.textPrimary,
         ),
-        bodyMedium: GoogleFonts.inter(
-          fontSize: 14,
+        bodyMedium: AppFonts.body(
+          size: 14,
           height: 1.5,
           color: palette.textSecondary,
         ),
-        labelSmall: GoogleFonts.jetBrainsMono(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.6,
+        labelSmall: AppFonts.label(
+          size: 11,
+          weight: FontWeight.w600,
           color: palette.textMuted,
         ),
       ),
@@ -210,4 +267,3 @@ class AppTheme {
     );
   }
 }
-

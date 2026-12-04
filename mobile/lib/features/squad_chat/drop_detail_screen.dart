@@ -190,7 +190,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                     ),
                     label: Text(
                       'Back to Feed',
-                      style: GoogleFonts.spaceGrotesk(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         color: palette.textPrimary,
@@ -231,7 +231,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                             children: [
                               Text(
                                 'Story not found.',
-                                style: GoogleFonts.spaceGrotesk(
+                                style: GoogleFonts.plusJakartaSans(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
                                   color: palette.textPrimary,
@@ -265,7 +265,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                   ),
                                   child: Text(
                                     drop.sourceLabel,
-                                    style: GoogleFonts.jetBrainsMono(
+                                    style: GoogleFonts.plusJakartaSans(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
                                       color: palette.accent,
@@ -275,7 +275,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                 const SizedBox(width: 8),
                                 Text(
                                   '${drop.domain} · ${drop.relativeTime}',
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.plusJakartaSans(
                                     fontSize: 12,
                                     color: palette.textMuted,
                                   ),
@@ -292,7 +292,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                 color: Colors.transparent,
                                 child: Text(
                                   drop.title,
-                                  style: GoogleFonts.spaceGrotesk(
+                                  style: GoogleFonts.plusJakartaSans(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w700,
                                     height: 1.22,
@@ -339,7 +339,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                           Expanded(
                                             child: Text(
                                               bullet,
-                                              style: GoogleFonts.inter(
+                                              style: GoogleFonts.plusJakartaSans(
                                                 fontSize: 14,
                                                 height: 1.5,
                                                 color: palette.textSecondary,
@@ -368,7 +368,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                     ),
                                     label: Text(
                                       'Listen',
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.plusJakartaSans(
                                         fontWeight: FontWeight.w600,
                                         color: palette.textPrimary,
                                       ),
@@ -451,7 +451,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                           const SizedBox(width: 5),
                                           Text(
                                             '${r.count}',
-                                            style: GoogleFonts.jetBrainsMono(
+                                            style: GoogleFonts.plusJakartaSans(
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.w700,
                                               color: r.reactedByMe
@@ -480,7 +480,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                 const SizedBox(width: 8),
                                 Text(
                                   'Squad Chat (${_comments.length})',
-                                  style: GoogleFonts.spaceGrotesk(
+                                  style: GoogleFonts.plusJakartaSans(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
                                     color: palette.textPrimary,
@@ -501,7 +501,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                 ),
                                 child: Text(
                                   'No takes yet. Start the discussion below or tap the mic to dictate.',
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.plusJakartaSans(
                                     fontSize: 13,
                                     color: palette.textMuted,
                                   ),
@@ -525,7 +525,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                         children: [
                                           Text(
                                             comment.author.displayName,
-                                            style: GoogleFonts.spaceGrotesk(
+                                            style: GoogleFonts.plusJakartaSans(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w700,
                                               color: palette.textPrimary,
@@ -534,7 +534,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                           const Spacer(),
                                           Text(
                                             comment.relativeTime,
-                                            style: GoogleFonts.jetBrainsMono(
+                                            style: GoogleFonts.plusJakartaSans(
                                               fontSize: 10.5,
                                               color: palette.textMuted,
                                             ),
@@ -544,7 +544,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                       const SizedBox(height: 6),
                                       Text(
                                         comment.content,
-                                        style: GoogleFonts.inter(
+                                        style: GoogleFonts.plusJakartaSans(
                                           fontSize: 13.5,
                                           height: 1.45,
                                           color: palette.textSecondary,
@@ -565,7 +565,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                 ),
                                 label: Text(
                                   'Back to Shorts Feed',
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.plusJakartaSans(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
                                     color: palette.textMuted,
@@ -597,7 +597,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                       controller: _commentController,
                       minLines: 1,
                       maxLines: 3,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 13.5,
                         color: palette.textPrimary,
                       ),
@@ -605,7 +605,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                         hintText: _isListening
                             ? 'Listening...'
                             : 'Share your take...',
-                        hintStyle: GoogleFonts.inter(
+                        hintStyle: GoogleFonts.plusJakartaSans(
                           fontSize: 13.5,
                           color: palette.textMuted,
                         ),

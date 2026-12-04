@@ -152,7 +152,7 @@ class _VoiceDictateButtonState extends State<VoiceDictateButton> {
           const SizedBox(width: 5),
           Text(
             _isListening ? 'Listening...' : 'Voice Dictate',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
               color: _isListening ? DailyDropColors.coralRose : palette.accent,

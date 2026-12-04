@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import 'package:daily_drop/core/animations/drop_loader.dart';
@@ -111,40 +110,44 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
     final audioState = ref.watch(audioBriefingProvider);
     final controller = ref.read(shortsFeedProvider.notifier);
 
-    final totalPages = feed.drops.length + (feed.hasMore ? 1 : 1);
+    final totalPages = feed.drops.length + 1;
 
     return Scaffold(
-      backgroundColor: palette.background,
+      backgroundColor: palette.canvas,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            // MINIMAL FUTURISTIC TOP BAR
+            // CLEAN MINIMAL TOP HEADER
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   GestureDetector(
-                    onTap: _scrollToTop,
+                    onTap: () {
+                      MotionCurves.tapTick();
+                      controller.refreshLatest();
+                      _scrollToTop();
+                    },
                     child: Row(
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(9),
                           child: Image.asset(
                             'assets/images/logo.png',
-                            width: 26,
-                            height: 26,
+                            width: 28,
+                            height: 28,
                             fit: BoxFit.cover,
                           ),
                         ),
-                        const SizedBox(width: 9),
+                        const SizedBox(width: 10),
                         Text(
-                          'DAILY DROP',
-                          style: GoogleFonts.spaceGrotesk(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
+                          'Daily Drop',
+                          style: AppFonts.display(
+                            size: 19,
+                            weight: FontWeight.w800,
+                            letterSpacing: -0.6,
                             color: palette.textPrimary,
                           ),
                         ),
@@ -160,28 +163,37 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
+                            horizontal: 13,
+                            vertical: 7,
                           ),
                           decoration: BoxDecoration(
                             gradient: DailyDropColors.brandGradient,
                             borderRadius: BorderRadius.circular(999),
+                            boxShadow: [
+                              BoxShadow(
+                                color: DailyDropColors.neuralIndigo
+                                    .withValues(alpha: 0.25),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const Icon(
                                 LucideIcons.headphones,
-                                size: 13,
+                                size: 13.5,
                                 color: Colors.white,
                               ),
-                              const SizedBox(width: 5),
+                              const SizedBox(width: 6),
                               Text(
-                                'Audio',
-                                style: GoogleFonts.inter(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
+                                'Top 5',
+                                style: AppFonts.label(
+                                  size: 12,
+                                  weight: FontWeight.w700,
                                   color: Colors.white,
+                                  letterSpacing: 0.1,
                                 ),
                               ),
                             ],
@@ -192,40 +204,18 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                       GestureDetector(
                         onTap: () {
                           MotionCurves.tapTick();
-                          controller.refreshLatest();
-                          _scrollToTop();
-                        },
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: palette.surface,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: palette.border),
-                          ),
-                          child: Icon(
-                            LucideIcons.refreshCw,
-                            size: 14,
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () {
-                          MotionCurves.tapTick();
                           context.push('/settings');
                         },
                         child: Container(
-                          width: 32,
-                          height: 32,
+                          width: 34,
+                          height: 34,
                           decoration: BoxDecoration(
-                            color: palette.surface,
+                            color: palette.background,
                             shape: BoxShape.circle,
                             border: Border.all(color: palette.border),
                           ),
                           child: Icon(
-                            LucideIcons.settings,
+                            LucideIcons.slidersHorizontal,
                             size: 15,
                             color: palette.textPrimary,
                           ),
@@ -237,7 +227,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
               ),
             ),
 
-            // CATEGORY FILTER PILLS
+            // SLEEK CATEGORY PILLS
             SizedBox(
               height: 40,
               child: ListView.separated(
@@ -267,7 +257,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                             ? (palette.isLight
                                 ? const Color(0xFF0F172A)
                                 : DailyDropColors.electricSky)
-                            : palette.surface,
+                            : palette.background,
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
                           color: selected ? Colors.transparent : palette.border,
@@ -275,13 +265,13 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                       ),
                       child: Text(
                         label,
-                        style: GoogleFonts.inter(
-                          fontSize: 11.5,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
+                        style: AppFonts.label(
+                          size: 12,
+                          weight: selected ? FontWeight.w700 : FontWeight.w500,
                           color: selected
                               ? Colors.white
                               : palette.textSecondary,
+                          letterSpacing: 0.0,
                         ),
                       ),
                     ),
@@ -290,7 +280,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
               ),
             ),
 
-            // EDGE-TO-EDGE 120FPS VERTICAL REELS DECK
+            // 120FPS VERTICAL FRAMED REELS DECK
             Expanded(
               child: Stack(
                 children: [
@@ -308,8 +298,8 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                             Text(
                               feed.error!,
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.inter(
-                                fontSize: 13.5,
+                              style: AppFonts.body(
+                                size: 13.5,
                                 color: palette.textSecondary,
                               ),
                             ),
@@ -331,9 +321,8 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                           children: [
                             Text(
                               'No published stories in this channel yet.',
-                              style: GoogleFonts.spaceGrotesk(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
+                              style: AppFonts.display(
+                                size: 16,
                                 color: palette.textPrimary,
                               ),
                             ),
@@ -355,7 +344,6 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                       itemCount: totalPages,
                       onPageChanged: (index) {
                         MotionCurves.tapTick();
-                        // Instagram-style on-demand fetch when 2 cards from end
                         if (feed.hasMore && index >= feed.drops.length - 2) {
                           controller.loadMore();
                         }
@@ -409,12 +397,12 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                       },
                     ),
 
-                  // Floating Mini-Player when native audio is playing in background
+                  // Floating Mini-Player when native audio is active
                   if (audioState.isPlaying || audioState.hasActiveSession)
                     Positioned(
-                      left: 14,
-                      right: 14,
-                      bottom: 12,
+                      left: 18,
+                      right: 18,
+                      bottom: 8,
                       child: AudioMiniPlayerBar(
                         onExpand: () {
                           showModalBottomSheet<void>(
@@ -430,112 +418,137 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
               ),
             ),
 
-            // MINIMAL 3-ITEM BOTTOM DOCK
-            Container(
+            // FLOATING CAPSULE BOTTOM DOCK
+            Padding(
               padding: EdgeInsets.fromLTRB(
-                24,
-                10,
-                24,
+                22,
+                4,
+                22,
                 10 + MediaQuery.paddingOf(context).bottom,
               ),
-              decoration: BoxDecoration(
-                color: palette.surface,
-                border: Border(top: BorderSide(color: palette.border)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  GestureDetector(
-                    onTap: _scrollToTop,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          LucideIcons.layoutGrid,
-                          size: 19,
-                          color: palette.accent,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Feed',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: palette.accent,
-                          ),
-                        ),
-                      ],
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.isLight ? Colors.white : palette.surface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: palette.border),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(
+                        alpha: palette.isLight ? 0.06 : 0.35,
+                      ),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
                     ),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      MotionCurves.impactLight();
-                      context.push('/submit');
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 9,
+                  ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: _scrollToTop,
+                        behavior: HitTestBehavior.opaque,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              LucideIcons.layoutGrid,
+                              size: 17,
+                              color: palette.accent,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Feed',
+                              style: AppFonts.label(
+                                size: 12.5,
+                                weight: FontWeight.w700,
+                                color: palette.accent,
+                                letterSpacing: 0,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        gradient: DailyDropColors.brandGradient,
-                        borderRadius: BorderRadius.circular(999),
-                        boxShadow: [
-                          BoxShadow(
-                            color: DailyDropColors.electricSky
-                                .withValues(alpha: 0.32),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            LucideIcons.plus,
-                            size: 16,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            'Drop',
-                            style: GoogleFonts.spaceGrotesk(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
+                    ),
+                    GestureDetector(
+                      onTap: () {
+                        MotionCurves.impactLight();
+                        context.push('/submit');
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: DailyDropColors.brandGradient,
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: [
+                            BoxShadow(
+                              color: DailyDropColors.neuralIndigo
+                                  .withValues(alpha: 0.32),
+                              blurRadius: 16,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.plus,
+                              size: 15,
                               color: Colors.white,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 5),
+                            Text(
+                              'Drop',
+                              style: AppFonts.label(
+                                size: 13,
+                                weight: FontWeight.w700,
+                                color: Colors.white,
+                                letterSpacing: 0,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      MotionCurves.tapTick();
-                      context.push('/activity');
-                    },
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          LucideIcons.users,
-                          size: 19,
-                          color: palette.textMuted,
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          MotionCurves.tapTick();
+                          context.push('/activity');
+                        },
+                        behavior: HitTestBehavior.opaque,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              LucideIcons.users,
+                              size: 17,
+                              color: palette.textMuted,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Activity',
+                              style: AppFonts.label(
+                                size: 12.5,
+                                weight: FontWeight.w600,
+                                color: palette.textMuted,
+                                letterSpacing: 0,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Activity',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: palette.textMuted,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -544,4 +557,3 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
     );
   }
 }
-
