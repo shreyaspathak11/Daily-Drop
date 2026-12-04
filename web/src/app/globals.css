@@ -1,0 +1,149 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #0b1120;
+  --bg-surface: #131c31;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+}
+
+html,
+body {
+  background-color: #0b1120;
+  color: #f8fafc;
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+}
+
+html[data-theme="light"],
+html[data-theme="light"] body {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  color-scheme: light;
+}
+
+html[data-theme="amoled"],
+html[data-theme="amoled"] body {
+  background-color: #000000;
+  color: #f8fafc;
+  color-scheme: dark;
+}
+
+.card-surface {
+  background: linear-gradient(180deg, rgba(22, 33, 58, 0.92) 0%, rgba(19, 28, 49, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.card-glow-border {
+  position: relative;
+  background: linear-gradient(180deg, rgba(20, 31, 56, 0.95) 0%, rgba(16, 24, 43, 0.98) 100%);
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.08), 0 12px 32px rgba(3, 7, 18, 0.55);
+}
+
+.cta-gradient {
+  background: linear-gradient(90deg, #8b5cf6 0%, #38bdf8 52%, #fb7185 100%);
+}
+
+.cta-submit-gradient {
+  background: linear-gradient(90deg, #9333ea 0%, #8b5cf6 35%, #ec4899 72%, #fb923c 100%);
+}
+
+.brand-gradient-text {
+  background: linear-gradient(90deg, #38bdf8 0%, #60a5fa 55%, #a78bfa 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(11, 17, 32, 0.6);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.4);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes ddLogoPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.62) translateY(10px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.06) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ddPulseRing {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+@keyframes ddFadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ddProgressFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-dd-logo {
+  animation: ddLogoPop 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-dd-ring {
+  animation: ddPulseRing 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-dd-fade-up {
+  animation: ddFadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-dd-progress {
+  transform-origin: left center;
+  animation: ddProgressFill 1.35s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
