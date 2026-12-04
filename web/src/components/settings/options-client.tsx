@@ -566,11 +566,16 @@ export function OptionsClient({
           <span>Made with</span>
           <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500" />
           <span>by</span>
-          <span
-            className={`font-bold ${isLight ? "text-blue-600" : "text-cyan-400"}`}
+          <a
+            href="https://www.linkedin.com/in/shreyas-pathak-11s/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`font-bold underline-offset-2 hover:underline ${
+              isLight ? "text-blue-600" : "text-cyan-400"
+            }`}
           >
             Shreyas Pathak
-          </span>
+          </a>
           <span>for tech enthusiasts</span>
         </p>
       </footer>
