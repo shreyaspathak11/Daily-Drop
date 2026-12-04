@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:siri_wave/siri_wave.dart';
 
@@ -31,24 +29,10 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
     color2: DailyDropColors.neuralIndigo,
     color3: DailyDropColors.signalGreen,
   );
-  bool _copied = false;
 
   String _formatSpeed(double speed) {
     if (speed == speed.roundToDouble()) return '${speed.toInt()}x';
     return '${speed}x';
-  }
-
-  Future<void> _copyTranscript(AudioBriefingState state) async {
-    final transcript = state.segments
-        .asMap()
-        .entries
-        .map((e) => '${e.key + 1}. ${e.value.scriptText}')
-        .join('\n\n');
-    await Clipboard.setData(ClipboardData(text: transcript));
-    MotionCurves.tapTick();
-    setState(() => _copied = true);
-    await Future<void>.delayed(const Duration(seconds: 2));
-    if (mounted) setState(() => _copied = false);
   }
 
   @override
@@ -57,29 +41,29 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
     final state = ref.watch(audioBriefingProvider);
     final controller = ref.read(audioBriefingProvider.notifier);
     final current = state.currentSegment;
+    final isSingle = state.mode == AudioBriefingMode.single;
 
-    // Smoothly modulate liquid Siri waveform with live playback state
     _siriController.amplitude = state.isPlaying ? 0.85 : 0.08;
     _siriController.speed = state.isPlaying ? 0.18 : 0.04;
 
     return DraggableScrollableSheet(
-      initialChildSize: 0.86,
-      minChildSize: 0.52,
-      maxChildSize: 0.94,
+      initialChildSize: isSingle ? 0.68 : 0.76,
+      minChildSize: 0.48,
+      maxChildSize: 0.90,
       expand: false,
       builder: (context, scrollController) {
         return Container(
           decoration: BoxDecoration(
             color: palette.background,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             border: Border(top: BorderSide(color: palette.border)),
           ),
           child: Column(
             children: [
-              // Drag handle
+              // Subtle drag handle
               Container(
-                margin: const EdgeInsets.only(top: 10, bottom: 8),
-                width: 42,
+                margin: const EdgeInsets.only(top: 10, bottom: 6),
+                width: 38,
                 height: 4,
                 decoration: BoxDecoration(
                   color: palette.border,
@@ -87,333 +71,144 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                 ),
               ),
 
-              // Header row
+              // Minimal Header: clean icon + Top News / Audio + close icon
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 16, 12),
+                padding: const EdgeInsets.fromLTRB(20, 4, 10, 12),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 32,
-                          height: 32,
-                          decoration: const BoxDecoration(
-                            gradient: DailyDropColors.brandGradient,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            LucideIcons.headphones,
-                            size: 15,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Audio Briefing',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: palette.textPrimary,
-                          ),
-                        ),
-                      ],
+                    Icon(
+                      LucideIcons.headphones,
+                      size: 19,
+                      color: palette.textPrimary,
                     ),
-                    Row(
-                      children: [
-                        GestureDetector(
-                          onTap: () => _copyTranscript(state),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: palette.surface,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: palette.border),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  _copied ? LucideIcons.check : LucideIcons.copy,
-                                  size: 12,
-                                  color: _copied
-                                      ? DailyDropColors.signalGreen
-                                      : palette.textSecondary,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  _copied ? 'Copied' : 'Copy',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: palette.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: Icon(
-                            LucideIcons.x,
-                            size: 18,
-                            color: palette.textSecondary,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ],
+                    const SizedBox(width: 10),
+                    Text(
+                      isSingle ? 'Audio' : 'Top News',
+                      style: AppFonts.display(
+                        size: 18,
+                        weight: FontWeight.w700,
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: Icon(
+                        LucideIcons.x,
+                        size: 20,
+                        color: palette.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               ),
 
-              // Mode Selector Pills
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    _ModeTab(
-                      label: 'Top 5',
-                      selected: state.mode == AudioBriefingMode.top5,
-                      onTap: () {
-                        MotionCurves.tapTick();
-                        controller.switchMode(AudioBriefingMode.top5);
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    _ModeTab(
-                      label: 'All',
-                      selected: state.mode == AudioBriefingMode.full,
-                      onTap: () {
-                        MotionCurves.tapTick();
-                        controller.switchMode(AudioBriefingMode.full);
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    _ModeTab(
-                      label: 'Story',
-                      selected: state.mode == AudioBriefingMode.single,
-                      onTap: () {
-                        MotionCurves.tapTick();
-                        controller.switchMode(AudioBriefingMode.single);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Hardware-inspired Obsidian Card with Silky SiriWaveform.ios9
+              // Clean Audio Stage (Waveform + Title)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF0A1120), Color(0xFF111B33)],
-                    ),
-                    borderRadius: BorderRadius.circular(24),
+                    color: const Color(0xFF0A101F),
+                    borderRadius: BorderRadius.circular(22),
                     border: Border.all(
-                      color: DailyDropColors.electricSky.withValues(alpha: 0.28),
+                      color: palette.isLight
+                          ? Colors.transparent
+                          : palette.border,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: DailyDropColors.electricSky
-                            .withValues(alpha: state.isPlaying ? 0.22 : 0.08),
-                        blurRadius: 28,
-                        offset: const Offset(0, 12),
-                      ),
-                    ],
                   ),
                   child: Column(
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: state.isPlaying
-                                  ? DailyDropColors.signalGreen
-                                  : DailyDropColors.electricSkyLight,
-                            ),
-                          ),
-                          const SizedBox(width: 7),
-                          Text(
-                            state.isOptimizingScript
-                                ? 'PREPARING...'
-                                : (state.isPlaying ? 'PLAYING' : 'PAUSED'),
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.0,
-                              color: DailyDropColors.electricSkyLight,
-                            ),
-                          ),
-                          const Spacer(),
-                          if (current != null)
-                            Text(
-                              current.sourceLabel,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white60,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
                       SiriWaveform.ios9(
                         controller: _siriController,
                         options: const IOS9SiriWaveformOptions(
-                          height: 68,
+                          height: 62,
                           width: double.infinity,
-                          showSupportBar: true,
+                          showSupportBar: false,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       if (current != null)
                         Text(
                           current.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
+                          style: AppFonts.display(
+                            size: 15.5,
+                            weight: FontWeight.w700,
+                            height: 1.28,
                             color: Colors.white,
                           ),
                         ),
                     ],
                   ),
-                ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.04, end: 0),
+                ),
               ),
 
-              const SizedBox(height: 14),
-
-              // Live Word-Highlighted Transcript List
+              // Clean Live Subtitles Area (single focused story subtitle)
               Expanded(
-                child: state.segments.isEmpty
-                    ? Center(
-                        child: Text(
-                          'No stories queued for audio briefing.',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 13.5,
-                            color: palette.textMuted,
+                child: SingleChildScrollView(
+                  controller: scrollController,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+                  child: current == null
+                      ? Center(
+                          child: Text(
+                            'No audio queued.',
+                            style: AppFonts.body(
+                              size: 14,
+                              color: palette.textMuted,
+                            ),
                           ),
-                        ),
-                      )
-                    : ListView.separated(
-                        controller: scrollController,
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                        itemCount: state.segments.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          final seg = state.segments[index];
-                          final isActive = index == state.activeIndex;
-                          return GestureDetector(
-                            onTap: () {
-                              MotionCurves.tapTick();
-                              controller.speakIndex(index);
-                            },
-                            child: AnimatedContainer(
-                              duration: MotionCurves.fast,
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: isActive
-                                    ? palette.accentSoft
-                                    : palette.surface,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: isActive
-                                      ? palette.accentBorder
-                                      : palette.border,
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (state.isOptimizingScript)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Text(
+                                  'Preparing audio...',
+                                  style: AppFonts.label(
+                                    size: 11.5,
+                                    color: palette.textMuted,
+                                    letterSpacing: 0.2,
+                                  ),
                                 ),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        '0${index + 1}',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: isActive
-                                              ? palette.accent
-                                              : palette.textMuted,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          seg.sourceLabel,
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w600,
-                                            color: palette.textMuted,
-                                          ),
-                                        ),
-                                      ),
-                                      if (widget.onJumpToDrop != null)
-                                        GestureDetector(
-                                          onTap: () {
-                                            Navigator.of(context).pop();
-                                            widget.onJumpToDrop!(seg.dropId);
-                                          },
-                                          child: Text(
-                                            'Open card ↗',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: palette.accent,
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  _HighlightedTranscriptText(
-                                    text: seg.scriptText,
-                                    isActive: isActive && state.isPlaying,
-                                    wordStart: state.wordStart,
-                                    wordEnd: state.wordEnd,
-                                  ),
-                                ],
-                              ),
+                            _HighlightedSubtitleText(
+                              text: current.scriptText,
+                              isActive: state.isPlaying,
+                              wordStart: state.wordStart,
+                              wordEnd: state.wordEnd,
                             ),
-                          );
-                        },
-                      ),
+                          ],
+                        ),
+                ),
               ),
 
-              // Bottom Capsule Transport Dock
+              // Minimal Clean Transport Bar
               Container(
                 padding: EdgeInsets.fromLTRB(
-                  20,
+                  24,
                   12,
-                  20,
+                  24,
                   14 + MediaQuery.paddingOf(context).bottom,
                 ),
                 decoration: BoxDecoration(
-                  color: palette.surface,
-                  border: Border(top: BorderSide(color: palette.border)),
+                  color: palette.background,
+                  border: Border(
+                    top: BorderSide(
+                      color: palette.border.withValues(alpha: 0.75),
+                      width: 0.8,
+                    ),
+                  ),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    // Speed pill
                     GestureDetector(
                       onTap: () async {
                         MotionCurves.tapTick();
@@ -422,95 +217,95 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                             .read(preferencesProvider.notifier)
                             .setAudioSpeed(speed);
                       },
-                      child: Container(
-                        width: 54,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: palette.background,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: palette.border),
-                        ),
+                      child: SizedBox(
+                        width: 48,
                         child: Text(
                           _formatSpeed(state.speed),
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                          style: AppFonts.label(
+                            size: 13,
+                            weight: FontWeight.w700,
                             color: palette.textPrimary,
+                            letterSpacing: 0,
                           ),
                         ),
                       ),
                     ),
+
+                    // Center controls
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        IconButton(
-                          onPressed: () {
-                            MotionCurves.tapTick();
-                            controller.previous();
-                          },
-                          icon: Icon(
-                            LucideIcons.skipBack,
-                            size: 20,
-                            color: palette.textPrimary,
+                        if (!isSingle) ...[
+                          IconButton(
+                            onPressed: () {
+                              MotionCurves.tapTick();
+                              controller.previous();
+                            },
+                            icon: Icon(
+                              LucideIcons.skipBack,
+                              size: 20,
+                              color: palette.textPrimary,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
+                          const SizedBox(width: 12),
+                        ],
                         GestureDetector(
                           onTap: () {
                             MotionCurves.impactLight();
                             controller.togglePlayPause();
                           },
                           child: Container(
-                            width: 56,
-                            height: 56,
+                            width: 54,
+                            height: 54,
                             decoration: BoxDecoration(
-                              gradient: DailyDropColors.brandGradient,
+                              color: palette.isLight
+                                  ? const Color(0xFF0F172A)
+                                  : Colors.white,
                               shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: DailyDropColors.electricSky
-                                      .withValues(alpha: 0.36),
-                                  blurRadius: 18,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ],
                             ),
                             child: Icon(
                               state.isPlaying
                                   ? LucideIcons.pause
                                   : LucideIcons.play,
-                              size: 24,
-                              color: Colors.white,
+                              size: 22,
+                              color: palette.isLight
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          onPressed: () {
-                            MotionCurves.tapTick();
-                            controller.next();
-                          },
-                          icon: Icon(
-                            LucideIcons.skipForward,
-                            size: 20,
-                            color: palette.textPrimary,
+                        if (!isSingle) ...[
+                          const SizedBox(width: 12),
+                          IconButton(
+                            onPressed: () {
+                              MotionCurves.tapTick();
+                              controller.next();
+                            },
+                            icon: Icon(
+                              LucideIcons.skipForward,
+                              size: 20,
+                              color: palette.textPrimary,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
+
+                    // Subtle spacer / quiet counter only for Top News
                     SizedBox(
-                      width: 54,
-                      child: Text(
-                        state.segments.isEmpty
-                            ? '0 / 0'
-                            : '${state.activeIndex + 1} / ${state.segments.length}',
-                        textAlign: TextAlign.right,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: palette.textMuted,
-                        ),
-                      ),
+                      width: 48,
+                      child: isSingle
+                          ? const SizedBox.shrink()
+                          : Text(
+                              '${state.activeIndex + 1}/${state.segments.length}',
+                              textAlign: TextAlign.right,
+                              style: AppFonts.label(
+                                size: 12,
+                                weight: FontWeight.w600,
+                                color: palette.textMuted,
+                                letterSpacing: 0,
+                              ),
+                            ),
                     ),
                   ],
                 ),
@@ -523,54 +318,8 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
   }
 }
 
-class _ModeTab extends StatelessWidget {
-  const _ModeTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: MotionCurves.fast,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected
-                ? (palette.isLight
-                    ? const Color(0xFF0F172A)
-                    : DailyDropColors.electricSky)
-                : palette.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? Colors.transparent : palette.border,
-            ),
-          ),
-          child: Text(
-            label,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11.5,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? Colors.white : palette.textSecondary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HighlightedTranscriptText extends StatelessWidget {
-  const _HighlightedTranscriptText({
+class _HighlightedSubtitleText extends StatelessWidget {
+  const _HighlightedSubtitleText({
     required this.text,
     required this.isActive,
     required this.wordStart,
@@ -585,10 +334,11 @@ class _HighlightedTranscriptText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final baseStyle = GoogleFonts.plusJakartaSans(
-      fontSize: 13.5,
-      height: 1.5,
-      color: isActive ? palette.textPrimary : palette.textSecondary,
+    final baseStyle = AppFonts.body(
+      size: 16.5,
+      height: 1.65,
+      weight: FontWeight.w500,
+      color: isActive ? palette.textSecondary : palette.textPrimary,
     );
 
     if (!isActive ||
@@ -602,13 +352,15 @@ class _HighlightedTranscriptText extends StatelessWidget {
       text: TextSpan(
         style: baseStyle,
         children: [
-          TextSpan(text: text.substring(0, wordStart)),
+          TextSpan(
+            text: text.substring(0, wordStart),
+            style: baseStyle.copyWith(color: palette.textPrimary),
+          ),
           TextSpan(
             text: text.substring(wordStart, wordEnd),
             style: baseStyle.copyWith(
               fontWeight: FontWeight.w700,
-              color: Colors.white,
-              backgroundColor: DailyDropColors.electricSky,
+              color: palette.accent,
             ),
           ),
           TextSpan(text: text.substring(wordEnd)),
@@ -618,7 +370,7 @@ class _HighlightedTranscriptText extends StatelessWidget {
   }
 }
 
-/// Floating collapsible mini-player bar shown over Shorts while briefing plays.
+/// Sleek, minimal Spotify/Apple-style mini-player bar shown when audio plays in background.
 class AudioMiniPlayerBar extends ConsumerWidget {
   const AudioMiniPlayerBar({
     super.key,
@@ -629,6 +381,7 @@ class AudioMiniPlayerBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     final state = ref.watch(audioBriefingProvider);
     final controller = ref.read(audioBriefingProvider.notifier);
     final current = state.currentSegment;
@@ -637,61 +390,39 @@ class AudioMiniPlayerBar extends ConsumerWidget {
     return GestureDetector(
       onTap: onExpand,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
+        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF0A1120).withValues(alpha: 0.96),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: DailyDropColors.electricSky.withValues(alpha: 0.35),
-          ),
+          color: palette.isLight ? Colors.white : palette.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: palette.border),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.25),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
+              color: Colors.black.withValues(
+                alpha: palette.isLight ? 0.08 : 0.35,
+              ),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: const BoxDecoration(
-                gradient: DailyDropColors.brandGradient,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                LucideIcons.headphones,
-                size: 16,
-                color: Colors.white,
-              ),
+            Icon(
+              LucideIcons.headphones,
+              size: 18,
+              color: palette.accent,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 11),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    state.isPlaying ? 'PLAYING BRIEFING' : 'PAUSED BRIEFING',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                      color: DailyDropColors.electricSkyLight,
-                    ),
-                  ),
-                  Text(
-                    current.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
+              child: Text(
+                current.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppFonts.body(
+                  size: 13.5,
+                  weight: FontWeight.w600,
+                  color: palette.textPrimary,
+                ),
               ),
             ),
             IconButton(
@@ -702,7 +433,7 @@ class AudioMiniPlayerBar extends ConsumerWidget {
               icon: Icon(
                 state.isPlaying ? LucideIcons.pause : LucideIcons.play,
                 size: 18,
-                color: Colors.white,
+                color: palette.textPrimary,
               ),
               visualDensity: VisualDensity.compact,
             ),
@@ -711,16 +442,16 @@ class AudioMiniPlayerBar extends ConsumerWidget {
                 MotionCurves.tapTick();
                 controller.stopAndClear();
               },
-              icon: const Icon(
+              icon: Icon(
                 LucideIcons.x,
-                size: 16,
-                color: Colors.white70,
+                size: 17,
+                color: palette.textMuted,
               ),
               visualDensity: VisualDensity.compact,
             ),
           ],
         ),
-      ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.2, end: 0),
+      ).animate().fadeIn(duration: 180.ms).slideY(begin: 0.16, end: 0),
     );
   }
 }

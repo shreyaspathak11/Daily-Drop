@@ -368,7 +368,7 @@ class OptionsScreen extends ConsumerWidget {
                       secondary: Icon(
                         LucideIcons.bell,
                         size: 18,
-                        color: palette.accent,
+                        color: palette.textSecondary,
                       ),
                       title: Text(
                         'New Story Alerts',
@@ -404,7 +404,7 @@ class OptionsScreen extends ConsumerWidget {
                           title: 'Share Daily Drop',
                           onTap: () {
                             Share.share(
-                              'Daily Drop — 60-second AI & Tech Shorts with Top 5 Audio Briefings: ${EnvConfig.webAppUrl}',
+                              'Daily Drop — 60-second AI & Tech Shorts: ${EnvConfig.webAppUrl}',
                             );
                           },
                         ),
@@ -560,7 +560,7 @@ class _ActionTile extends StatelessWidget {
     final palette = context.palette;
     return ListTile(
       onTap: onTap,
-      leading: Icon(icon, size: 18, color: palette.accent),
+      leading: Icon(icon, size: 18, color: palette.textSecondary),
       title: Text(
         title,
         style: GoogleFonts.plusJakartaSans(

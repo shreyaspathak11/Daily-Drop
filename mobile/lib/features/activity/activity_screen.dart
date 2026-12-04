@@ -176,26 +176,23 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Container(
-                                        width: 38,
-                                        height: 38,
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: palette.accentSoft,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: item.type == 'reaction'
-                                            ? Text(
-                                                item.emoji ?? '🔥',
-                                                style: const TextStyle(
-                                                  fontSize: 17,
+                                      SizedBox(
+                                        width: 28,
+                                        height: 28,
+                                        child: Center(
+                                          child: item.type == 'reaction'
+                                              ? Text(
+                                                  item.emoji ?? '🔥',
+                                                  style: const TextStyle(
+                                                    fontSize: 17,
+                                                  ),
+                                                )
+                                              : Icon(
+                                                  LucideIcons.messageSquare,
+                                                  size: 17,
+                                                  color: palette.textSecondary,
                                                 ),
-                                              )
-                                            : Icon(
-                                                LucideIcons.messageSquare,
-                                                size: 16,
-                                                color: palette.accent,
-                                              ),
+                                        ),
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(

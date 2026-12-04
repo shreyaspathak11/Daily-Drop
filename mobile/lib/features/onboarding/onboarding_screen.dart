@@ -40,7 +40,7 @@ const _slides = <_OnboardingSlide>[
   ),
   _OnboardingSlide(
     badge: 'AUDIO',
-    title: 'Listen to the\nTop 5 Briefing.',
+    title: 'Listen to\nTop News.',
     subtitle: 'Hands-free audio news on the go.',
     visual: _SlideVisualType.audioAnchor,
     accentColor: DailyDropColors.neuralIndigo,
