@@ -85,10 +85,12 @@ class _ShortReelPageState extends State<ShortReelPage> {
         drop.ogImageUrl != null &&
         drop.ogImageUrl!.isNotEmpty;
 
+    final topInset = MediaQuery.paddingOf(context).top;
     final heroHeight =
         widget.preferences.imageQuality == ImageQualityOption.textOnly
-            ? 104.0
-            : (MediaQuery.sizeOf(context).height * 0.28).clamp(180.0, 235.0);
+            ? topInset + 110.0
+            : topInset +
+                (MediaQuery.sizeOf(context).height * 0.33).clamp(205.0, 265.0);
 
     final visibleReactions = drop.reactions
         .where(
@@ -138,29 +140,34 @@ class _ShortReelPageState extends State<ShortReelPage> {
                     ),
                   ),
 
-                  // Subtle vignette for crisp floating badges
+                  // Smooth top & bottom vignette for Instagram-style transparent nav legibility
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        stops: const [0.0, 0.45, 1.0],
+                        stops: const [0.0, 0.36, 0.62, 1.0],
                         colors: [
-                          Colors.black.withValues(alpha: 0.25),
+                          Colors.black.withValues(alpha: 0.56),
+                          Colors.black.withValues(alpha: 0.14),
                           Colors.transparent,
-                          Colors.black.withValues(alpha: 0.58),
+                          Colors.black.withValues(alpha: 0.62),
                         ],
                       ),
                     ),
                   ),
 
-                  // Top-right glass action pills (Listen, Save, Share)
+                  // Clean bottom hero bar: Source pill on left, glass actions on right
                   Positioned(
-                    top: 12,
-                    right: 14,
+                    left: 16,
+                    bottom: 12,
+                    right: 16,
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
+                        _GlassPillBadge(
+                          text: '${drop.sourceLabel} · ${drop.relativeTime}',
+                        ),
+                        const Spacer(),
                         _GlassCircleButton(
                           icon: LucideIcons.volume2,
                           onTap: () {
@@ -187,31 +194,6 @@ class _ShortReelPageState extends State<ShortReelPage> {
                       ],
                     ),
                   ),
-
-                  // Bottom-left floating source & time pill
-                  Positioned(
-                    left: 16,
-                    bottom: 12,
-                    right: 16,
-                    child: Row(
-                      children: [
-                        _GlassPillBadge(
-                          text: '${drop.sourceLabel} · ${drop.relativeTime}',
-                        ),
-                        const Spacer(),
-                        GestureDetector(
-                          onTap: () {
-                            MotionCurves.tapTick();
-                            widget.onOpenTranscript();
-                          },
-                          child: const _GlassPillBadge(
-                            text: 'Transcript',
-                            icon: LucideIcons.alignLeft,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -221,7 +203,7 @@ class _ShortReelPageState extends State<ShortReelPage> {
           Expanded(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 56),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -480,13 +462,9 @@ class _GlassCircleButton extends StatelessWidget {
 }
 
 class _GlassPillBadge extends StatelessWidget {
-  const _GlassPillBadge({
-    required this.text,
-    this.icon,
-  });
+  const _GlassPillBadge({required this.text});
 
   final String text;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -501,23 +479,14 @@ class _GlassPillBadge extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 12, color: Colors.white),
-                const SizedBox(width: 5),
-              ],
-              Text(
-                text,
-                style: AppFonts.label(
-                  size: 10.5,
-                  weight: FontWeight.w600,
-                  color: Colors.white,
-                  letterSpacing: 0.3,
-                ),
-              ),
-            ],
+          child: Text(
+            text,
+            style: AppFonts.label(
+              size: 10.5,
+              weight: FontWeight.w600,
+              color: Colors.white,
+              letterSpacing: 0.3,
+            ),
           ),
         ),
       ),
