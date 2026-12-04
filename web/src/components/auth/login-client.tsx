@@ -8,6 +8,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Loader2,
   LogOut,
   ShieldCheck,
 } from "lucide-react";
@@ -78,15 +79,18 @@ export function LoginClient({
   const router = useRouter();
   const { preferences } = usePreferences();
   const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
+  const [openingFeed, setOpeningFeed] = useState(false);
   const [providerNotice, setProviderNotice] = useState<string | null>(null);
 
   const isLight = preferences.theme === "light";
+  const isAmoled = preferences.theme === "amoled";
 
   const handleContinueToShorts = () => {
+    if (openingFeed) return;
+    setOpeningFeed(true);
     document.cookie = "dd_onboarded=1; path=/; max-age=31536000; samesite=lax";
     document.cookie = "dd_auth_seen=1; path=/; max-age=31536000; samesite=lax";
-    router.push("/");
-    router.refresh();
+    router.replace("/");
   };
 
   const handleOAuthSignIn = async (provider: "google" | "github" | "linkedin") => {
@@ -102,6 +106,48 @@ export function LoginClient({
     setLoadingProvider(provider);
     await signIn(provider, { callbackUrl });
   };
+
+  if (openingFeed) {
+    return (
+      <div
+        className={`flex min-h-[calc(100dvh-2rem)] flex-col items-center justify-center gap-4 text-center ${
+          isLight
+            ? "text-slate-900"
+            : isAmoled
+            ? "bg-black text-white"
+            : "text-white"
+        }`}
+      >
+        <div className="relative flex items-center justify-center">
+          <span
+            aria-hidden
+            className={`animate-dd-ring absolute h-20 w-20 rounded-3xl border-2 ${
+              isLight ? "border-blue-500/40" : "border-cyan-400/50"
+            }`}
+          />
+          <img
+            src="/logo.png"
+            alt="Daily Drop"
+            className="h-16 w-16 rounded-2xl border border-white/15 shadow-lg"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <Loader2
+            className={`h-4 w-4 animate-spin ${
+              isLight ? "text-blue-600" : "text-cyan-400"
+            }`}
+          />
+          <p
+            className={`text-sm font-semibold ${
+              isLight ? "text-slate-700" : "text-slate-200"
+            }`}
+          >
+            Loading today&apos;s latest drops...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-[calc(100dvh-2rem)] flex-col">
@@ -318,8 +364,9 @@ export function LoginClient({
 
             <button
               type="button"
+              disabled={openingFeed || Boolean(loadingProvider)}
               onClick={handleContinueToShorts}
-              className={`mt-5 inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition ${
+              className={`mt-5 inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition disabled:opacity-50 ${
                 isLight
                   ? "text-slate-500 hover:text-blue-600"
                   : "text-slate-400 hover:text-cyan-300"
