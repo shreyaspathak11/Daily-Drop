@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,17 +30,19 @@ Future<void> main() async {
     ),
   );
 
-  await NewsNotificationService.instance.initialize(
-    prefs: prefs,
-    onTapDrop: (dropId) => appRouter.push('/drop/$dropId'),
-  );
-
   runApp(
     ProviderScope(
       overrides: [
         sharedPrefsProvider.overrideWithValue(prefs),
       ],
       child: const DailyDropApp(),
+    ),
+  );
+
+  unawaited(
+    NewsNotificationService.instance.initialize(
+      prefs: prefs,
+      onTapDrop: (dropId) => appRouter.push('/drop/$dropId'),
     ),
   );
 }
