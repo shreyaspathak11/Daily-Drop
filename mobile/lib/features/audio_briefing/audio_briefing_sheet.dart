@@ -193,30 +193,15 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                 ),
               ),
 
-              // Slim Waveform-Only Audio Strip (no headline clutter)
+              // Clean Floating Waveform (no box or border)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0A101F),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: palette.isLight
-                          ? Colors.transparent
-                          : palette.border,
-                    ),
-                  ),
-                  child: SiriWaveform.ios9(
-                    controller: _siriController,
-                    options: const IOS9SiriWaveformOptions(
-                      height: 40,
-                      width: double.infinity,
-                      showSupportBar: false,
-                    ),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: SiriWaveform.ios9(
+                  controller: _siriController,
+                  options: const IOS9SiriWaveformOptions(
+                    height: 36,
+                    width: double.infinity,
+                    showSupportBar: false,
                   ),
                 ),
               ),
