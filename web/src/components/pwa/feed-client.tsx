@@ -4,7 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { CheckCircle2, Headphones, Loader2, RefreshCw, Volume2 } from "lucide-react";
+import {
+  ArrowUp,
+  CheckCircle2,
+  Headphones,
+  Loader2,
+  RefreshCw,
+  Volume2,
+} from "lucide-react";
 
 import { AudioBriefingPlayer } from "@/components/pwa/audio-briefing-player";
 import { ShortsNewsCard } from "@/components/pwa/shorts-news-card";
@@ -424,9 +431,9 @@ export function FeedClient({
             />
           ))}
 
-          {/* On-demand infinite scroll loader / caught-up footer */}
+          {/* On-demand infinite scroll loader / snap-aligned end-of-feed card */}
           {loadingMore ? (
-            <div className="flex items-center justify-center gap-2 py-6">
+            <div className="flex h-28 snap-start items-center justify-center gap-2 py-6">
               <Loader2
                 className={`h-4 w-4 animate-spin ${
                   isLight ? "text-blue-600" : "text-cyan-400"
@@ -441,27 +448,73 @@ export function FeedClient({
               </span>
             </div>
           ) : !hasMore ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-7 text-center">
+            <div className="flex h-full snap-start snap-always items-center justify-center p-4">
               <div
-                className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
-                  isLight ? "text-slate-600" : "text-slate-300"
-                }`}
-              >
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                You&apos;re all caught up
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleRefreshLatest()}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold transition ${
+                className={`flex w-full max-w-[360px] flex-col items-center rounded-3xl border px-6 py-10 text-center ${
                   isLight
-                    ? "border-slate-300 bg-white text-slate-700 hover:border-blue-400 hover:text-blue-600"
-                    : "border-white/15 bg-white/[0.05] text-slate-200 hover:border-cyan-400/40 hover:text-cyan-200"
+                    ? "border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.08)]"
+                    : isAmoled
+                    ? "border-white/10 bg-[#090C14]"
+                    : "border-white/[0.08] bg-[#111B30]"
                 }`}
               >
-                <RefreshCw className="h-3 w-3" />
-                Check for new drops
-              </button>
+                <div
+                  className={`flex h-12 w-12 items-center justify-center rounded-full ${
+                    isLight
+                      ? "bg-emerald-50 text-emerald-600"
+                      : "bg-emerald-500/15 text-emerald-400"
+                  }`}
+                >
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+
+                <h3
+                  className={`mt-4 text-lg font-bold tracking-tight ${
+                    isLight ? "text-slate-900" : "text-white"
+                  }`}
+                >
+                  No more stories for you today
+                </h3>
+
+                <p
+                  className={`mt-1.5 text-xs leading-relaxed ${
+                    isLight ? "text-slate-500" : "text-slate-400"
+                  }`}
+                >
+                  You&apos;ve reached the end of today&apos;s drops. Want to jump back to the top?
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    deckRef.current?.scrollTo({ top: 0, behavior: "smooth" })
+                  }
+                  className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-xs font-extrabold tracking-wide transition hover:brightness-110 active:scale-[0.99] ${
+                    isLight
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "cta-gradient text-slate-950 shadow-glow"
+                  }`}
+                >
+                  <ArrowUp className="h-4 w-4 stroke-[2.6]" />
+                  Go to Top
+                </button>
+
+                <button
+                  type="button"
+                  disabled={refreshing}
+                  onClick={() => void handleRefreshLatest()}
+                  className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-semibold transition ${
+                    isLight
+                      ? "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                      : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-200"
+                  }`}
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`}
+                  />
+                  Check for new drops
+                </button>
+              </div>
             </div>
           ) : null}
         </div>
