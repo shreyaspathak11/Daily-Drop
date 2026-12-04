@@ -332,26 +332,11 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                             ),
                           ],
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
+                        child: const Icon(
                               LucideIcons.headphones,
-                              size: 16,
+                              size: 32,
                               color: Colors.white,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Top 5',
-                              style: AppFonts.label(
-                                size: 12.5,
-                                weight: FontWeight.w700,
-                                color: Colors.white,
-                                letterSpacing: 0.1,
-                              ),
-                            ),
-                          ],
-                        ),
+                            ),                            
                       ),
                     ),
                   ),

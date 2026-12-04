@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:daily_drop/app/router.dart';
 import 'package:daily_drop/core/config/env_config.dart';
 import 'package:daily_drop/core/models/preferences_model.dart';
+import 'package:daily_drop/core/services/notification_service.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/data/preferences_provider.dart';
 
@@ -25,6 +26,11 @@ Future<void> main() async {
     authOptions: const FlutterAuthClientOptions(
       authFlowType: AuthFlowType.pkce,
     ),
+  );
+
+  await NewsNotificationService.instance.initialize(
+    prefs: prefs,
+    onTapDrop: (dropId) => appRouter.push('/drop/$dropId'),
   );
 
   runApp(

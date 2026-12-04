@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:daily_drop/core/models/preferences_model.dart';
+import 'package:daily_drop/core/services/notification_service.dart';
 
 final sharedPrefsProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError('sharedPrefsProvider must be overridden in main()');
@@ -16,6 +17,7 @@ class PreferencesNotifier extends StateNotifier<UserPreferences> {
   static const _kTextSize = 'dd_text_size';
   static const _kImageQuality = 'dd_image_quality';
   static const _kAudioSpeed = 'dd_audio_speed';
+  static const _kNotificationsEnabled = 'dd_notifications_enabled';
   static const _kOnboarded = 'dd_onboarded';
   static const _kSeenAuth = 'dd_auth_seen';
 
@@ -38,6 +40,7 @@ class PreferencesNotifier extends StateNotifier<UserPreferences> {
         orElse: () => ImageQualityOption.hd,
       ),
       audioSpeed: prefs.getDouble(_kAudioSpeed) ?? 1.0,
+      notificationsEnabled: prefs.getBool(_kNotificationsEnabled) ?? true,
       hasOnboarded: prefs.getBool(_kOnboarded) ?? false,
       hasSeenAuth: prefs.getBool(_kSeenAuth) ?? false,
     );
@@ -61,6 +64,12 @@ class PreferencesNotifier extends StateNotifier<UserPreferences> {
   Future<void> setAudioSpeed(double speed) async {
     state = state.copyWith(audioSpeed: speed);
     await _prefs.setDouble(_kAudioSpeed, speed);
+  }
+
+  Future<void> setNotificationsEnabled(bool enabled) async {
+    state = state.copyWith(notificationsEnabled: enabled);
+    await _prefs.setBool(_kNotificationsEnabled, enabled);
+    await NewsNotificationService.instance.setBackgroundCheckEnabled(enabled);
   }
 
   Future<void> markOnboarded() async {

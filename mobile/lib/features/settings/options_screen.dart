@@ -345,6 +345,44 @@ class OptionsScreen extends ConsumerWidget {
 
                   const SizedBox(height: 22),
 
+                  // NOTIFICATIONS (new drops only)
+                  _SectionLabel(label: 'NOTIFICATIONS'),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: palette.border),
+                    ),
+                    child: SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      value: prefs.notificationsEnabled,
+                      activeTrackColor: palette.accent,
+                      onChanged: (enabled) {
+                        MotionCurves.tapTick();
+                        prefsNotifier.setNotificationsEnabled(enabled);
+                      },
+                      secondary: Icon(
+                        LucideIcons.bell,
+                        size: 18,
+                        color: palette.accent,
+                      ),
+                      title: Text(
+                        'New Story Alerts',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: palette.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 22),
+
                   // QUICK ACTIONS
                   _SectionLabel(label: 'APP & COMMUNITY'),
                   Container(

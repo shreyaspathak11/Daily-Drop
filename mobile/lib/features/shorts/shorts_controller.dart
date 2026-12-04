@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:daily_drop/core/models/drop_model.dart';
+import 'package:daily_drop/core/services/notification_service.dart';
 import 'package:daily_drop/data/drops_repository.dart';
 
 class ShortsFeedState {
@@ -68,7 +69,9 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'drops',
-          callback: (_) => refreshLatest(),
+          callback: (payload) async {
+            await refreshLatest(notifyIfNewer: true);
+          },
         )
         .subscribe();
   }
@@ -104,6 +107,9 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
         nextOffset: page.nextOffset,
         isLoadingInitial: false,
       );
+      if (page.drops.isNotEmpty) {
+        NewsNotificationService.instance.markLatestSeen(page.drops.first);
+      }
     } catch (err) {
       state = state.copyWith(
         isLoadingInitial: false,
@@ -112,7 +118,7 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
     }
   }
 
-  Future<void> refreshLatest() async {
+  Future<void> refreshLatest({bool notifyIfNewer = false}) async {
     if (state.isRefreshing) return;
     state = state.copyWith(isRefreshing: true, clearError: true);
     try {
@@ -128,6 +134,17 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
         isRefreshing: false,
         isLoadingInitial: false,
       );
+      if (page.drops.isNotEmpty) {
+        if (notifyIfNewer) {
+          await NewsNotificationService.instance.notifyIfNewDrop(
+            page.drops.first,
+          );
+        } else {
+          await NewsNotificationService.instance.markLatestSeen(
+            page.drops.first,
+          );
+        }
+      }
     } catch (_) {
       state = state.copyWith(isRefreshing: false);
     }

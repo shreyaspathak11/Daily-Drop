@@ -10,6 +10,7 @@ class UserPreferences {
     this.textSize = TextSizeOption.medium,
     this.imageQuality = ImageQualityOption.hd,
     this.audioSpeed = 1.0,
+    this.notificationsEnabled = true,
     this.hasOnboarded = false,
     this.hasSeenAuth = false,
   });
@@ -18,6 +19,7 @@ class UserPreferences {
   final TextSizeOption textSize;
   final ImageQualityOption imageQuality;
   final double audioSpeed;
+  final bool notificationsEnabled;
   final bool hasOnboarded;
   final bool hasSeenAuth;
 
@@ -32,6 +34,7 @@ class UserPreferences {
     TextSizeOption? textSize,
     ImageQualityOption? imageQuality,
     double? audioSpeed,
+    bool? notificationsEnabled,
     bool? hasOnboarded,
     bool? hasSeenAuth,
   }) {
@@ -40,6 +43,7 @@ class UserPreferences {
       textSize: textSize ?? this.textSize,
       imageQuality: imageQuality ?? this.imageQuality,
       audioSpeed: audioSpeed ?? this.audioSpeed,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       hasOnboarded: hasOnboarded ?? this.hasOnboarded,
       hasSeenAuth: hasSeenAuth ?? this.hasSeenAuth,
     );
