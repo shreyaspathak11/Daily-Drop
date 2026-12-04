@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import uuid
 
 import httpx
@@ -118,4 +118,74 @@ class SupabaseStore:
             )
             response.raise_for_status()
             return response.json()
+
+    async def has_published_within_hours(self, hours: int = 23) -> bool:
+        if not self.enabled:
+            return False
+        cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.get(
+                f"{self.base_url}/drops",
+                headers=self.headers,
+                params={
+                    "select": "id",
+                    "status": "eq.published",
+                    "published_at": f"gte.{cutoff}",
+                    "limit": "1",
+                },
+            )
+            response.raise_for_status()
+            return len(response.json()) > 0
+
+    async def auto_publish_top_drafts(self, limit: int = 5) -> list[dict]:
+        """Hands-free 24h fallback: publish the top diverse AI-crawled drafts."""
+        if not self.enabled:
+            return []
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.get(
+                f"{self.base_url}/drops",
+                headers=self.headers,
+                params={
+                    "select": "id,source,ai_priority_score,created_at",
+                    "status": "eq.draft",
+                    "source": "neq.friend",
+                    "order": "created_at.desc,ai_priority_score.desc",
+                    "limit": "30",
+                },
+            )
+            response.raise_for_status()
+            candidates = response.json()
+
+            if not candidates:
+                return []
+
+            # Prefer highest AI score among recent drafts while keeping source variety (max 2/source)
+            candidates.sort(
+                key=lambda row: (int(row.get("ai_priority_score", 0)), row.get("created_at", "")),
+                reverse=True,
+            )
+            picked_ids: list[str] = []
+            source_counts: dict[str, int] = {}
+            for row in candidates:
+                src = str(row.get("source", "rss"))
+                if source_counts.get(src, 0) >= 2:
+                    continue
+                picked_ids.append(str(row["id"]))
+                source_counts[src] = source_counts.get(src, 0) + 1
+                if len(picked_ids) >= limit:
+                    break
+
+            if not picked_ids:
+                picked_ids = [str(row["id"]) for row in candidates[:limit]]
+
+            now_iso = datetime.now(timezone.utc).isoformat()
+            headers = {**self.headers, "Prefer": "return=representation"}
+            patch = await client.patch(
+                f"{self.base_url}/drops",
+                headers=headers,
+                params={"id": f"in.({','.join(picked_ids)})"},
+                json={"status": "published", "published_at": now_iso},
+            )
+            patch.raise_for_status()
+            return patch.json()
 

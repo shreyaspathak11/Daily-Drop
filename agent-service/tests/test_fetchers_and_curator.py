@@ -247,3 +247,30 @@ def test_parse_web_news_results_handles_parallel_and_currents() -> None:
     assert parsed[0].source == "rss"
     assert parsed[0].og_image_url == "https://arstechnica.com/img/pq.jpg"
     assert "Parallel Search" in parsed[0].raw_content
+
+
+@pytest.mark.asyncio
+async def test_publish_and_notify_triggers_24h_autopilot_when_idle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.pipeline import curator as curator_module
+
+    class IdleStore:
+        def __init__(self, _settings) -> None:
+            self.enabled = True
+
+        async def publish_scheduled_drops(self) -> list[dict]:
+            return []
+
+        async def has_published_within_hours(self, hours: int = 23) -> bool:
+            return False
+
+        async def auto_publish_top_drafts(self, limit: int = 5) -> list[dict]:
+            return [{"id": "auto-1"}, {"id": "auto-2"}]
+
+    monkeypatch.setattr(curator_module, "SupabaseStore", IdleStore)
+    settings = get_settings().model_copy(update={"web_app_url": ""})
+    result = await curator_module.publish_and_notify(settings)
+    assert result.published_count == 2
+    assert result.drop_ids == ["auto-1", "auto-2"]
+

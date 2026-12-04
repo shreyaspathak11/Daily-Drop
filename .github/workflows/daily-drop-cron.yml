@@ -2,40 +2,64 @@ name: Daily Drop Scheduled Jobs
 
 on:
   schedule:
-    # 8:00 AM IST (02:30 UTC) — Fetch & curate candidate stories
+    # 8:00 AM IST (02:30 UTC) — Fetch & curate fresh stories from all 7 channels
     - cron: "30 2 * * *"
-    # 9:00 AM IST (03:30 UTC) — Publish scheduled drops & trigger push notifications
+    # 9:00 AM IST (03:30 UTC) — Publish scheduled drops (or auto-publish top 5 drafts if idle 24h)
     - cron: "30 3 * * *"
   workflow_dispatch:
     inputs:
       action:
         description: "Job to trigger manually"
         required: true
-        default: "fetch"
+        default: "fetch-and-publish"
         type: choice
         options:
           - fetch
           - publish
+          - fetch-and-publish
 
 jobs:
   trigger-agent-fetch:
-    if: github.event.schedule == '30 2 * * *' || github.event.inputs.action == 'fetch'
+    if: github.event.schedule == '30 2 * * *' || github.event.inputs.action == 'fetch' || github.event.inputs.action == 'fetch-and-publish'
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger AI Agent Fetch
+      - name: Fetch & Curate All 7 News Channels (Vercel-safe sync)
+        env:
+          AGENT_URL: ${{ secrets.AGENT_SERVICE_URL }}
+          ADMIN_KEY: ${{ secrets.ADMIN_API_KEY }}
         run: |
-          curl -fsS -X POST "${{ secrets.AGENT_SERVICE_URL }}/agents/run" \
-            -H "Content-Type: application/json" \
-            -H "X-ADMIN-API-KEY: ${{ secrets.ADMIN_API_KEY }}" \
-            -d '{"agent": "all"}'
+          BASE_URL="${AGENT_URL%/}"
+          SUCCESS=0
+          for AGENT in anthropic tech_feeds web_news hackernews gitradar reddit arxiv; do
+            echo "=== Crawling $AGENT ==="
+            if curl -fsS --max-time 55 -X POST "$BASE_URL/agents/fetch-live" \
+              -H "Content-Type: application/json" \
+              -H "X-ADMIN-API-KEY: $ADMIN_KEY" \
+              -d "{\"agent\": \"$AGENT\", \"limit_per_source\": 3}"; then
+              echo ""
+              SUCCESS=$((SUCCESS + 1))
+            else
+              echo "Warning: $AGENT crawl failed, continuing with remaining channels..."
+            fi
+          done
+          echo "Completed $SUCCESS / 7 channels."
+          if [ "$SUCCESS" -eq 0 ]; then
+            echo "All 7 channels failed!"
+            exit 1
+          fi
 
   trigger-daily-publish:
-    if: github.event.schedule == '30 3 * * *' || github.event.inputs.action == 'publish'
+    needs: [trigger-agent-fetch]
+    if: always() && (github.event.schedule == '30 3 * * *' || github.event.inputs.action == 'publish' || (github.event.inputs.action == 'fetch-and-publish' && needs.trigger-agent-fetch.result == 'success'))
     runs-on: ubuntu-latest
     steps:
-      - name: Publish Scheduled Drops
+      - name: Publish Scheduled Drops (or 24h Auto-Pilot Top 5)
+        env:
+          AGENT_URL: ${{ secrets.AGENT_SERVICE_URL }}
+          ADMIN_KEY: ${{ secrets.ADMIN_API_KEY }}
         run: |
-          curl -fsS -X POST "${{ secrets.AGENT_SERVICE_URL }}/drops/publish-scheduled" \
+          BASE_URL="${AGENT_URL%/}"
+          curl -fsS --max-time 55 -X POST "$BASE_URL/drops/publish-scheduled" \
             -H "Content-Type: application/json" \
-            -H "X-ADMIN-API-KEY: ${{ secrets.ADMIN_API_KEY }}"
-
+            -H "X-ADMIN-API-KEY: $ADMIN_KEY"
+          echo ""
