@@ -139,3 +139,25 @@ class PublishScheduledResponse(BaseModel):
     published_count: int
     drop_ids: list[str]
     push_notified: bool
+
+
+class AnchorStoryInput(BaseModel):
+    drop_id: str
+    title: str
+    source_label: str = "TECH"
+    bullets: list[str] = Field(default_factory=list)
+
+
+class AnchorScriptRequest(BaseModel):
+    mode: Literal["top5", "full", "single"] = "top5"
+    stories: list[AnchorStoryInput] = Field(default_factory=list, max_length=15)
+
+
+class AnchorSegmentOutput(BaseModel):
+    drop_id: str
+    anchor_script: str
+
+
+class AnchorScriptResponse(BaseModel):
+    segments: list[AnchorSegmentOutput]
+    provider_used: str = "groq"

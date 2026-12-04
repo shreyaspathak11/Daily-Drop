@@ -15,6 +15,11 @@ class EnvConfig {
     defaultValue: 'https://daily-drop-kappa.vercel.app',
   );
 
+  static const String agentServiceUrl = String.fromEnvironment(
+    'AGENT_SERVICE_URL',
+    defaultValue: 'https://agent-service-nu.vercel.app',
+  );
+
   static const String oauthRedirectUrl = 'dailydrop://login-callback';
   static const String adminEmail = 'shreyaspathak.ofc@gmail.com';
   static const String creatorLinkedInUrl =

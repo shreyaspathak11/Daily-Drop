@@ -121,7 +121,7 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                               ),
                             ),
                             Text(
-                              'Live synchronized transcript',
+                              'TV Anchor Story Mode · Live Transcript',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
                                 color: palette.textMuted,
@@ -261,7 +261,15 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                           ),
                           const SizedBox(width: 7),
                           Text(
-                            state.isPlaying ? 'NOW BRIEFING' : 'PAUSED',
+                            state.isOptimizingScript
+                                ? 'CRAFTING TV ANCHOR SCRIPT...'
+                                : (state.isPlaying
+                                    ? (state.isAiAnchorScript
+                                        ? 'AI ANCHOR · ON AIR'
+                                        : 'ON AIR')
+                                    : (state.isAiAnchorScript
+                                        ? 'AI ANCHOR · READY'
+                                        : 'PAUSED')),
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,

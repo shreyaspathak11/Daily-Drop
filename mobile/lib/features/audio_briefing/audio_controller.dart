@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:http/http.dart' as http;
 
+import 'package:daily_drop/core/config/env_config.dart';
 import 'package:daily_drop/core/models/drop_model.dart';
 
 enum AudioBriefingMode { top5, full, single }
@@ -17,12 +21,23 @@ class AudioSegment {
   final String title;
   final String sourceLabel;
   final String scriptText;
+
+  AudioSegment copyWith({String? scriptText}) {
+    return AudioSegment(
+      dropId: dropId,
+      title: title,
+      sourceLabel: sourceLabel,
+      scriptText: scriptText ?? this.scriptText,
+    );
+  }
 }
 
 class AudioBriefingState {
   const AudioBriefingState({
     this.isPlaying = false,
     this.hasActiveSession = false,
+    this.isOptimizingScript = false,
+    this.isAiAnchorScript = false,
     this.segments = const [],
     this.activeIndex = 0,
     this.wordStart = 0,
@@ -35,6 +50,8 @@ class AudioBriefingState {
 
   final bool isPlaying;
   final bool hasActiveSession;
+  final bool isOptimizingScript;
+  final bool isAiAnchorScript;
   final List<AudioSegment> segments;
   final int activeIndex;
   final int wordStart;
@@ -52,6 +69,8 @@ class AudioBriefingState {
   AudioBriefingState copyWith({
     bool? isPlaying,
     bool? hasActiveSession,
+    bool? isOptimizingScript,
+    bool? isAiAnchorScript,
     List<AudioSegment>? segments,
     int? activeIndex,
     int? wordStart,
@@ -64,6 +83,8 @@ class AudioBriefingState {
     return AudioBriefingState(
       isPlaying: isPlaying ?? this.isPlaying,
       hasActiveSession: hasActiveSession ?? this.hasActiveSession,
+      isOptimizingScript: isOptimizingScript ?? this.isOptimizingScript,
+      isAiAnchorScript: isAiAnchorScript ?? this.isAiAnchorScript,
       segments: segments ?? this.segments,
       activeIndex: activeIndex ?? this.activeIndex,
       wordStart: wordStart ?? this.wordStart,
@@ -82,6 +103,9 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
   }
 
   final FlutterTts _tts = FlutterTts();
+  final Map<String, List<AudioSegment>> _scriptCache = {};
+  Future<void>? _pendingOptimization;
+  int _playlistGeneration = 0;
   bool _isDisposed = false;
   bool _manualStop = false;
 
@@ -89,7 +113,7 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
 
   Future<void> _initTts() async {
     await _tts.setLanguage('en-US');
-    await _tts.setPitch(1.0);
+    await _tts.setPitch(1.02);
     await _tts.setVolume(1.0);
     await _tts.setSpeechRate(_toPlatformRate(state.speed));
 
@@ -125,17 +149,17 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
     });
   }
 
-  // FlutterTts on Android maps ~0.5 to normal conversational 1.0x speed.
-  double _toPlatformRate(double speed) => (speed * 0.52).clamp(0.4, 0.95);
+  // Calm conversational broadcast cadence on Android TTS.
+  double _toPlatformRate(double speed) => (speed * 0.50).clamp(0.4, 0.92);
 
-  List<AudioSegment> _buildSegments({
+  List<DropItem> _selectDrops({
     required List<DropItem> drops,
     required AudioBriefingMode mode,
     String? singleDropId,
   }) {
-    final selected = switch (mode) {
+    return switch (mode) {
       AudioBriefingMode.top5 => drops.take(5).toList(),
-      AudioBriefingMode.full => drops,
+      AudioBriefingMode.full => drops.take(10).toList(),
       AudioBriefingMode.single => () {
           if (singleDropId != null) {
             final match = drops.where((d) => d.id == singleDropId).toList();
@@ -144,6 +168,20 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
           return drops.isNotEmpty ? [drops.first] : <DropItem>[];
         }(),
     };
+  }
+
+  /// Conversational anchor-style fallback script (never point-wise).
+  List<AudioSegment> _buildNarrativeFallback(
+    List<DropItem> selected,
+    AudioBriefingMode mode,
+  ) {
+    const transitions = [
+      'Welcome to Daily Drop. Leading our tech briefing right now, ',
+      'Shifting gears to our next story, ',
+      'Meanwhile, across the tech world, ',
+      'Also making waves today, ',
+      'And rounding out today\'s briefing, ',
+    ];
 
     return [
       for (var i = 0; i < selected.length; i++)
@@ -151,25 +189,45 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
           dropId: selected[i].id,
           title: selected[i].title,
           sourceLabel: selected[i].sourceLabel,
-          scriptText: _composeScript(selected[i], i, selected.length, mode),
+          scriptText: _composeAnchorFallback(
+            selected[i],
+            i,
+            selected.length,
+            mode,
+            transitions,
+          ),
         ),
     ];
   }
 
-  String _composeScript(
+  String _composeAnchorFallback(
     DropItem drop,
     int index,
     int total,
     AudioBriefingMode mode,
+    List<String> transitions,
   ) {
-    final bullets = drop.cleanBullets;
-    final prefix = mode == AudioBriefingMode.single
-        ? ''
-        : 'Story ${index + 1} of $total. ';
-    final body = bullets.isEmpty
-        ? drop.title
-        : '${drop.title}. ${bullets.join(' ')}';
-    return '$prefix$body';
+    final bullets = drop.cleanBullets
+        .map((b) => b.trim().replaceAll(RegExp(r'\.$'), ''))
+        .where((b) => b.isNotEmpty)
+        .toList();
+    final headline = drop.title.trim().replaceAll(RegExp(r'\.$'), '');
+
+    final lead = mode == AudioBriefingMode.single
+        ? 'Here is the latest on $headline. '
+        : '${transitions[index < transitions.length ? index : transitions.length - 1]}$headline. ';
+
+    final body = bullets.isEmpty ? '' : '${bullets.join('. ')}.';
+    final outro = (mode != AudioBriefingMode.single &&
+            total > 1 &&
+            index == total - 1)
+        ? ' That wraps up your Daily Drop briefing.'
+        : '';
+    return '$lead$body$outro'.trim();
+  }
+
+  String _buildCacheKey(List<DropItem> selected, AudioBriefingMode mode) {
+    return '${mode.name}:${selected.map((d) => d.id).join(',')}';
   }
 
   void preparePlaylist({
@@ -178,49 +236,147 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
     String? singleDropId,
     double? speed,
   }) {
-    final segments = _buildSegments(
+    final selected = _selectDrops(
       drops: drops,
       mode: mode,
       singleDropId: singleDropId,
     );
+    final cacheKey = _buildCacheKey(selected, mode);
+    final cached = _scriptCache[cacheKey];
+    final gen = ++_playlistGeneration;
+
+    if (cached != null) {
+      _pendingOptimization = null;
+      state = state.copyWith(
+        sourceDrops: drops,
+        singleDropId: singleDropId ?? state.singleDropId,
+        mode: mode,
+        segments: cached,
+        activeIndex: 0,
+        wordStart: 0,
+        wordEnd: 0,
+        hasActiveSession: cached.isNotEmpty,
+        isOptimizingScript: false,
+        isAiAnchorScript: true,
+        speed: speed ?? state.speed,
+      );
+      return;
+    }
+
+    final initialSegments = _buildNarrativeFallback(selected, mode);
     state = state.copyWith(
       sourceDrops: drops,
       singleDropId: singleDropId ?? state.singleDropId,
       mode: mode,
-      segments: segments,
+      segments: initialSegments,
       activeIndex: 0,
       wordStart: 0,
       wordEnd: 0,
-      hasActiveSession: segments.isNotEmpty,
+      hasActiveSession: initialSegments.isNotEmpty,
+      isOptimizingScript: selected.isNotEmpty,
+      isAiAnchorScript: false,
       speed: speed ?? state.speed,
     );
+
+    if (selected.isNotEmpty) {
+      _pendingOptimization = _optimizeWithAiAnchor(
+        selected: selected,
+        mode: mode,
+        cacheKey: cacheKey,
+        generation: gen,
+      );
+    }
+  }
+
+  Future<void> _optimizeWithAiAnchor({
+    required List<DropItem> selected,
+    required AudioBriefingMode mode,
+    required String cacheKey,
+    required int generation,
+  }) async {
+    try {
+      final res = await http
+          .post(
+            Uri.parse('${EnvConfig.agentServiceUrl}/audio/anchor-script'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'mode': mode.name,
+              'stories': [
+                for (final d in selected)
+                  {
+                    'drop_id': d.id,
+                    'title': d.title,
+                    'source_label': d.sourceLabel,
+                    'bullets': d.cleanBullets,
+                  },
+              ],
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+
+      if (_isDisposed || generation != _playlistGeneration) return;
+
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        final rawSegments = decoded['segments'] as List? ?? [];
+        final byId = <String, String>{};
+        for (final item in rawSegments) {
+          if (item is Map<String, dynamic>) {
+            final id = item['drop_id']?.toString();
+            final script = item['anchor_script']?.toString().trim();
+            if (id != null && script != null && script.isNotEmpty) {
+              byId[id] = script;
+            }
+          }
+        }
+
+        if (byId.isNotEmpty) {
+          final upgraded = state.segments
+              .map(
+                (seg) => byId.containsKey(seg.dropId)
+                    ? seg.copyWith(scriptText: byId[seg.dropId])
+                    : seg,
+              )
+              .toList();
+          _scriptCache[cacheKey] = upgraded;
+          state = state.copyWith(
+            segments: upgraded,
+            isOptimizingScript: false,
+            isAiAnchorScript: true,
+          );
+          return;
+        }
+      }
+    } catch (_) {}
+
+    if (!_isDisposed && generation == _playlistGeneration) {
+      state = state.copyWith(isOptimizingScript: false);
+    }
   }
 
   Future<void> switchMode(AudioBriefingMode mode) async {
     if (state.sourceDrops.isEmpty) return;
     final wasPlaying = state.isPlaying;
     await _stopEngine();
-    final segments = _buildSegments(
+    preparePlaylist(
       drops: state.sourceDrops,
       mode: mode,
       singleDropId: state.singleDropId ?? state.currentSegment?.dropId,
+      speed: state.speed,
     );
-    state = state.copyWith(
-      mode: mode,
-      segments: segments,
-      activeIndex: 0,
-      wordStart: 0,
-      wordEnd: 0,
-      hasActiveSession: segments.isNotEmpty,
-      isPlaying: false,
-    );
-    if (wasPlaying && segments.isNotEmpty) {
-      await speakIndex(0);
+    state = state.copyWith(isPlaying: false);
+    if (wasPlaying && state.segments.isNotEmpty) {
+      await playCurrent();
     }
   }
 
   Future<void> playCurrent() async {
     if (state.segments.isEmpty) return;
+    final gen = _playlistGeneration;
+    if (_pendingOptimization != null) {
+      await _pendingOptimization;
+      if (_isDisposed || gen != _playlistGeneration) return;
+    }
     await speakIndex(state.activeIndex);
   }
 
@@ -245,7 +401,7 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
       await _stopEngine();
       state = state.copyWith(isPlaying: false);
     } else {
-      await speakIndex(state.activeIndex);
+      await playCurrent();
     }
   }
 
@@ -310,4 +466,3 @@ final audioBriefingProvider =
     StateNotifierProvider<AudioBriefingNotifier, AudioBriefingState>((ref) {
   return AudioBriefingNotifier();
 });
-

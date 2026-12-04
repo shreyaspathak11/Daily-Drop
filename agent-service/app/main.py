@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
 from app.models.schemas import (
+    AnchorScriptRequest,
+    AnchorScriptResponse,
     LiveFetchResponse,
     PublishScheduledResponse,
     RewriteDropRequest,
@@ -19,6 +21,7 @@ from app.pipeline.curator import (
     rewrite_existing_drop,
     summarize_friend_url,
 )
+from app.services.anchor_narrator import generate_anchor_script
 from app.services.supabase_client import SupabaseStore
 
 app = FastAPI(
@@ -142,3 +145,15 @@ async def publish_scheduled(
     current_settings: Settings = Depends(get_settings),
 ) -> PublishScheduledResponse:
     return await publish_and_notify(current_settings)
+
+
+@app.post(
+    "/audio/anchor-script",
+    response_model=AnchorScriptResponse,
+)
+async def create_anchor_script(
+    payload: AnchorScriptRequest,
+    current_settings: Settings = Depends(get_settings),
+) -> AnchorScriptResponse:
+    """Rewrite news shorts into a natural TV news anchor spoken broadcast script."""
+    return await generate_anchor_script(payload, current_settings)
