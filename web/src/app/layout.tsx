@@ -18,10 +18,53 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL || "";
+const canonicalAppUrl =
+  rawAppUrl && !rawAppUrl.includes("localhost") && !rawAppUrl.includes("127.0.0.1")
+    ? rawAppUrl
+    : "https://daily-drop-kappa.vercel.app";
+
+const APP_TITLE = "Daily Drop — 60-Second AI & Tech News Shorts";
+const APP_DESCRIPTION =
+  "Swipe through today's top AI, engineering & startup breakthroughs in 3 plain-English takeaways, listen to Top 5 News Audio, and contribute stories live.";
+
 export const metadata: Metadata = {
-  title: "Daily Drop — Tech & AI News",
-  description:
-    "Curated daily AI & software engineering drops with real-time discussion.",
+  metadataBase: new URL(canonicalAppUrl),
+  title: {
+    default: APP_TITLE,
+    template: "%s | Daily Drop",
+  },
+  description: APP_DESCRIPTION,
+  applicationName: "Daily Drop",
+  keywords: [
+    "AI news",
+    "tech news shorts",
+    "Daily Drop",
+    "software engineering",
+    "machine learning",
+    "startup news",
+  ],
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "Daily Drop",
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: APP_TITLE,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+    images: ["/opengraph-image"],
+  },
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { FeedClient } from "@/components/pwa/feed-client";
@@ -10,17 +10,24 @@ import { isLocalStoreMode } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
 
+const LINK_PREVIEW_BOT_RE =
+  /whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|slackbot|discordbot|telegrambot|applebot|googlebot|bingbot|preview|crawler/i;
+
 export default async function HomeFeedPage() {
-  const [cookieStore, profile] = await Promise.all([
+  const [cookieStore, headerStore, profile] = await Promise.all([
     cookies(),
+    headers(),
     getActiveProfile(),
   ]);
 
+  const userAgent = headerStore.get("user-agent") || "";
+  const isLinkPreviewBot = LINK_PREVIEW_BOT_RE.test(userAgent);
   const hasOnboarded = cookieStore.get("dd_onboarded")?.value === "1";
   const hasSeenAuth = cookieStore.get("dd_auth_seen")?.value === "1";
 
-  // 3-step entry flow: 1. Onboarding -> 2. Auth (/login) -> 3. Shorts Feed (/)
-  if (!profile) {
+  // 3-step entry flow for human visitors: 1. Onboarding -> 2. Auth (/login) -> 3. Shorts Feed (/)
+  // Let link-preview scrapers (WhatsApp, LinkedIn, X, Slack) receive 200 OK directly on /
+  if (!profile && !isLinkPreviewBot) {
     if (!hasOnboarded) {
       redirect("/onboarding");
     }
