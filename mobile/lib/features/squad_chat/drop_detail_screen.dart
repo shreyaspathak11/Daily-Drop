@@ -329,10 +329,11 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                                               top: 7,
                                               right: 10,
                                             ),
-                                            width: 5,
-                                            height: 5,
+                                            width: 4.5,
+                                            height: 4.5,
                                             decoration: BoxDecoration(
-                                              color: palette.accent,
+                                              color: palette.textMuted
+                                                  .withValues(alpha: 0.55),
                                               shape: BoxShape.circle,
                                             ),
                                           ),

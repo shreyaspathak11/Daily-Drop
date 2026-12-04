@@ -113,7 +113,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
     final totalPages = feed.drops.length + 1;
 
     return Scaffold(
-      backgroundColor: palette.canvas,
+      backgroundColor: palette.background,
       body: SafeArea(
         bottom: false,
         child: Column(
