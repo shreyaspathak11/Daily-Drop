@@ -12,6 +12,7 @@ import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/config/env_config.dart';
 import 'package:daily_drop/core/models/drop_model.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/widgets/sign_in_prompt_dialog.dart';
 import 'package:daily_drop/core/widgets/voice_dictate_button.dart';
 import 'package:daily_drop/data/drops_repository.dart';
 import 'package:daily_drop/data/preferences_provider.dart';
@@ -114,7 +115,12 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
 
     final user = ref.read(supabaseClientProvider).auth.currentUser;
     if (user == null) {
-      context.push('/login');
+      showSignInPromptDialog(
+        context,
+        title: 'Sign in to join chat',
+        message: 'To post in Squad Chat, please sign in.',
+        icon: LucideIcons.messageSquare,
+      );
       return;
     }
 
@@ -137,7 +143,7 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
   void _openStoryAudio() {
     final user = ref.read(supabaseClientProvider).auth.currentUser;
     if (user == null) {
-      context.push('/login');
+      showSignInPromptDialog(context);
       return;
     }
     final drop = _drop;

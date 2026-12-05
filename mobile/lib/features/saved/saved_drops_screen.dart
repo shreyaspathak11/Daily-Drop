@@ -10,6 +10,7 @@ import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/config/env_config.dart';
 import 'package:daily_drop/core/models/drop_model.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/widgets/sign_in_prompt_dialog.dart';
 import 'package:daily_drop/data/bookmarks_provider.dart';
 import 'package:daily_drop/data/drops_repository.dart';
 import 'package:daily_drop/data/preferences_provider.dart';
@@ -67,7 +68,7 @@ class _SavedDropsScreenState extends ConsumerState<SavedDropsScreen> {
     MotionCurves.tapTick();
     final user = ref.read(supabaseClientProvider).auth.currentUser;
     if (user == null) {
-      context.push('/login');
+      showSignInPromptDialog(context);
       return;
     }
     final audio = ref.read(audioBriefingProvider.notifier);

@@ -17,6 +17,7 @@ import {
 import { AudioBriefingPlayer } from "@/components/pwa/audio-briefing-player";
 import { DropLoader } from "@/components/pwa/drop-loader";
 import { ShortsNewsCard } from "@/components/pwa/shorts-news-card";
+import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import type { AudioBriefingMode } from "@/lib/audio-briefing";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -123,6 +124,7 @@ export function FeedClient({
   const [audioMode, setAudioMode] = useState<AudioBriefingMode>("top5");
   const [singleDropId, setSingleDropId] = useState<string | undefined>(undefined);
   const [autoPlaySignal, setAutoPlaySignal] = useState(0);
+  const [signInPromptOpen, setSignInPromptOpen] = useState(false);
 
   const deckRef = useRef<HTMLDivElement | null>(null);
   const nextOffsetRef = useRef<number>(initialDrops.length);
@@ -335,7 +337,7 @@ export function FeedClient({
     autoPlay = true
   ) => {
     if (!isSignedIn) {
-      router.push("/login?next=/");
+      setSignInPromptOpen(true);
       return;
     }
     setAudioMode(mode);
@@ -577,6 +579,12 @@ export function FeedClient({
         autoPlaySignal={autoPlaySignal}
         onClose={() => setAudioOpen(false)}
         onJumpToDrop={(dropId) => scrollToDrop(dropId)}
+      />
+
+      <SignInPromptDialog
+        open={signInPromptOpen}
+        onClose={() => setSignInPromptOpen(false)}
+        callbackPath="/"
       />
     </div>
   );

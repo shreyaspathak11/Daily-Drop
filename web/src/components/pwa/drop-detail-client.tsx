@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 import { ArrowLeft, ExternalLink, Headphones, Send } from "lucide-react";
 
 import { AudioBriefingPlayer } from "@/components/pwa/audio-briefing-player";
+import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { VoiceDictateButton } from "@/components/pwa/voice-dictate-button";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import { formatRelativeTime } from "@/lib/format";
@@ -55,6 +56,7 @@ export function DropDetailClient({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [audioOpen, setAudioOpen] = useState(false);
   const [autoPlaySignal, setAutoPlaySignal] = useState(0);
+  const [signInPromptOpen, setSignInPromptOpen] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -337,7 +339,7 @@ export function DropDetailClient({
             type="button"
             onClick={() => {
               if (sessionStatus !== "loading" && !session?.user) {
-                router.push(`/login?next=/drop/${drop.id}`);
+                setSignInPromptOpen(true);
                 return;
               }
               setAudioOpen(true);
@@ -525,6 +527,12 @@ export function DropDetailClient({
         singleDropId={drop.id}
         autoPlaySignal={autoPlaySignal}
         onClose={() => setAudioOpen(false)}
+      />
+
+      <SignInPromptDialog
+        open={signInPromptOpen}
+        onClose={() => setSignInPromptOpen(false)}
+        callbackPath={`/drop/${drop.id}`}
       />
     </div>
   );

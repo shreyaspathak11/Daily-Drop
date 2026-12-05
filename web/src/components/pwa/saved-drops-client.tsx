@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
   ArrowRight,
@@ -21,6 +20,7 @@ import {
   useBookmarks,
   type SavedDropEntry,
 } from "@/components/pwa/bookmarks-provider";
+import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import { formatRelativeTime } from "@/lib/format";
 import type { DropSource, DropWithMeta } from "@/types/database";
@@ -78,7 +78,6 @@ function buildSnippet(drop: DropWithMeta): string {
 }
 
 export function SavedDropsClient() {
-  const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
   const { savedDrops, removeBookmark } = useBookmarks();
   const { preferences } = usePreferences();
@@ -91,6 +90,7 @@ export function SavedDropsClient() {
   const [audioOpen, setAudioOpen] = useState(false);
   const [audioDropId, setAudioDropId] = useState<string | undefined>(undefined);
   const [autoPlaySignal, setAutoPlaySignal] = useState(0);
+  const [signInPromptOpen, setSignInPromptOpen] = useState(false);
 
   const availableSources = useMemo(() => {
     const counts = new Map<DropSource, number>();
@@ -140,7 +140,7 @@ export function SavedDropsClient() {
 
   const handleListenDrop = (dropId: string) => {
     if (sessionStatus !== "loading" && !session?.user) {
-      router.push("/login?next=/saved");
+      setSignInPromptOpen(true);
       return;
     }
     setAudioDropId(dropId);
@@ -547,6 +547,12 @@ export function SavedDropsClient() {
         singleDropId={audioDropId}
         autoPlaySignal={autoPlaySignal}
         onClose={() => setAudioOpen(false)}
+      />
+
+      <SignInPromptDialog
+        open={signInPromptOpen}
+        onClose={() => setSignInPromptOpen(false)}
+        callbackPath="/saved"
       />
     </div>
   );
