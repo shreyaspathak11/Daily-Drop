@@ -287,7 +287,7 @@ export function SubmitDropClient() {
                 Why is this story worth sharing?
               </label>
               <VoiceDictateButton
-                className="h-7 w-7"
+                variant="pill"
                 onTranscript={(spoken) =>
                   setSquadNote((prev) => (prev ? `${prev} ${spoken}` : spoken))
                 }

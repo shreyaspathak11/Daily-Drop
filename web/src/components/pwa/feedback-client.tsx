@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { ArrowLeft, CheckCircle2, Loader2, Send, Star } from "lucide-react";
 
+import { VoiceDictateButton } from "@/components/pwa/voice-dictate-button";
 import { usePreferences } from "@/components/settings/preferences-provider";
 
 const TOPICS = [
@@ -197,14 +198,22 @@ export function FeedbackClient() {
             </div>
 
             <div>
-              <label
-                htmlFor="feedback-message"
-                className={`mb-2 block text-xs font-semibold uppercase tracking-wider ${
-                  isLight ? "text-slate-500" : "text-slate-400"
-                }`}
-              >
-                Message
-              </label>
+              <div className="mb-2 flex items-center justify-between">
+                <label
+                  htmlFor="feedback-message"
+                  className={`block text-xs font-semibold uppercase tracking-wider ${
+                    isLight ? "text-slate-500" : "text-slate-400"
+                  }`}
+                >
+                  Message
+                </label>
+                <VoiceDictateButton
+                  variant="pill"
+                  onTranscript={(spoken) =>
+                    setMessage((prev) => (prev ? `${prev} ${spoken}` : spoken))
+                  }
+                />
+              </div>
               <textarea
                 id="feedback-message"
                 rows={5}
