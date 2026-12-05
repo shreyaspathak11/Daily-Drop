@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:daily_drop/core/animations/motion_curves.dart';
+import 'package:daily_drop/core/constants/route_names.dart';
+import 'package:daily_drop/presentation/features/activity/screen/activity_screen.dart';
+import 'package:daily_drop/presentation/features/auth/screen/login_screen.dart';
+import 'package:daily_drop/presentation/features/contribute/screen/submit_story_screen.dart';
+import 'package:daily_drop/presentation/features/feedback/screen/feedback_screen.dart';
+import 'package:daily_drop/presentation/features/onboarding/screen/onboarding_screen.dart';
+import 'package:daily_drop/presentation/features/saved/screen/saved_drops_screen.dart';
+import 'package:daily_drop/presentation/features/settings/screen/options_screen.dart';
+import 'package:daily_drop/presentation/features/shorts/screen/shorts_feed_screen.dart';
+import 'package:daily_drop/presentation/features/splash/screen/splash_screen.dart';
+import 'package:daily_drop/presentation/features/squad_chat/screen/drop_detail_screen.dart';
+
+CustomTransitionPage<void> _smoothPage({
+  required GoRouterState state,
+  required Widget child,
+  bool slideUp = false,
+}) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: MotionCurves.pageTransition,
+    reverseTransitionDuration: MotionCurves.fast,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: MotionCurves.smoothOut,
+      );
+      final beginOffset =
+          slideUp ? const Offset(0, 0.06) : const Offset(0.05, 0);
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: beginOffset,
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+final GoRouter appRouter = GoRouter(
+  initialLocation: RouteNames.splash,
+  routes: [
+    GoRoute(
+      path: RouteNames.splash,
+      pageBuilder: (context, state) => _smoothPage(
+        state: state,
+        child: const SplashScreen(),
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.onboarding,
+      pageBuilder: (context, state) => _smoothPage(
+        state: state,
+        child: const OnboardingScreen(),
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.login,
+      pageBuilder: (context, state) => _smoothPage(
+        state: state,
+        child: const LoginScreen(),
+        slideUp: true,
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.home,
+      pageBuilder: (context, state) => _smoothPage(
+        state: state,
+        child: const ShortsFeedScreen(),
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.dropDetail,
+      pageBuilder: (context, state) {
+        final dropId = state.pathParameters['id'] ?? '';
+        return _smoothPage(
+          state: state,
+          child: DropDetailScreen(dropId: dropId),
+        );
+      },
+    ),
+    GoRoute(
+      path: RouteNames.submit,
+      pageBuilder: (context, state) => _smoothPage(
+        state: state,
+        child: const SubmitStoryScreen(),
+        slideUp: true,
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.saved,
+      pageBuilder: (context, state) => _smoothPage(
+        state: state,
+        child: const SavedDropsScreen(),
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.activity,
+      pageBuilder: (context, state) => _smoothPage(
+        state: state,
+        child: const ActivityScreen(),
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.settings,
+      pageBuilder: (context, state) => _smoothPage(
+        state: state,
+        child: const OptionsScreen(),
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.feedback,
+      pageBuilder: (context, state) => _smoothPage(
+        state: state,
+        child: const FeedbackScreen(),
+        slideUp: true,
+      ),
+    ),
+  ],
+);

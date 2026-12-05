@@ -4,9 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:daily_drop/core/models/drop_model.dart';
+import 'package:daily_drop/core/constants/storage_keys.dart';
+import 'package:daily_drop/domain/entities/drop_entity.dart';
 
-const String _kNotificationsEnabled = 'dd_notifications_enabled';
+const String _kNotificationsEnabled = StorageKeys.notificationsEnabled;
 const String _kLastDropId = 'dd_last_notified_drop_id';
 const String _kLastDropTimestamp = 'dd_last_notified_drop_at';
 

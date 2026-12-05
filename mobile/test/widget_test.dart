@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:daily_drop/core/animations/drop_loader.dart';
-import 'package:daily_drop/core/models/drop_model.dart';
-import 'package:daily_drop/core/models/preferences_model.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/domain/entities/drop_entity.dart';
+import 'package:daily_drop/domain/entities/preferences_entity.dart';
 
 void main() {
   test('DropItem.cleanBullets strips mechanical prefixes cleanly', () {

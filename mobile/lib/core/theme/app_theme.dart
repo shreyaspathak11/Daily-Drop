@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import 'package:daily_drop/core/models/preferences_model.dart';
+import 'package:daily_drop/domain/entities/preferences_entity.dart';
 
 class DailyDropColors {
   // Brand Futuristic Palette
