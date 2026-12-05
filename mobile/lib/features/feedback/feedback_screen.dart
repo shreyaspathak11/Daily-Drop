@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/widgets/voice_dictate_button.dart';
 import 'package:daily_drop/data/drops_repository.dart';
 
 const _feedbackCategories = <(String, String)>[
@@ -289,15 +290,21 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
 
                         const SizedBox(height: 22),
 
-                        // Message Input
-                        Text(
-                          'MESSAGE',
-                          style: AppFonts.label(
-                            size: 10.5,
-                            weight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                            color: palette.textMuted,
-                          ),
+                        // Message Input + Local On-Device Voice Transcription
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'MESSAGE',
+                              style: AppFonts.label(
+                                size: 10.5,
+                                weight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                                color: palette.textMuted,
+                              ),
+                            ),
+                            VoiceDictateButton(controller: _messageController),
+                          ],
                         ),
                         const SizedBox(height: 8),
                         TextField(
