@@ -258,7 +258,10 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                               key: lineKey,
                               onTap: () {
                                 MotionCurves.tapTick();
-                                controller.speakIndex(line.segmentIndex);
+                                controller.speakIndex(
+                                  line.segmentIndex,
+                                  charOffset: line.charStart,
+                                );
                               },
                               behavior: HitTestBehavior.opaque,
                               child: Padding(

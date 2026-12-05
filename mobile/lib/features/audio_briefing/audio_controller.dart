@@ -106,6 +106,8 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
   final Map<String, List<AudioSegment>> _scriptCache = {};
   Future<void>? _pendingOptimization;
   int _playlistGeneration = 0;
+  int _speechSessionId = 0;
+  int _activeCharOffset = 0;
   bool _isDisposed = false;
   bool _manualStop = false;
 
@@ -118,35 +120,43 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
     await _tts.setSpeechRate(_toPlatformRate(state.speed));
 
     _tts.setProgressHandler((String text, int start, int end, String word) {
-      if (_isDisposed) return;
-      state = state.copyWith(wordStart: start, wordEnd: end);
+      if (_isDisposed || _manualStop) return;
+      state = state.copyWith(
+        wordStart: _activeCharOffset + start,
+        wordEnd: _activeCharOffset + end,
+      );
     });
 
     _tts.setCompletionHandler(() {
       if (_isDisposed || _manualStop) return;
-      final nextIndex = state.activeIndex + 1;
-      if (nextIndex < state.segments.length) {
-        speakIndex(nextIndex);
-      } else {
-        // Completed all stories: reset back to top and stop
-        state = state.copyWith(
-          isPlaying: false,
-          activeIndex: 0,
-          wordStart: 0,
-          wordEnd: 0,
-        );
-      }
+      final capturedSession = _speechSessionId;
+      Future<void>.microtask(() {
+        if (_isDisposed || _manualStop || capturedSession != _speechSessionId) {
+          return;
+        }
+        final nextIndex = state.activeIndex + 1;
+        if (nextIndex < state.segments.length) {
+          speakIndex(nextIndex);
+        } else {
+          // Completed all stories: reset back to top and stop
+          _activeCharOffset = 0;
+          state = state.copyWith(
+            isPlaying: false,
+            activeIndex: 0,
+            wordStart: 0,
+            wordEnd: 0,
+          );
+        }
+      });
     });
 
     _tts.setCancelHandler(() {
-      if (_isDisposed) return;
-      if (!_manualStop) {
-        state = state.copyWith(isPlaying: false);
-      }
+      if (_isDisposed || _manualStop) return;
+      state = state.copyWith(isPlaying: false);
     });
 
     _tts.setErrorHandler((_) {
-      if (_isDisposed) return;
+      if (_isDisposed || _manualStop) return;
       state = state.copyWith(isPlaying: false);
     });
   }
@@ -382,19 +392,31 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
     await speakIndex(state.activeIndex);
   }
 
-  Future<void> speakIndex(int index) async {
+  Future<void> speakIndex(int index, {int charOffset = 0}) async {
     if (index < 0 || index >= state.segments.length) return;
+    final session = ++_speechSessionId;
     await _stopEngine();
+    // Brief settle window so Android TTS never drops the next speak() call on rapid speed taps
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    if (_isDisposed || session != _speechSessionId) return;
+
+    final fullText = state.segments[index].scriptText;
+    final safeOffset = charOffset.clamp(0, fullText.isEmpty ? 0 : fullText.length - 1);
+    final slice = fullText.substring(safeOffset).trimLeft();
+    _activeCharOffset = fullText.length - slice.length;
+
     await _tts.setSpeechRate(_toPlatformRate(state.speed));
+    if (_isDisposed || session != _speechSessionId) return;
+
     state = state.copyWith(
       activeIndex: index,
       isPlaying: true,
       hasActiveSession: true,
-      wordStart: 0,
-      wordEnd: 0,
+      wordStart: _activeCharOffset,
+      wordEnd: _activeCharOffset,
     );
     _manualStop = false;
-    await _tts.speak(state.segments[index].scriptText);
+    await _tts.speak(slice);
   }
 
   Future<void> togglePlayPause() async {
@@ -421,15 +443,25 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
     }
   }
 
+  int _currentSentenceOffset() {
+    final seg = state.currentSegment;
+    if (seg == null || state.wordStart <= 0) return 0;
+    final text = seg.scriptText;
+    final before = text.substring(0, state.wordStart.clamp(0, text.length));
+    final lastBoundary = before.lastIndexOf(RegExp(r'[.!?]\s+'));
+    return lastBoundary == -1 ? 0 : lastBoundary + 2;
+  }
+
   Future<double> cycleSpeed() async {
     final currentIdx = supportedSpeeds.indexWhere(
       (s) => (s - state.speed).abs() < 0.01,
     );
     final nextSpeed = supportedSpeeds[(currentIdx + 1) % supportedSpeeds.length];
+    final resumeOffset = _currentSentenceOffset();
     state = state.copyWith(speed: nextSpeed);
     await _tts.setSpeechRate(_toPlatformRate(nextSpeed));
     if (state.isPlaying) {
-      await speakIndex(state.activeIndex);
+      await speakIndex(state.activeIndex, charOffset: resumeOffset);
     }
     return nextSpeed;
   }

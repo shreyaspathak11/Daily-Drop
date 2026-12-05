@@ -165,7 +165,6 @@ function IOS7SiriWaveform({
       const rgb = isPlaying ? accentRgb : mutedRgb;
 
       if (ampRef.current === 0) {
-        // Crisp still center line when paused
         ctx.beginPath();
         ctx.lineWidth = 1.5;
         ctx.strokeStyle = `rgba(${rgb}, 0.45)`;
@@ -179,7 +178,7 @@ function IOS7SiriWaveform({
           ctx.strokeStyle = `rgba(${rgb}, ${curve.opacity})`;
 
           for (let px = 0; px <= width; px += 2) {
-            const x = (px / width) * 4 - 2; // -2..2
+            const x = (px / width) * 4 - 2;
             const globAtt = Math.pow(K / (K + Math.pow(x, 4)), K);
             const y =
               midY +
@@ -310,25 +309,33 @@ export function AudioBriefingPlayer({
   );
 
   const playbackRate = SPEEDS[rateIndex];
+  const playbackRateRef = useRef(playbackRate);
+  playbackRateRef.current = playbackRate;
+
   const lineRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
-  const intentionalStopRef = useRef(false);
   const generationRef = useRef(0);
+  const speechSessionIdRef = useRef(0);
   const fetchedCacheRef = useRef<Map<string, Record<string, string>>>(new Map());
   const segmentsRef = useRef(script.segments);
   segmentsRef.current = script.segments;
 
   const fallbackTimerRef = useRef<number | null>(null);
+  const startDelayTimerRef = useRef<number | null>(null);
   const boundaryFiredRef = useRef(false);
 
-  const clearFallbackTimer = useCallback(() => {
+  const clearTimers = useCallback(() => {
     if (fallbackTimerRef.current !== null) {
       window.clearInterval(fallbackTimerRef.current);
       fallbackTimerRef.current = null;
     }
+    if (startDelayTimerRef.current !== null) {
+      window.clearTimeout(startDelayTimerRef.current);
+      startDelayTimerRef.current = null;
+    }
   }, []);
 
-  // Load best natural English voice (prefers local/natural neural voices)
+  // Load best natural English voice
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       setSpeechSupported(false);
@@ -361,30 +368,38 @@ export function AudioBriefingPlayer({
   }, [selectedVoiceUri]);
 
   const stopSpeech = useCallback(() => {
-    intentionalStopRef.current = true;
-    clearFallbackTimer();
+    // Incrementing the session token immediately invalidates all callbacks from any prior utterance
+    speechSessionIdRef.current += 1;
+    clearTimers();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
     setIsPlaying(false);
-    setWordStart(0);
-    setWordEnd(0);
-  }, [clearFallbackTimer]);
+  }, [clearTimers]);
 
   const resetToTopAndStop = useCallback(() => {
     stopSpeech();
     setActiveSegmentIndex(0);
+    setWordStart(0);
+    setWordEnd(0);
     lyricsScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, [stopSpeech]);
 
-  // Speak a full story segment continuously (1:1 with mobile — smooth anchor flow, zero sentence pauses!)
+  /**
+   * Speaks a story segment continuously from [startCharOffset] with an isolated
+   * per-utterance session ID so rapid speed changes or skips can never cause
+   * stale onend/onerror events to corrupt playback state.
+   */
   const speakSegment = useCallback(
     (
       segIndex: number,
-      overrideRate?: number,
-      overrideSegments?: AudioTranscriptSegment[]
+      options?: {
+        rate?: number;
+        charOffset?: number;
+        segmentsOverride?: AudioTranscriptSegment[];
+      }
     ) => {
-      const activeSegments = overrideSegments ?? segmentsRef.current;
+      const activeSegments = options?.segmentsOverride ?? segmentsRef.current;
       if (
         typeof window === "undefined" ||
         !("speechSynthesis" in window) ||
@@ -398,103 +413,128 @@ export function AudioBriefingPlayer({
         return;
       }
 
-      intentionalStopRef.current = true;
-      clearFallbackTimer();
-      window.speechSynthesis.cancel();
+      const sessionId = ++speechSessionIdRef.current;
+      clearTimers();
+
+      const synth = window.speechSynthesis;
+      const wasActive = synth.speaking || synth.pending;
+      synth.cancel();
 
       const segment = activeSegments[segIndex];
-      const rate = overrideRate ?? playbackRate;
-      const text = segment.spokenText;
+      const fullText = segment.spokenText;
+      const safeOffset = Math.max(
+        0,
+        Math.min(fullText.length - 1, options?.charOffset ?? 0)
+      );
+      const spokenSlice = fullText.slice(safeOffset).trimStart();
+      const actualOffset = fullText.length - spokenSlice.length;
+      const rate = options?.rate ?? playbackRateRef.current;
 
       setActiveSegmentIndex(segIndex);
-      setWordStart(0);
-      setWordEnd(0);
+      setWordStart(actualOffset);
+      setWordEnd(actualOffset);
       setIsPlaying(true);
 
-      if (segment.dropId && onJumpToDrop) {
+      if (segment.dropId && onJumpToDrop && safeOffset === 0) {
         onJumpToDrop(segment.dropId);
       }
 
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = rate;
-      utterance.pitch = 1.02;
+      const launchUtterance = () => {
+        if (sessionId !== speechSessionIdRef.current) return;
 
-      const chosenVoice = voices.find((v) => v.voiceURI === selectedVoiceUri);
-      if (chosenVoice) {
-        utterance.voice = chosenVoice;
-      }
+        const utterance = new SpeechSynthesisUtterance(spokenSlice);
+        utterance.rate = rate;
+        utterance.pitch = 1.02;
 
-      boundaryFiredRef.current = false;
-      const startedAt = Date.now();
-
-      utterance.onboundary = (event) => {
-        if (typeof event.charIndex === "number") {
-          boundaryFiredRef.current = true;
-          clearFallbackTimer();
-          const start = Math.min(text.length, event.charIndex);
-          const nextSpace = text.indexOf(" ", start);
-          const end =
-            event.charLength && event.charLength > 0
-              ? Math.min(text.length, start + event.charLength)
-              : nextSpace === -1
-              ? text.length
-              : nextSpace;
-          setWordStart(start);
-          setWordEnd(end);
+        const chosenVoice = voices.find((v) => v.voiceURI === selectedVoiceUri);
+        if (chosenVoice) {
+          utterance.voice = chosenVoice;
         }
-      };
 
-      // Smooth fallback lyric tracker if browser voice does not emit onboundary events
-      fallbackTimerRef.current = window.setInterval(() => {
-        if (boundaryFiredRef.current || intentionalStopRef.current) {
-          clearFallbackTimer();
-          return;
-        }
-        const elapsedSec = (Date.now() - startedAt) / 1000;
-        const approxChar = Math.min(
-          text.length - 1,
-          Math.floor(elapsedSec * 15.2 * rate)
-        );
-        if (approxChar > 0) {
-          const wordBoundary = text.lastIndexOf(" ", approxChar);
-          const start = wordBoundary === -1 ? 0 : wordBoundary + 1;
-          const nextSpace = text.indexOf(" ", start);
-          const end = nextSpace === -1 ? text.length : nextSpace;
-          setWordStart(start);
-          setWordEnd(end);
-        }
-      }, 220);
+        boundaryFiredRef.current = false;
+        const startedAt = Date.now();
 
-      utterance.onend = () => {
-        clearFallbackTimer();
-        if (intentionalStopRef.current) return;
-        const nextIndex = segIndex + 1;
-        if (nextIndex < segmentsRef.current.length) {
-          speakSegment(nextIndex, rate);
-        } else {
-          // Completed all stories -> move back to top & stop
-          resetToTopAndStop();
-        }
-      };
+        utterance.onboundary = (event) => {
+          if (sessionId !== speechSessionIdRef.current) return;
+          if (typeof event.charIndex === "number") {
+            boundaryFiredRef.current = true;
+            if (fallbackTimerRef.current !== null) {
+              window.clearInterval(fallbackTimerRef.current);
+              fallbackTimerRef.current = null;
+            }
+            const globalStart = Math.min(
+              fullText.length,
+              actualOffset + event.charIndex
+            );
+            const nextSpace = fullText.indexOf(" ", globalStart);
+            const globalEnd =
+              event.charLength && event.charLength > 0
+                ? Math.min(fullText.length, globalStart + event.charLength)
+                : nextSpace === -1
+                ? fullText.length
+                : nextSpace;
+            setWordStart(globalStart);
+            setWordEnd(globalEnd);
+          }
+        };
 
-      utterance.onerror = () => {
-        clearFallbackTimer();
-        if (!intentionalStopRef.current) {
+        // Smooth fallback lyric tracker if browser voice does not emit onboundary events
+        fallbackTimerRef.current = window.setInterval(() => {
+          if (
+            sessionId !== speechSessionIdRef.current ||
+            boundaryFiredRef.current
+          ) {
+            if (fallbackTimerRef.current !== null) {
+              window.clearInterval(fallbackTimerRef.current);
+              fallbackTimerRef.current = null;
+            }
+            return;
+          }
+          const elapsedSec = (Date.now() - startedAt) / 1000;
+          const approxLocal = Math.min(
+            spokenSlice.length - 1,
+            Math.floor(elapsedSec * 15.2 * rate)
+          );
+          if (approxLocal > 0) {
+            const globalApprox = actualOffset + approxLocal;
+            const wordBoundary = fullText.lastIndexOf(" ", globalApprox);
+            const start =
+              wordBoundary < actualOffset ? actualOffset : wordBoundary + 1;
+            const nextSpace = fullText.indexOf(" ", start);
+            const end = nextSpace === -1 ? fullText.length : nextSpace;
+            setWordStart(start);
+            setWordEnd(end);
+          }
+        }, 200);
+
+        utterance.onend = () => {
+          if (sessionId !== speechSessionIdRef.current) return;
+          clearTimers();
+          const nextIndex = segIndex + 1;
+          if (nextIndex < segmentsRef.current.length) {
+            speakSegment(nextIndex, { rate: playbackRateRef.current });
+          } else {
+            resetToTopAndStop();
+          }
+        };
+
+        utterance.onerror = () => {
+          if (sessionId !== speechSessionIdRef.current) return;
+          clearTimers();
           setIsPlaying(false);
-        }
+        };
+
+        synth.speak(utterance);
       };
 
-      intentionalStopRef.current = false;
-      window.speechSynthesis.speak(utterance);
+      // Small handshake delay after cancel() prevents Chrome from dropping or wedging the new utterance
+      if (wasActive) {
+        startDelayTimerRef.current = window.setTimeout(launchUtterance, 65);
+      } else {
+        launchUtterance();
+      }
     },
-    [
-      clearFallbackTimer,
-      onJumpToDrop,
-      playbackRate,
-      resetToTopAndStop,
-      selectedVoiceUri,
-      voices,
-    ]
+    [clearTimers, onJumpToDrop, resetToTopAndStop, selectedVoiceUri, voices]
   );
 
   // Fetch smooth AI TV News Anchor script FIRST, then speak (exact mobile behavior!)
@@ -514,7 +554,7 @@ export function AudioBriefingPlayer({
             singleDropId,
             cached
           );
-          speakSegment(0, undefined, readyScript.segments);
+          speakSegment(0, { segmentsOverride: readyScript.segments });
         }
         return;
       }
@@ -568,21 +608,22 @@ export function AudioBriefingPlayer({
           singleDropId,
           Object.keys(overrides).length > 0 ? overrides : undefined
         );
-        speakSegment(0, undefined, readyScript.segments);
+        speakSegment(0, { segmentsOverride: readyScript.segments });
       }
     },
     [drops, mode, singleDropId, speakSegment, targetDrops, targetKey]
   );
 
-  // Stop speech when unmounting
+  // Stop speech cleanly on unmount
   useEffect(() => {
     return () => {
-      clearFallbackTimer();
+      speechSessionIdRef.current += 1;
+      clearTimers();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
     };
-  }, [clearFallbackTimer]);
+  }, [clearTimers]);
 
   // Triggered whenever user taps Top News or a Short's audio icon
   const lastSignalRef = useRef(0);
@@ -592,14 +633,21 @@ export function AudioBriefingPlayer({
       stopSpeech();
       setMinimized(false);
       setActiveSegmentIndex(0);
+      setWordStart(0);
+      setWordEnd(0);
       void fetchAnchorAndMaybePlay(true);
     }
   }, [autoPlaySignal, fetchAnchorAndMaybePlay, stopSpeech]);
 
-  // Auto-scroll active YouTube Music-style lyric line into upper-center focus (matches mobile alignment 0.34)
+  // Auto-scroll active YouTube Music-style lyric line into center focus
   const lastScrolledLineRef = useRef(-1);
   useEffect(() => {
-    if (!minimized && open && activeLineIdx >= 0 && activeLineIdx !== lastScrolledLineRef.current) {
+    if (
+      !minimized &&
+      open &&
+      activeLineIdx >= 0 &&
+      activeLineIdx !== lastScrolledLineRef.current
+    ) {
       lastScrolledLineRef.current = activeLineIdx;
       lineRefs.current[activeLineIdx]?.scrollIntoView({
         behavior: "smooth",
@@ -613,17 +661,34 @@ export function AudioBriefingPlayer({
     if (isPlaying) {
       stopSpeech();
     } else {
-      speakSegment(activeSegmentIndex);
+      // Resume from the current sentence cleanly
+      const activeLine = lyricLines[activeLineIdx];
+      const resumeOffset =
+        activeLine && activeLine.segmentIndex === activeSegmentIndex
+          ? activeLine.charStart
+          : 0;
+      speakSegment(activeSegmentIndex, { charOffset: resumeOffset });
     }
   };
 
   const handleCycleSpeed = () => {
     const nextIdx = (rateIndex + 1) % SPEEDS.length;
     const nextSpeed = SPEEDS[nextIdx];
+    playbackRateRef.current = nextSpeed;
     setRateIndex(nextIdx);
     updatePreferences({ audioSpeed: nextSpeed });
+
     if (isPlaying) {
-      speakSegment(activeSegmentIndex, nextSpeed);
+      // Seamlessly continue at the new speed from the current sentence!
+      const activeLine = lyricLines[activeLineIdx];
+      const resumeOffset =
+        activeLine && activeLine.segmentIndex === activeSegmentIndex
+          ? activeLine.charStart
+          : 0;
+      speakSegment(activeSegmentIndex, {
+        rate: nextSpeed,
+        charOffset: resumeOffset,
+      });
     }
   };
 
@@ -832,7 +897,11 @@ export function AudioBriefingPlayer({
                       lineRefs.current[index] = el;
                     }}
                     type="button"
-                    onClick={() => speakSegment(line.segmentIndex)}
+                    onClick={() =>
+                      speakSegment(line.segmentIndex, {
+                        charOffset: line.charStart,
+                      })
+                    }
                     className={`block w-full text-left tracking-[-0.015em] transition-all duration-200 ${
                       isCurrent
                         ? `text-[16.5px] font-bold leading-[1.48] ${
@@ -893,7 +962,9 @@ export function AudioBriefingPlayer({
 
             <button
               type="button"
-              disabled={!speechSupported || isOptimizing || script.segments.length === 0}
+              disabled={
+                !speechSupported || isOptimizing || script.segments.length === 0
+              }
               onClick={handleTogglePlay}
               aria-label={isPlaying ? "Pause" : "Play"}
               className={`flex h-11 w-11 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-40 ${
