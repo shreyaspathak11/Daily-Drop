@@ -27,7 +27,10 @@ from app.models.schemas import (
     SummarizeUrlRequest,
     SummarizeUrlResponse,
 )
-from app.providers.llm_provider import create_llm_provider
+from app.providers.llm_provider import (
+    create_llm_provider,
+    has_boilerplate_summary,
+)
 from app.services.anchor_narrator import generate_and_store_top_briefing
 from app.services.supabase_client import SupabaseStore
 
@@ -113,7 +116,7 @@ async def _run_single_fetcher(
         if agent_name == "hackernews":
             return agent_name, await fetch_hackernews_stories(limit=limit), None
         if agent_name == "arxiv":
-            return agent_name, await fetch_arxiv_papers(limit=limit), None
+            return agent_name, await fetch_arxiv_papers(limit=max(limit, 8)), None
         if agent_name == "gitradar":
             return (
                 agent_name,
@@ -230,7 +233,21 @@ async def fetch_and_curate_live(
                                 }
                             )
 
+                    if len(enriched_story.raw_content.strip()) < 90:
+                        return (
+                            None,
+                            0,
+                            f"Skipped '{story.title[:48]}': insufficient article body",
+                        )
+
                     llm_result = await llm.curate_story(enriched_story)
+                    if has_boilerplate_summary(llm_result.output.summary_bullets):
+                        return (
+                            None,
+                            llm_result.tokens_used,
+                            f"Skipped '{story.title[:48]}': low-quality boilerplate summary",
+                        )
+
                     ai_headline = (llm_result.output.headline or enriched_story.title)[:200]
                     record = CuratedDropRecord(
                         title=ai_headline,

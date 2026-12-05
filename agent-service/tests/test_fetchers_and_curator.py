@@ -3,7 +3,7 @@ import pytest
 
 from app.config import get_settings
 from app.fetchers.anthropic import parse_anthropic_feed
-from app.fetchers.arxiv import parse_arxiv_feed
+from app.fetchers.arxiv import parse_arxiv_feed, parse_hf_daily_papers
 from app.fetchers.gitradar import parse_github_search_payload
 from app.fetchers.hackernews import matches_tech_keywords
 from app.fetchers.reddit import parse_reddit_posts
@@ -12,7 +12,10 @@ from app.fetchers.web_news import parse_web_news_results
 from app.main import app
 from app.models.schemas import CandidateStory, CuratedDropOutput
 from app.pipeline.curator import deduplicate_candidates
-from app.providers.llm_provider import ExtractiveSummarizerProvider
+from app.providers.llm_provider import (
+    ExtractiveSummarizerProvider,
+    has_boilerplate_summary,
+)
 
 SAMPLE_ARXIV_RSS = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
@@ -47,6 +50,32 @@ def test_parse_arxiv_feed_deduplicates_and_strips_html() -> None:
     assert papers[0].url == "https://arxiv.org/abs/2612.01492"
     assert "<p>" not in papers[0].raw_content
     assert "99.1%" in papers[0].raw_content
+
+
+def test_parse_hf_daily_papers_and_boilerplate_gate() -> None:
+    payload = [
+        {
+            "title": "SkillVec: Composing AI Skills Without Retraining",
+            "summary": "Researchers introduce SkillVec to compose six specialized capabilities in LLMs without degrading general accuracy.",
+            "thumbnail": "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.02295.png",
+            "paper": {"id": "2612.02295", "upvotes": 42, "authors": [{"name": "Alice Smith"}]},
+        }
+    ]
+    papers = parse_hf_daily_papers(payload, limit=5)
+    assert len(papers) == 1
+    assert papers[0].url == "https://arxiv.org/abs/2612.02295"
+    assert papers[0].og_image_url == "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.02295.png"
+
+    assert has_boilerplate_summary([
+        "Published on huggingface.co by Hugging Face via rss.",
+        "Read the full technical write-up and discussion on huggingface.co.",
+        "Open the original source for full benchmarks and implementation details.",
+    ])
+    assert not has_boilerplate_summary([
+        "Alibaba released Qwen4-35B-A3B for local multimodal inference.",
+        "It uses a mixture-of-experts architecture with a 1M-token context window.",
+        "Developers can run it on-device using transformers or llama.cpp.",
+    ])
 
 
 def test_parse_github_search_payload() -> None:

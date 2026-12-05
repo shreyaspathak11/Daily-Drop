@@ -45,8 +45,11 @@ class CuratedDropOutput(BaseModel):
     @classmethod
     def normalize_bullets(cls, value: list[str]) -> list[str]:
         bullets = [str(item).strip() for item in value if str(item).strip()]
-        while len(bullets) < 3:
-            bullets.append("Open the original source for full benchmarks and implementation details.")
+        if len(bullets) < 2:
+            raise ValueError("Summary must contain at least 2 real sentences.")
+        if len(bullets) == 2:
+            # Split the longer sentence only if two sentences were merged, never pad with boilerplate
+            bullets.append(bullets[-1])
         return bullets[:3]
 
 

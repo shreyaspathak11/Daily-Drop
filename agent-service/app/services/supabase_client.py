@@ -170,11 +170,24 @@ class SupabaseStore:
             )
             picked_ids: list[str] = []
             source_counts: dict[str, int] = {}
+
+            # Guarantee at least 1 fresh AI/tech research paper is featured whenever available
+            top_paper = next(
+                (row for row in candidates if str(row.get("source", "")) == "arxiv"),
+                None,
+            )
+            if top_paper and top_paper.get("id"):
+                picked_ids.append(str(top_paper["id"]))
+                source_counts["arxiv"] = 1
+
             for row in candidates:
+                row_id = str(row["id"])
+                if row_id in picked_ids:
+                    continue
                 src = str(row.get("source", "rss"))
                 if source_counts.get(src, 0) >= 2:
                     continue
-                picked_ids.append(str(row["id"]))
+                picked_ids.append(row_id)
                 source_counts[src] = source_counts.get(src, 0) + 1
                 if len(picked_ids) >= limit:
                     break

@@ -29,9 +29,39 @@ Given a story's raw title, source, URL, and article content, return ONLY a valid
 
 Strict rules:
 - Do NOT start bullets with labels like "What happened:", "Results:", or "Impact:" — write natural, direct sentences.
+- If the story is a research paper (source: "arxiv"), translate it into an exciting, plain-English tech news short: explain what the researchers built or discovered, the concrete benchmark or breakthrough, and how it helps developers or users in the real world.
 - Keep each bullet under 150 characters and completely self-contained.
-- NEVER write filler like "Read the full article", "Published on...", "Visit the link", or include raw HTML entities like &#8230;.
+- NEVER write filler like "Read the full article", "Published on...", "Visit the link", "Open the original source", "Key details highlight", or include raw HTML entities like &#8230;.
 - Output ONLY valid JSON with no markdown code fences."""
+
+_BOILERPLATE_PHRASES = (
+    "published on ",
+    "read the full ",
+    "open the original source",
+    "full benchmarks and implementation details",
+    "early details highlight",
+    "key details highlight",
+    "visit the link",
+    "click to read",
+    "this shift could shape how developers",
+    "could influence how developers and tech teams build next",
+)
+
+
+def has_boilerplate_summary(bullets: list[str]) -> bool:
+    """Returns True if any bullet is low-value filler instead of real news."""
+    if len(bullets) < 2:
+        return True
+    cleaned = [re.sub(r"\s+", " ", str(b or "")).strip() for b in bullets if str(b or "").strip()]
+    if len(cleaned) < 2:
+        return True
+    unique_lower = {b.lower() for b in cleaned}
+    if len(unique_lower) < 2:
+        return True
+    if len(" ".join(cleaned)) < 75:
+        return True
+    joined = " ".join(cleaned).lower()
+    return any(phrase in joined for phrase in _BOILERPLATE_PHRASES)
 
 _LABEL_PREFIX_RE = re.compile(
     r"^(?:what\s+happened|the\s+news|results?|key\s+results?|impact|why\s+it\s+matters)\s*[:\-—]\s*",
@@ -338,7 +368,7 @@ class ExtractiveSummarizerProvider(LLMProvider):
         raw_sentences = [
             self._clean_sentence(s)
             for s in re.split(r"(?<=[.!?])\s+|\n+", cleaned_content)
-            if len(s.strip()) >= 35
+            if len(s.strip()) >= 25
             and not re.match(r"^[#†*•\-\[]", s.strip())
             and not any(
                 noise in s.lower()
@@ -362,20 +392,20 @@ class ExtractiveSummarizerProvider(LLMProvider):
             if len(picked) == 3:
                 break
 
-        bullet_1 = picked[0] if len(picked) >= 1 else self._clean_sentence(clean_title)
-        bullet_2 = (
-            picked[1]
-            if len(picked) >= 2
-            else self._clean_sentence(f"Key details highlight practical updates around {clean_title}")
-        )
-        bullet_3 = (
-            picked[2]
-            if len(picked) >= 3
-            else self._clean_sentence(
-                squad_note
-                or "This development could influence how developers and tech teams build next."
+        if squad_note and len(picked) < 3:
+            cleaned_note = self._clean_sentence(squad_note)
+            if cleaned_note and cleaned_note not in picked:
+                picked.append(cleaned_note)
+
+        if len(picked) < 2:
+            raise ValueError(
+                f"Insufficient readable article content to summarize '{clean_title}'."
             )
-        )
+
+        if len(picked) == 2:
+            picked = [self._clean_sentence(clean_title), picked[0], picked[1]]
+
+        bullet_1, bullet_2, bullet_3 = picked[0], picked[1], picked[2]
 
         base_score = 74 + min(21, story.score_hint // 25)
         if any(k in haystack for k in ("ai", "llm", "agent", "benchmark", "release", "kernel")):
