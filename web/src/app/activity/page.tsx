@@ -1,7 +1,7 @@
 import { ActivityClient } from "@/components/pwa/activity-client";
 import { MobileShell } from "@/components/pwa/mobile-shell";
 import { isAdminEmail } from "@/lib/auth/admin-policy";
-import { getActivityFeed } from "@/lib/data/repository";
+import { getActivityFeed } from "@/lib/services/activity-service";
 import { getActiveProfile } from "@/lib/session";
 
 export const dynamic = "force-dynamic";

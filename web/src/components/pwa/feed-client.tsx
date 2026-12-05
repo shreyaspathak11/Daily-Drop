@@ -168,9 +168,7 @@ export function FeedClient({
     const cards = deck.querySelectorAll("[data-drop-id]");
     cards.forEach((node) => observer.observe(node));
 
-    const visibleDrops = isSignedIn ? drops : drops.slice(0, FREE_GUEST_LIMIT);
-
-  return () => observer.disconnect();
+    return () => observer.disconnect();
   }, [drops]);
 
   const fetchLatest = useCallback(async (scrollTop = false, rotate = false) => {
@@ -267,9 +265,7 @@ export function FeedClient({
       )
       .subscribe();
 
-    const visibleDrops = isSignedIn ? drops : drops.slice(0, FREE_GUEST_LIMIT);
-
-  return () => {
+    return () => {
       void supabase.removeChannel(channel);
     };
   }, [demoMode]);

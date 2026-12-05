@@ -1,0 +1,146 @@
+import { hydrateDrop } from "@/lib/services/drop-hydrator";
+import {
+  createServerSupabaseClient,
+  createServiceSupabaseClient,
+} from "@/lib/supabase/server";
+import type {
+  CommentWithProfile,
+  Drop,
+  DropSource,
+  DropWithMeta,
+  Profile,
+  Reaction,
+} from "@/types/database";
+
+export async function getPublishedDrops(
+  currentUserId: string | null = null,
+  limit = 5,
+  offset = 0,
+  source?: DropSource
+): Promise<DropWithMeta[]> {
+  const safeOffset = Math.max(0, offset);
+  const safeLimit = Math.max(1, Math.min(50, limit));
+  const supabase =
+    createServiceSupabaseClient() ?? (await createServerSupabaseClient());
+  if (!supabase) return [];
+
+  let query = supabase.from("drops").select("*").eq("status", "published");
+  if (source) {
+    query = query.eq("source", source);
+  }
+
+  const { data: drops } = await query
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .range(safeOffset, safeOffset + safeLimit - 1);
+
+  const dropList = (drops as Drop[] | null) ?? [];
+  if (dropList.length === 0) return [];
+
+  const dropIds = dropList.map((d) => d.id);
+  const [{ data: reactions }, { data: comments }, { data: profiles }] =
+    await Promise.all([
+      supabase.from("reactions").select("*").in("drop_id", dropIds),
+      supabase.from("comments").select("id, drop_id").in("drop_id", dropIds),
+      supabase.from("profiles").select("*"),
+    ]);
+
+  const commentCounts = new Map<string, number>();
+  for (const row of comments ?? []) {
+    commentCounts.set(row.drop_id, (commentCounts.get(row.drop_id) ?? 0) + 1);
+  }
+
+  return dropList.map((drop) =>
+    hydrateDrop(
+      drop,
+      (profiles as Profile[] | null) ?? [],
+      (reactions as Reaction[] | null) ?? [],
+      commentCounts,
+      currentUserId
+    )
+  );
+}
+
+export async function getPublishedDropsPage(
+  currentUserId: string | null = null,
+  options: { limit?: number; offset?: number; source?: DropSource } = {}
+): Promise<{ drops: DropWithMeta[]; hasMore: boolean; nextOffset: number }> {
+  const limit = Math.max(1, Math.min(20, options.limit ?? 5));
+  const offset = Math.max(0, options.offset ?? 0);
+  const rows = await getPublishedDrops(
+    currentUserId,
+    limit + 1,
+    offset,
+    options.source
+  );
+  const hasMore = rows.length > limit;
+  const pageDrops = hasMore ? rows.slice(0, limit) : rows;
+  return {
+    drops: pageDrops,
+    hasMore,
+    nextOffset: offset + pageDrops.length,
+  };
+}
+
+export async function getDropDetail(
+  dropId: string,
+  currentUserId: string | null = null
+): Promise<{ drop: DropWithMeta; comments: CommentWithProfile[] } | null> {
+  const supabase =
+    createServiceSupabaseClient() ?? (await createServerSupabaseClient());
+  if (!supabase) return null;
+
+  const { data: drop } = await supabase
+    .from("drops")
+    .select("*")
+    .eq("id", dropId)
+    .maybeSingle();
+
+  if (!drop) return null;
+
+  await supabase.rpc("increment_drop_view", { target_drop_id: dropId });
+
+  const [{ data: reactions }, { data: comments }, { data: profiles }] =
+    await Promise.all([
+      supabase.from("reactions").select("*").eq("drop_id", dropId),
+      supabase
+        .from("comments")
+        .select("*")
+        .eq("drop_id", dropId)
+        .order("created_at", { ascending: true }),
+      supabase.from("profiles").select("*"),
+    ]);
+
+  const profileList = (profiles as Profile[] | null) ?? [];
+  const hydratedComments: CommentWithProfile[] = (comments ?? []).map((c) => {
+    const profile = profileList.find((p) => p.id === c.user_id) ?? {
+      id: c.user_id,
+      display_name: "Engineer",
+      avatar_url: null,
+    };
+    return {
+      id: c.id,
+      drop_id: c.drop_id,
+      user_id: c.user_id,
+      content: c.content,
+      created_at: c.created_at,
+      profile: {
+        id: profile.id,
+        display_name: profile.display_name,
+        avatar_url: profile.avatar_url,
+      },
+    };
+  });
+
+  const counts = new Map<string, number>([[dropId, hydratedComments.length]]);
+  return {
+    drop: hydrateDrop(
+      drop as Drop,
+      profileList,
+      (reactions as Reaction[] | null) ?? [],
+      counts,
+      currentUserId
+    ),
+    comments: hydratedComments,
+  };
+}

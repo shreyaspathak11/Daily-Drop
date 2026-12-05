@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { getDropDetail, toggleReaction } from "@/lib/data/repository";
+import { toggleReaction } from "@/lib/services/community-service";
+import { getDropDetail } from "@/lib/services/drops-service";
 import { notifyAdminByEmail } from "@/lib/notifications/admin-email";
 import { getActiveProfile } from "@/lib/session";
 import { REACTION_EMOJIS, type ReactionEmoji } from "@/types/database";

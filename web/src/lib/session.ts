@@ -2,8 +2,8 @@ import { getServerSession } from "next-auth";
 
 import { isAdminEmail } from "@/lib/auth/admin-policy";
 import { authOptions } from "@/lib/auth/options";
-import { upsertProfileToStorage } from "@/lib/data/supabase-profile-sync";
-import { isLocalStoreMode } from "@/lib/supabase/config";
+import { upsertProfileToStorage } from "@/lib/services/profile-sync-service";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentUserProfile } from "@/lib/supabase/server";
 import type { Profile } from "@/types/database";
 
@@ -18,7 +18,7 @@ export async function getActiveProfile(): Promise<Profile | null> {
     });
   }
 
-  if (!isLocalStoreMode()) {
+  if (isSupabaseConfigured()) {
     const supabaseProfile = await getCurrentUserProfile();
     if (supabaseProfile) {
       return {

@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isAuthorizedAdmin } from "@/lib/auth-guard";
-import { listPushSubscriptions, updateDropAdmin } from "@/lib/data/repository";
+import { updateDropAdmin } from "@/lib/services/admin-service";
+import { listPushSubscriptions } from "@/lib/services/push-subscription-service";
 import { sendWebPushBroadcast } from "@/lib/push";
 import type { DropStatus } from "@/types/database";
 

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { getPublishedDropsPage } from "@/lib/data/repository";
+import { getPublishedDropsPage } from "@/lib/services/drops-service";
 import { getActiveProfile } from "@/lib/session";
 import type { DropSource } from "@/types/database";
 

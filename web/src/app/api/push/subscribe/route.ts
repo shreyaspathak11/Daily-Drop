@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { savePushSubscription } from "@/lib/data/repository";
+import { savePushSubscription } from "@/lib/services/push-subscription-service";
 import { getActiveProfile } from "@/lib/session";
 
 export async function POST(request: Request) {

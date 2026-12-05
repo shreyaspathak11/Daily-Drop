@@ -1,12 +1,11 @@
-import crypto from "crypto";
-
 import { NextResponse, type NextRequest } from "next/server";
 
 import {
   buildAudioBriefingScript,
   type AudioBriefingMode,
 } from "@/lib/audio-briefing";
-import { getPublishedDrops } from "@/lib/data/repository";
+import { DEFAULT_AUDIO_VOICE, getTodayEditionKey } from "@/lib/constants";
+import { getPublishedDrops } from "@/lib/services/drops-service";
 import { getActiveProfile } from "@/lib/session";
 import { getAgentServiceUrl } from "@/lib/supabase/config";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
@@ -50,10 +49,6 @@ interface AgentSynthesizeResponse {
   duration_ms?: number;
 }
 
-function hashDropIds(ids: string[]): string {
-  return crypto.createHash("sha256").update(ids.join(",")).digest("hex");
-}
-
 async function fetchBackendTopBriefing(): Promise<AgentTopBriefingResponse | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 16000);
@@ -92,7 +87,7 @@ async function synthesizeSingleStoryAudio(
     if (!data.audio_base64) return null;
     return {
       audioUrl: `data:audio/mpeg;base64,${data.audio_base64}`,
-      voiceName: data.voice_name || "en-US-AndrewNeural",
+      voiceName: data.voice_name || DEFAULT_AUDIO_VOICE,
       wordTimings: Array.isArray(data.word_timings) ? data.word_timings : [],
     };
   } catch {
@@ -135,45 +130,31 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  // Top News: read pre-generated AI-merged Top 5 broadcast + CDN MP3 directly from Supabase
+  // Top News: serve today's once-a-day cached MP3 + script directly from Supabase
   const supabase = createServiceSupabaseClient();
   let latestRow: StoredBriefingRow | null = null;
-  let currentTopIds: string[] = [];
 
   if (supabase) {
-    const [{ data: briefingRows }, { data: topDropRows }] = await Promise.all([
-      supabase
-        .from("audio_briefings")
-        .select(
-          "id, script_text, drop_ids, source_hash, provider_used, audio_url, voice_name, word_timings, created_at"
-        )
-        .eq("briefing_type", "top_news")
-        .order("created_at", { ascending: false })
-        .limit(1),
-      supabase
-        .from("drops")
-        .select("id")
-        .eq("status", "published")
-        .order("published_at", { ascending: false, nullsFirst: false })
-        .order("created_at", { ascending: false })
-        .limit(5),
-    ]);
+    const { data: briefingRows } = await supabase
+      .from("audio_briefings")
+      .select(
+        "id, script_text, drop_ids, source_hash, provider_used, audio_url, voice_name, word_timings, created_at"
+      )
+      .eq("briefing_type", "top_news")
+      .order("created_at", { ascending: false })
+      .limit(1);
 
     latestRow = (briefingRows?.[0] as StoredBriefingRow | undefined) ?? null;
-    currentTopIds = ((topDropRows as Array<{ id: string }> | null) ?? []).map(
-      (r) => String(r.id)
-    );
   }
 
-  const expectedHash =
-    currentTopIds.length > 0 ? hashDropIds(currentTopIds) : "";
+  const todayEdition = getTodayEditionKey();
 
-  // Fast path: pre-generated backend briefing + studio MP3 match the latest Top 5 drops
+  // Fast path: today's once-a-day briefing + studio MP3 is already recorded
   if (
     latestRow &&
     latestRow.script_text?.trim() &&
     latestRow.audio_url &&
-    (!expectedHash || latestRow.source_hash === expectedHash)
+    latestRow.source_hash === todayEdition
   ) {
     return NextResponse.json({
       mode: "top5",
@@ -184,13 +165,13 @@ export async function GET(request: NextRequest) {
       wordTimings: Array.isArray(latestRow.word_timings)
         ? latestRow.word_timings
         : [],
-      dropIds: latestRow.drop_ids ?? currentTopIds,
+      dropIds: latestRow.drop_ids ?? [],
       providerUsed: latestRow.provider_used,
       createdAt: latestRow.created_at,
     });
   }
 
-  // Stale or missing audio_url: ask backend agent to generate + upload MP3
+  // First play of the day (or missing MP3): ask agent-service to record today's edition once
   const generated = await fetchBackendTopBriefing();
   if (generated?.script_text?.trim()) {
     return NextResponse.json({
@@ -202,7 +183,7 @@ export async function GET(request: NextRequest) {
       wordTimings: Array.isArray(generated.word_timings)
         ? generated.word_timings
         : [],
-      dropIds: generated.drop_ids ?? currentTopIds,
+      dropIds: generated.drop_ids ?? [],
       providerUsed: generated.provider_used ?? "agent-service",
       createdAt: generated.created_at ?? null,
     });

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isAuthorizedAdmin } from "@/lib/auth-guard";
-import { getAdminOverview } from "@/lib/data/repository";
+import { getAdminOverview } from "@/lib/services/admin-service";
 
 export async function GET(request: NextRequest) {
   if (!(await isAuthorizedAdmin(request))) {

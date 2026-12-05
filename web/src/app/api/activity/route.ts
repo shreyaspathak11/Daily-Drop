@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getActivityFeed } from "@/lib/data/repository";
+import { getActivityFeed } from "@/lib/services/activity-service";
 
 export async function GET() {
   const activity = await getActivityFeed();

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getDropDetail } from "@/lib/data/repository";
+import { getDropDetail } from "@/lib/services/drops-service";
 import { getActiveProfile } from "@/lib/session";
 
 export async function GET(

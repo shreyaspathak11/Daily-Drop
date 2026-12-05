@@ -23,6 +23,7 @@ BACKUP_GROQ_MODEL = "openai/gpt-oss-120b"
 DEFAULT_ANCHOR_VOICE = "en-US-AndrewNeural"
 AUDIO_STORAGE_BUCKET = "audio-briefings"
 DEFAULT_BRIEFING_TYPE = "top_news"
+DAILY_BRIEFING_UTC_OFFSET_HOURS = 5.5  # IST (UTC+05:30) daily edition boundary
 
 # Crawler Channels
 ALL_CRAWLER_CHANNELS: tuple[str, ...] = (

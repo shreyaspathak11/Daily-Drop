@@ -1,10 +1,10 @@
 import base64
-import hashlib
+from datetime import datetime, timedelta, timezone
 import logging
 
 from fastapi import HTTPException, status
 
-from app.config.constants import DEFAULT_ANCHOR_VOICE
+from app.config.constants import DAILY_BRIEFING_UTC_OFFSET_HOURS, DEFAULT_ANCHOR_VOICE
 from app.config.settings import Settings
 from app.models.audio import (
     SynthesizeAudioRequest,
@@ -33,8 +33,9 @@ class AudioController:
         self.script_service = script_service or BriefingScriptService(settings)
         self.tts_service = tts_service or NeuralTTSService()
 
-    def _hash_drop_ids(self, drop_ids: list[str]) -> str:
-        return hashlib.sha256(",".join(drop_ids).encode("utf-8")).hexdigest()
+    def _today_edition_key(self) -> str:
+        ist_tz = timezone(timedelta(hours=DAILY_BRIEFING_UTC_OFFSET_HOURS))
+        return f"daily-{datetime.now(ist_tz).strftime('%Y-%m-%d')}"
 
     def _response_from_row(
         self,
@@ -65,21 +66,24 @@ class AudioController:
                 return self._response_from_row(existing)
             return TopBriefingResponse(script_text="", provider_used="empty")
 
-        source_hash = self._hash_drop_ids(drop_ids)
+        edition_key = self._today_edition_key()
 
         if not force:
             existing = await self.storage.get_latest_audio_briefing()
             if (
                 existing
-                and existing.get("source_hash") == source_hash
+                and existing.get("source_hash") == edition_key
                 and str(existing.get("script_text", "")).strip()
                 and existing.get("audio_url")
             ):
-                logger.info("Serving cached Top 5 audio briefing (hash=%s)", source_hash[:12])
+                logger.info("Serving cached daily audio briefing (edition=%s)", edition_key)
                 return self._response_from_row(existing, fallback_drop_ids=drop_ids)
 
         logger.info(
-            "Generating fresh Top 5 audio briefing (drops=%s force=%s)", len(drop_ids), force
+            "Generating daily audio briefing (edition=%s drops=%s force=%s)",
+            edition_key,
+            len(drop_ids),
+            force,
         )
         script_text, provider_used = await self.script_service.generate_merged_script(top_drops)
 
@@ -93,7 +97,7 @@ class AudioController:
             word_timings = synthesized.word_timings
             try:
                 audio_url = await self.storage.upload_audio_mp3(
-                    f"top-news/{source_hash[:16]}.mp3",
+                    f"top-news/{edition_key}.mp3",
                     synthesized.mp3_bytes,
                 )
             except Exception as exc:
@@ -102,7 +106,7 @@ class AudioController:
         saved = await self.storage.save_audio_briefing(
             script_text=script_text,
             drop_ids=drop_ids,
-            source_hash=source_hash,
+            source_hash=edition_key,
             provider_used=provider_used,
             audio_url=audio_url,
             voice_name=voice_name,
@@ -113,7 +117,7 @@ class AudioController:
             id=str(saved["id"]) if saved and saved.get("id") else None,
             script_text=script_text,
             drop_ids=drop_ids,
-            source_hash=source_hash,
+            source_hash=edition_key,
             provider_used=provider_used,
             audio_url=audio_url,
             voice_name=voice_name,

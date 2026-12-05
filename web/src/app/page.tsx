@@ -4,14 +4,14 @@ import { redirect } from "next/navigation";
 import { FeedClient } from "@/components/pwa/feed-client";
 import { MobileShell } from "@/components/pwa/mobile-shell";
 import { isAdminEmail } from "@/lib/auth/admin-policy";
-import { getPublishedDropsPage } from "@/lib/data/repository";
+import {
+  GUEST_FREE_STORY_LIMIT,
+  LINK_PREVIEW_BOT_RE,
+} from "@/lib/constants";
+import { getPublishedDropsPage } from "@/lib/services/drops-service";
 import { getActiveProfile } from "@/lib/session";
-import { isLocalStoreMode } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
-
-const LINK_PREVIEW_BOT_RE =
-  /whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|slackbot|discordbot|telegrambot|applebot|googlebot|bingbot|preview|crawler/i;
 
 export default async function HomeFeedPage({
   searchParams,
@@ -42,10 +42,9 @@ export default async function HomeFeedPage({
     }
   }
 
-  const localMode = isLocalStoreMode();
   const isAuthenticated = Boolean(profile);
   const initialPage = await getPublishedDropsPage(profile?.id ?? null, {
-    limit: isAuthenticated ? 20 : 2,
+    limit: isAuthenticated ? 20 : GUEST_FREE_STORY_LIMIT,
     offset: 0,
   });
 
@@ -61,7 +60,7 @@ export default async function HomeFeedPage({
         initialDrops={initialPage.drops}
         initialHasMore={isAuthenticated ? initialPage.hasMore : false}
         isAuthenticated={isAuthenticated}
-        demoMode={localMode}
+        demoMode={false}
       />
     </MobileShell>
   );

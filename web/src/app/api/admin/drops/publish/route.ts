@@ -1,12 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isAuthorizedAdmin } from "@/lib/auth-guard";
-import {
-  listPushSubscriptions,
-  publishAllScheduledDrops,
-} from "@/lib/data/repository";
-import { isSupabaseSchemaReady } from "@/lib/data/supabase-profile-sync";
 import { sendWebPushBroadcast } from "@/lib/push";
+import { publishAllScheduledDrops } from "@/lib/services/admin-service";
+import { listPushSubscriptions } from "@/lib/services/push-subscription-service";
 import { getAdminApiKey, getAgentServiceUrl } from "@/lib/supabase/config";
 
 export async function POST(request: NextRequest) {
@@ -14,25 +11,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  if (await isSupabaseSchemaReady()) {
-    try {
-      const response = await fetch(
-        `${getAgentServiceUrl()}/drops/publish-scheduled`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-ADMIN-API-KEY": getAdminApiKey(),
-          },
-        }
-      );
-      if (response.ok) {
-        const result = await response.json();
-        return NextResponse.json(result);
+  try {
+    const response = await fetch(
+      `${getAgentServiceUrl()}/drops/publish-scheduled`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-ADMIN-API-KEY": getAdminApiKey(),
+        },
       }
-    } catch {
-      // Fall through to direct Supabase publish if agent service is sleeping
+    );
+    if (response.ok) {
+      const result = await response.json();
+      return NextResponse.json(result);
     }
+  } catch {
+    // Fall through to direct Supabase publish if agent service is unreachable
   }
 
   const published = await publishAllScheduledDrops();

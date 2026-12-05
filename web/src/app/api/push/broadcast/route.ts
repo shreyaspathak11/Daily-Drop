@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isAuthorizedAdmin } from "@/lib/auth-guard";
-import { listPushSubscriptions } from "@/lib/data/repository";
+import { listPushSubscriptions } from "@/lib/services/push-subscription-service";
 import { sendWebPushBroadcast } from "@/lib/push";
 
 export async function POST(request: NextRequest) {

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { AdminDashboardClient } from "@/components/admin/admin-dashboard-client";
 import { isAdminEmail } from "@/lib/auth/admin-policy";
-import { getAdminOverview } from "@/lib/data/repository";
+import { getAdminOverview } from "@/lib/services/admin-service";
 import { getActiveProfile } from "@/lib/session";
 
 export const dynamic = "force-dynamic";

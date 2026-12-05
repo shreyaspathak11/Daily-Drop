@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { createFriendSubmission } from "@/lib/data/repository";
+import { createFriendSubmission } from "@/lib/services/community-service";
 import { notifyAdminByEmail } from "@/lib/notifications/admin-email";
 import { getActiveProfile } from "@/lib/session";
 import { getAdminApiKey, getAgentServiceUrl } from "@/lib/supabase/config";

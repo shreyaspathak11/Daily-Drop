@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { addComment, getDropDetail } from "@/lib/data/repository";
+import { addComment } from "@/lib/services/community-service";
+import { getDropDetail } from "@/lib/services/drops-service";
 import { notifyAdminByEmail } from "@/lib/notifications/admin-email";
 import { getActiveProfile } from "@/lib/session";
 

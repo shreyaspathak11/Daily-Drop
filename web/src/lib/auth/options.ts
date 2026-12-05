@@ -4,7 +4,7 @@ import GoogleProvider from "next-auth/providers/google";
 import LinkedInProvider from "next-auth/providers/linkedin";
 
 import { isAdminEmail } from "@/lib/auth/admin-policy";
-import { upsertProfileToStorage } from "@/lib/data/supabase-profile-sync";
+import { upsertProfileToStorage } from "@/lib/services/profile-sync-service";
 
 export interface ConfiguredOAuthProviders {
   google: boolean;

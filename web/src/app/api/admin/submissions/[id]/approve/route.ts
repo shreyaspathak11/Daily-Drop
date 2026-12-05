@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isAuthorizedAdmin } from "@/lib/auth-guard";
-import { getDropDetail, updateDropAdmin } from "@/lib/data/repository";
+import { updateDropAdmin } from "@/lib/services/admin-service";
+import { getDropDetail } from "@/lib/services/drops-service";
 import { getAdminApiKey, getAgentServiceUrl } from "@/lib/supabase/config";
 
 export async function POST(

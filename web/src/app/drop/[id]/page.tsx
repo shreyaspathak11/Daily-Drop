@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 
 import { DropDetailClient } from "@/components/pwa/drop-detail-client";
 import { MobileShell } from "@/components/pwa/mobile-shell";
-import { getDropByIdAdmin, getDropDetail } from "@/lib/data/repository";
+import { getDropByIdAdmin } from "@/lib/services/admin-service";
+import { getDropDetail } from "@/lib/services/drops-service";
 import { getActiveProfile } from "@/lib/session";
-import { isLocalStoreMode } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +54,6 @@ export default async function DropDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const localMode = isLocalStoreMode();
   const profile = await getActiveProfile();
   const detail = await getDropDetail(id, profile?.id ?? null);
 
@@ -67,7 +66,7 @@ export default async function DropDetailPage({
       <DropDetailClient
         initialDrop={detail.drop}
         initialComments={detail.comments}
-        demoMode={localMode}
+        demoMode={false}
       />
     </MobileShell>
   );

@@ -9,18 +9,12 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
-export function isLocalStoreMode(): boolean {
-  return !isSupabaseConfigured();
-}
-
-export function isDemoMode(): boolean {
-  return isLocalStoreMode();
-}
-
 export function getAgentServiceUrl(): string {
-  return (process.env.AGENT_SERVICE_URL || "http://localhost:8000").replace(/\/$/, "");
+  return (process.env.AGENT_SERVICE_URL || "http://127.0.0.1:8000")
+    .trim()
+    .replace(/\/+$/, "");
 }
 
 export function getAdminApiKey(): string {
-  return process.env.ADMIN_API_KEY || "change-me-shared-admin-secret";
+  return (process.env.ADMIN_API_KEY || "change-me-shared-admin-secret").trim();
 }

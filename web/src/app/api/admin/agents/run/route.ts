@@ -1,8 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isAuthorizedAdmin } from "@/lib/auth-guard";
-import { syncLiveNewsIntoLocalStore } from "@/lib/data/live-news-sync";
-import { isSupabaseSchemaReady } from "@/lib/data/supabase-profile-sync";
 import { getAdminApiKey, getAgentServiceUrl } from "@/lib/supabase/config";
 import type { AgentName } from "@/types/database";
 
@@ -15,18 +13,6 @@ export async function POST(request: NextRequest) {
     agent?: AgentName;
   };
   const agent: AgentName = body.agent || "all";
-
-  if (!(await isSupabaseSchemaReady())) {
-    const result = await syncLiveNewsIntoLocalStore({
-      agent,
-      autoPublishInitial: false,
-      limitPerSource: 5,
-    });
-    return NextResponse.json({
-      ok: true,
-      ...result,
-    });
-  }
 
   try {
     const controller = new AbortController();
@@ -60,7 +46,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Agent service is unreachable. Start /agent-service on port 8000 and verify ADMIN_API_KEY.",
+          "Agent service is unreachable. Verify AGENT_SERVICE_URL and ADMIN_API_KEY.",
       },
       { status: 502 }
     );

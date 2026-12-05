@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isAuthorizedAdmin } from "@/lib/auth-guard";
-import { getDropByIdAdmin, updateDropAdmin } from "@/lib/data/repository";
+import { getDropByIdAdmin, updateDropAdmin } from "@/lib/services/admin-service";
+import { getAdminApiKey, getAgentServiceUrl } from "@/lib/supabase/config";
 
 interface AgentRewriteResponse {
   title: string;
@@ -27,11 +28,8 @@ export async function POST(
     return NextResponse.json({ error: "Drop not found" }, { status: 404 });
   }
 
-  const agentUrl = (process.env.AGENT_SERVICE_URL || "http://127.0.0.1:8000").replace(
-    /\/+$/,
-    ""
-  );
-  const adminKey = process.env.ADMIN_API_KEY || "";
+  const agentUrl = getAgentServiceUrl();
+  const adminKey = getAdminApiKey();
 
   try {
     const response = await fetch(`${agentUrl}/agents/rewrite-drop`, {
