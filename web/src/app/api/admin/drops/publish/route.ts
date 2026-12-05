@@ -36,6 +36,16 @@ export async function POST(request: NextRequest) {
   }
 
   const published = await publishAllScheduledDrops();
+  if (published.length > 0) {
+    // Best-effort refresh of the backend-merged Top 5 AI audio briefing
+    fetch(`${getAgentServiceUrl()}/audio/top-briefing/refresh`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-ADMIN-API-KEY": getAdminApiKey(),
+      },
+    }).catch(() => undefined);
+  }
   const subscriptions = await listPushSubscriptions();
   const pushResult = await sendWebPushBroadcast(subscriptions, {
     title: "Daily Drop 🔥",

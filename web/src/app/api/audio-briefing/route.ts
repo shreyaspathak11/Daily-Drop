@@ -1,3 +1,5 @@
+import crypto from "crypto";
+
 import { NextResponse, type NextRequest } from "next/server";
 
 import {
@@ -7,64 +9,42 @@ import {
 import { getPublishedDrops } from "@/lib/data/repository";
 import { getActiveProfile } from "@/lib/session";
 import { getAgentServiceUrl } from "@/lib/supabase/config";
+import { createServiceSupabaseClient } from "@/lib/supabase/server";
 
-interface AnchorStoryPayload {
-  drop_id: string;
-  title: string;
-  source_label?: string;
-  bullets: string[];
+interface StoredBriefingRow {
+  id: string;
+  script_text: string;
+  drop_ids: string[] | null;
+  source_hash: string;
+  provider_used: string;
+  created_at: string;
 }
 
-interface AnchorScriptBody {
-  mode?: AudioBriefingMode;
-  stories?: AnchorStoryPayload[];
-}
-
-interface AgentAnchorResponse {
-  segments?: Array<{
-    drop_id: string;
-    anchor_script: string;
-  }>;
+interface AgentTopBriefingResponse {
+  id?: string | null;
+  script_text?: string;
+  drop_ids?: string[];
+  source_hash?: string;
   provider_used?: string;
+  created_at?: string | null;
 }
 
-async function fetchAnchorScriptFromAgent(
-  mode: AudioBriefingMode,
-  stories: AnchorStoryPayload[]
-): Promise<Record<string, string> | null> {
-  if (stories.length === 0) return null;
+function hashDropIds(ids: string[]): string {
+  return crypto.createHash("sha256").update(ids.join(",")).digest("hex");
+}
 
+async function fetchBackendTopBriefing(): Promise<AgentTopBriefingResponse | null> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 9000);
+  const timeout = setTimeout(() => controller.abort(), 14000);
   try {
-    const response = await fetch(`${getAgentServiceUrl()}/audio/anchor-script`, {
-      method: "POST",
+    const response = await fetch(`${getAgentServiceUrl()}/audio/top-briefing`, {
+      method: "GET",
+      cache: "no-store",
       signal: controller.signal,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        mode,
-        stories: stories.slice(0, 12).map((story) => ({
-          drop_id: story.drop_id,
-          title: story.title,
-          source_label: story.source_label || "TECH",
-          bullets: story.bullets.slice(0, 3),
-        })),
-      }),
     });
-
     if (!response.ok) return null;
-    const data = (await response.json()) as AgentAnchorResponse;
-    if (!Array.isArray(data.segments) || data.segments.length === 0) {
-      return null;
-    }
-
-    const map: Record<string, string> = {};
-    for (const seg of data.segments) {
-      if (seg.drop_id && seg.anchor_script?.trim()) {
-        map[seg.drop_id] = seg.anchor_script.trim();
-      }
-    }
-    return Object.keys(map).length > 0 ? map : null;
+    const data = (await response.json()) as AgentTopBriefingResponse;
+    return data.script_text?.trim() ? data : null;
   } catch {
     return null;
   } finally {
@@ -79,45 +59,100 @@ export async function GET(request: NextRequest) {
   const mode: AudioBriefingMode =
     rawMode === "full" || rawMode === "single" ? rawMode : "top5";
 
+  // Single-story audio: return that exact Short's clean headline + paragraph
+  if (mode === "single") {
+    const profile = await getActiveProfile();
+    const drops = await getPublishedDrops(profile?.id ?? null, 15);
+    const script = buildAudioBriefingScript(drops, "single", dropId);
+    const scriptText = script.segments.map((s) => s.spokenText).join(" ").trim();
+    return NextResponse.json({
+      mode: "single",
+      scriptText,
+      dropIds: dropId ? [dropId] : [],
+      providerUsed: "story-exact",
+    });
+  }
+
+  // Top News: read pre-generated AI-merged Top 5 broadcast directly from Supabase
+  const supabase = createServiceSupabaseClient();
+  let latestRow: StoredBriefingRow | null = null;
+  let currentTopIds: string[] = [];
+
+  if (supabase) {
+    const [{ data: briefingRows }, { data: topDropRows }] = await Promise.all([
+      supabase
+        .from("audio_briefings")
+        .select("id, script_text, drop_ids, source_hash, provider_used, created_at")
+        .eq("briefing_type", "top_news")
+        .order("created_at", { ascending: false })
+        .limit(1),
+      supabase
+        .from("drops")
+        .select("id")
+        .eq("status", "published")
+        .order("published_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .limit(5),
+    ]);
+
+    latestRow = (briefingRows?.[0] as StoredBriefingRow | undefined) ?? null;
+    currentTopIds = ((topDropRows as Array<{ id: string }> | null) ?? []).map(
+      (r) => String(r.id)
+    );
+  }
+
+  const expectedHash =
+    currentTopIds.length > 0 ? hashDropIds(currentTopIds) : "";
+
+  // Fast path: pre-generated backend briefing matches the current Top 5 published drops
+  if (
+    latestRow &&
+    latestRow.script_text?.trim() &&
+    (!expectedHash || latestRow.source_hash === expectedHash)
+  ) {
+    return NextResponse.json({
+      mode: "top5",
+      id: latestRow.id,
+      scriptText: latestRow.script_text.trim(),
+      dropIds: latestRow.drop_ids ?? currentTopIds,
+      providerUsed: latestRow.provider_used,
+      createdAt: latestRow.created_at,
+    });
+  }
+
+  // Stale or not yet generated: ask backend agent to merge Top 5 & store in Supabase
+  const generated = await fetchBackendTopBriefing();
+  if (generated?.script_text?.trim()) {
+    return NextResponse.json({
+      mode: "top5",
+      id: generated.id ?? null,
+      scriptText: generated.script_text.trim(),
+      dropIds: generated.drop_ids ?? currentTopIds,
+      providerUsed: generated.provider_used ?? "agent-service",
+      createdAt: generated.created_at ?? null,
+    });
+  }
+
+  // Fallback to most recent stored briefing if agent-service is temporarily unreachable
+  if (latestRow?.script_text?.trim()) {
+    return NextResponse.json({
+      mode: "top5",
+      id: latestRow.id,
+      scriptText: latestRow.script_text.trim(),
+      dropIds: latestRow.drop_ids ?? [],
+      providerUsed: latestRow.provider_used,
+      createdAt: latestRow.created_at,
+    });
+  }
+
+  // Final local fallback
   const profile = await getActiveProfile();
-  const drops = await getPublishedDrops(profile?.id ?? null, 15);
-  const targetDrops =
-    mode === "single"
-      ? drops.filter((d) => d.id === dropId).slice(0, 1)
-      : drops.slice(0, mode === "top5" ? 5 : 12);
-
-  const anchorOverrides = await fetchAnchorScriptFromAgent(
-    mode,
-    targetDrops.map((drop) => ({
-      drop_id: drop.id,
-      title: drop.title,
-      source_label: drop.source.toUpperCase(),
-      bullets: drop.summary_bullets,
-    }))
-  );
-
-  const briefing = buildAudioBriefingScript(
-    drops,
-    mode,
-    dropId,
-    anchorOverrides ?? undefined
-  );
-
+  const drops = await getPublishedDrops(profile?.id ?? null, 5);
+  const fallback = buildAudioBriefingScript(drops, "top5");
   return NextResponse.json({
-    briefing,
-    aiEnhanced: Boolean(anchorOverrides),
-  });
-}
-
-export async function POST(request: NextRequest) {
-  const body = (await request.json().catch(() => ({}))) as AnchorScriptBody;
-  const mode: AudioBriefingMode =
-    body.mode === "full" || body.mode === "single" ? body.mode : "top5";
-  const stories = Array.isArray(body.stories) ? body.stories : [];
-
-  const overrides = await fetchAnchorScriptFromAgent(mode, stories);
-  return NextResponse.json({
-    segments: overrides ?? {},
-    aiEnhanced: Boolean(overrides),
+    mode: "top5",
+    scriptText: fallback.segments.map((s) => s.spokenText).join(" ").trim(),
+    dropIds: drops.map((d) => d.id),
+    providerUsed: "narrative-fallback",
   });
 }

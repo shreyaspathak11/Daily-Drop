@@ -28,6 +28,7 @@ from app.models.schemas import (
     SummarizeUrlResponse,
 )
 from app.providers.llm_provider import create_llm_provider
+from app.services.anchor_narrator import generate_and_store_top_briefing
 from app.services.supabase_client import SupabaseStore
 
 
@@ -411,6 +412,12 @@ async def publish_and_notify(settings: Settings) -> PublishScheduledResponse:
         published_rows = await store.auto_publish_top_drafts(limit=5)
 
     drop_ids = [str(row["id"]) for row in published_rows if row.get("id")]
+
+    # Pre-generate & persist the unified Top 5 AI audio briefing right after publishing
+    try:
+        await generate_and_store_top_briefing(settings, force=bool(drop_ids))
+    except Exception:
+        pass
 
     push_notified = False
     if drop_ids and settings.web_app_url:

@@ -161,3 +161,12 @@ class AnchorSegmentOutput(BaseModel):
 class AnchorScriptResponse(BaseModel):
     segments: list[AnchorSegmentOutput]
     provider_used: str = "groq"
+
+
+class TopBriefingResponse(BaseModel):
+    id: str | None = None
+    script_text: str
+    drop_ids: list[str] = Field(default_factory=list)
+    source_hash: str = ""
+    provider_used: str = "groq"
+    created_at: str | None = None

@@ -193,3 +193,69 @@ class SupabaseStore:
             patch.raise_for_status()
             return patch.json()
 
+    async def get_latest_published_drops(self, limit: int = 5) -> list[dict]:
+        if not self.enabled:
+            return []
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.get(
+                f"{self.base_url}/drops",
+                headers=self.headers,
+                params={
+                    "select": "id,title,source,summary_bullets,published_at,created_at",
+                    "status": "eq.published",
+                    "order": "published_at.desc.nullslast,created_at.desc",
+                    "limit": str(limit),
+                },
+            )
+            response.raise_for_status()
+            return response.json()
+
+    async def get_latest_audio_briefing(
+        self, briefing_type: str = "top_news"
+    ) -> dict | None:
+        if not self.enabled:
+            return None
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.get(
+                f"{self.base_url}/audio_briefings",
+                headers=self.headers,
+                params={
+                    "select": "id,briefing_type,script_text,drop_ids,source_hash,provider_used,created_at",
+                    "briefing_type": f"eq.{briefing_type}",
+                    "order": "created_at.desc",
+                    "limit": "1",
+                },
+            )
+            response.raise_for_status()
+            rows = response.json()
+            return rows[0] if rows else None
+
+    async def save_audio_briefing(
+        self,
+        *,
+        script_text: str,
+        drop_ids: list[str],
+        source_hash: str,
+        provider_used: str,
+        briefing_type: str = "top_news",
+    ) -> dict | None:
+        if not self.enabled:
+            return None
+        headers = {**self.headers, "Prefer": "return=representation"}
+        payload = {
+            "briefing_type": briefing_type,
+            "script_text": script_text,
+            "drop_ids": drop_ids,
+            "source_hash": source_hash,
+            "provider_used": provider_used,
+        }
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.post(
+                f"{self.base_url}/audio_briefings",
+                headers=headers,
+                json=payload,
+            )
+            response.raise_for_status()
+            rows = response.json()
+            return rows[0] if rows else None
+

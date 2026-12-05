@@ -13,6 +13,7 @@ from app.models.schemas import (
     RunAgentResponse,
     SummarizeUrlRequest,
     SummarizeUrlResponse,
+    TopBriefingResponse,
 )
 from app.pipeline.curator import (
     curate_agent_run,
@@ -21,7 +22,10 @@ from app.pipeline.curator import (
     rewrite_existing_drop,
     summarize_friend_url,
 )
-from app.services.anchor_narrator import generate_anchor_script
+from app.services.anchor_narrator import (
+    generate_anchor_script,
+    generate_and_store_top_briefing,
+)
 from app.services.supabase_client import SupabaseStore
 
 app = FastAPI(
@@ -157,3 +161,26 @@ async def create_anchor_script(
 ) -> AnchorScriptResponse:
     """Rewrite news shorts into a natural TV news anchor spoken broadcast script."""
     return await generate_anchor_script(payload, current_settings)
+
+
+@app.get(
+    "/audio/top-briefing",
+    response_model=TopBriefingResponse,
+)
+async def get_top_briefing(
+    current_settings: Settings = Depends(get_settings),
+) -> TopBriefingResponse:
+    """Return the pre-generated merged Top 5 AI broadcast script stored in Supabase."""
+    return await generate_and_store_top_briefing(current_settings, force=False)
+
+
+@app.post(
+    "/audio/top-briefing/refresh",
+    response_model=TopBriefingResponse,
+    dependencies=[Depends(verify_admin_api_key)],
+)
+async def refresh_top_briefing(
+    current_settings: Settings = Depends(get_settings),
+) -> TopBriefingResponse:
+    """Force-regenerate and store a fresh merged Top 5 AI broadcast script."""
+    return await generate_and_store_top_briefing(current_settings, force=True)

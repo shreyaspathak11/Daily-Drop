@@ -11,7 +11,9 @@ from app.models.schemas import (
     AnchorScriptRequest,
     AnchorScriptResponse,
     AnchorSegmentOutput,
+    TopBriefingResponse,
 )
+from app.services.supabase_client import SupabaseStore
 
 logger = logging.getLogger("daily_drop.anchor")
 
@@ -254,5 +256,220 @@ async def generate_anchor_script(
     return AnchorScriptResponse(
         segments=_fallback_narrative_segments(request),
         provider_used="narrative-fallback",
+    )
+
+
+MERGED_BRIEFING_SYSTEM_PROMPT = """You are a sharp, warm prime-time TV tech news anchor hosting "Daily Drop" (like Bloomberg Tech or BBC Click).
+
+Your job is to merge today's top tech news stories into ONE single, cohesive, continuous spoken broadcast script — written as one unified monologue that sounds completely natural when read aloud by text-to-speech AND clean when shown line-by-line as live captions.
+
+Strict rules:
+- Output ONE continuous broadcast script combining all provided stories seamlessly (roughly 170 to 240 words total).
+- Open with a crisp, natural anchor greeting (e.g. "Welcome to Daily Drop. Leading today's tech briefing...").
+- Connect every story smoothly with natural anchor transitions ("Next up...", "Meanwhile...", "Shifting over to...", "And wrapping up today's briefing...").
+- End with one short, warm sign-off ("That's your Daily Drop — stay sharp, and we'll see you next time.").
+- NEVER mention numbers like "top 5", "story 1", "bullet 1", "point 2", "What happened:", raw URLs, markdown symbols, asterisks, or emojis.
+- Write clean, well-punctuated sentences so each sentence reads crisply both aloud and as a synced caption line.
+
+Return ONLY valid JSON:
+{
+  "script_text": "<the complete unified spoken broadcast script>"
+}"""
+
+
+def _hash_drop_ids(drop_ids: list[str]) -> str:
+    return hashlib.sha256(",".join(drop_ids).encode("utf-8")).hexdigest()
+
+
+def _fallback_merged_briefing(drops: list[dict]) -> str:
+    transitions = [
+        "Welcome to Daily Drop. Leading today's tech briefing, ",
+        "Moving over to our next story, ",
+        "Meanwhile, across the tech world, ",
+        "Also catching attention today, ",
+        "And wrapping up today's briefing, ",
+    ]
+    parts: list[str] = []
+    for idx, drop in enumerate(drops):
+        title = _clean_spoken_text(drop.get("title", "")).rstrip(".")
+        raw_bullets = drop.get("summary_bullets") or []
+        clean_bullets = [
+            _clean_spoken_text(
+                re.sub(
+                    r"^(what happened|results?|key results?|impact|why it matters)\s*:\s*",
+                    "",
+                    str(b),
+                    flags=re.IGNORECASE,
+                )
+            ).rstrip(".")
+            for b in raw_bullets[:2]
+            if str(b).strip()
+        ]
+        lead = transitions[min(idx, len(transitions) - 1)]
+        body = f" {'. '.join(clean_bullets)}." if clean_bullets else ""
+        parts.append(f"{lead}{title}.{body}")
+
+    if len(parts) > 1:
+        parts.append("That's your Daily Drop — stay sharp, and we'll see you next time.")
+    return " ".join(parts).strip()
+
+
+async def generate_merged_briefing_text(
+    drops: list[dict],
+    settings: Settings,
+) -> tuple[str, str]:
+    """Merges the provided top drops into one single broadcast script via LLM."""
+    if not drops:
+        return ("", "empty")
+
+    provider = settings.llm_provider.strip().lower()
+    api_key = ""
+    base_url = ""
+    models: list[str] = []
+
+    if provider == "groq" and settings.groq_api_key and "your-groq" not in settings.groq_api_key:
+        api_key = settings.groq_api_key
+        base_url = "https://api.groq.com/openai/v1"
+        models = list(
+            dict.fromkeys(
+                [
+                    settings.groq_model,
+                    "qwen/qwen3.8-27b",
+                    "openai/gpt-oss-120b",
+                ]
+            )
+        )
+    elif provider == "openai" and settings.openai_api_key:
+        api_key = settings.openai_api_key
+        base_url = "https://api.openai.com/v1"
+        models = [settings.openai_model]
+
+    if not api_key:
+        return (_fallback_merged_briefing(drops), "narrative-fallback")
+
+    stories_payload = [
+        {
+            "source": str(d.get("source", "tech")).upper(),
+            "headline": _clean_spoken_text(d.get("title", "")),
+            "facts": [
+                _clean_spoken_text(b)
+                for b in (d.get("summary_bullets") or [])[:3]
+                if str(b).strip()
+            ],
+        }
+        for d in drops[:5]
+    ]
+
+    user_prompt = (
+        f"Merge these {len(stories_payload)} top tech stories into ONE cohesive Daily Drop broadcast script:\n"
+        f"{json.dumps(stories_payload, ensure_ascii=False)}"
+    )
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+
+    async with httpx.AsyncClient(timeout=22.0) as client:
+        for model_name in models:
+            payload: dict = {
+                "model": model_name,
+                "temperature": 0.45,
+                "response_format": {"type": "json_object"},
+                "messages": [
+                    {"role": "system", "content": MERGED_BRIEFING_SYSTEM_PROMPT},
+                    {"role": "user", "content": user_prompt},
+                ],
+            }
+            if model_name.startswith("openai/gpt-oss"):
+                payload["reasoning_effort"] = "low"
+
+            try:
+                res = await client.post(
+                    f"{base_url}/chat/completions",
+                    headers=headers,
+                    json=payload,
+                )
+                if res.status_code != 200:
+                    logger.warning(
+                        "Merged briefing model %s returned %s",
+                        model_name,
+                        res.status_code,
+                    )
+                    continue
+
+                data = res.json()
+                raw_content = data["choices"][0]["message"]["content"]
+                parsed = _extract_json_object(raw_content)
+                script_text = _clean_spoken_text(parsed.get("script_text", ""))
+                if len(script_text) >= 60:
+                    return (script_text, f"{provider}:{model_name}")
+            except Exception as exc:
+                logger.warning("Merged briefing failed on %s: %s", model_name, exc)
+                continue
+
+    return (_fallback_merged_briefing(drops), "narrative-fallback")
+
+
+async def generate_and_store_top_briefing(
+    settings: Settings,
+    *,
+    force: bool = False,
+) -> TopBriefingResponse:
+    """Returns the pre-generated unified Top 5 AI briefing from Supabase.
+
+    If new drops were published (source_hash changed) or force=True, regenerates
+    the single merged broadcast script via AI and saves it to public.audio_briefings.
+    """
+    store = SupabaseStore(settings)
+    top_drops = await store.get_latest_published_drops(limit=5)
+    drop_ids = [str(row["id"]) for row in top_drops if row.get("id")]
+
+    if not top_drops:
+        existing = await store.get_latest_audio_briefing()
+        if existing:
+            return TopBriefingResponse(
+                id=str(existing.get("id")),
+                script_text=str(existing.get("script_text", "")),
+                drop_ids=[str(i) for i in (existing.get("drop_ids") or [])],
+                source_hash=str(existing.get("source_hash", "")),
+                provider_used=str(existing.get("provider_used", "cached")),
+                created_at=existing.get("created_at"),
+            )
+        return TopBriefingResponse(script_text="", provider_used="empty")
+
+    source_hash = _hash_drop_ids(drop_ids)
+
+    if not force:
+        existing = await store.get_latest_audio_briefing()
+        if (
+            existing
+            and existing.get("source_hash") == source_hash
+            and str(existing.get("script_text", "")).strip()
+        ):
+            return TopBriefingResponse(
+                id=str(existing.get("id")),
+                script_text=str(existing["script_text"]).strip(),
+                drop_ids=[str(i) for i in (existing.get("drop_ids") or drop_ids)],
+                source_hash=source_hash,
+                provider_used=str(existing.get("provider_used", "cached")),
+                created_at=existing.get("created_at"),
+            )
+
+    script_text, provider_used = await generate_merged_briefing_text(top_drops, settings)
+    saved = await store.save_audio_briefing(
+        script_text=script_text,
+        drop_ids=drop_ids,
+        source_hash=source_hash,
+        provider_used=provider_used,
+    )
+
+    return TopBriefingResponse(
+        id=str(saved["id"]) if saved and saved.get("id") else None,
+        script_text=script_text,
+        drop_ids=drop_ids,
+        source_hash=source_hash,
+        provider_used=provider_used,
+        created_at=saved.get("created_at") if saved else None,
     )
 

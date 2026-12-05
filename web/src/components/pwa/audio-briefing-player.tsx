@@ -14,7 +14,6 @@ import { usePreferences } from "@/components/settings/preferences-provider";
 import {
   buildAudioBriefingScript,
   type AudioBriefingMode,
-  type AudioTranscriptSegment,
 } from "@/lib/audio-briefing";
 import type { DropWithMeta } from "@/types/database";
 
@@ -30,7 +29,6 @@ interface AudioBriefingPlayerProps {
 }
 
 interface LyricLine {
-  segmentIndex: number;
   text: string;
   charStart: number;
   charEnd: number;
@@ -40,65 +38,47 @@ const SPEEDS = [1, 1.25, 1.5, 1.75];
 const SENTENCE_RE = /[^.!?]+(?:[.!?]+|$)/g;
 
 /**
- * Merges all story scripts into one continuous YouTube Music-style lyric stream,
- * preserving exact character offsets per story segment (1:1 with mobile).
+ * Splits ONE unified broadcast script into synced YouTube Music-style lyric lines
+ * with exact character offsets — spoken voice and visible text come from the exact same string.
  */
-function buildMergedLyrics(segments: AudioTranscriptSegment[]): LyricLine[] {
+function buildLyricLines(scriptText: string): LyricLine[] {
   const lines: LyricLine[] = [];
+  if (!scriptText.trim()) return lines;
 
-  segments.forEach((segment, segmentIndex) => {
-    const raw = segment.spokenText;
-    SENTENCE_RE.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = SENTENCE_RE.exec(raw)) !== null) {
-      const full = match[0];
-      const trimmed = full.trim();
-      if (!trimmed) continue;
-      const leadingSpaces = full.indexOf(trimmed);
-      const start = match.index + (leadingSpaces > 0 ? leadingSpaces : 0);
-      lines.push({
-        segmentIndex,
-        text: trimmed,
-        charStart: start,
-        charEnd: start + trimmed.length,
-      });
-    }
-  });
+  SENTENCE_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = SENTENCE_RE.exec(scriptText)) !== null) {
+    const full = match[0];
+    const trimmed = full.trim();
+    if (!trimmed) continue;
+    const leadingSpaces = full.indexOf(trimmed);
+    const start = match.index + (leadingSpaces > 0 ? leadingSpaces : 0);
+    lines.push({
+      text: trimmed,
+      charStart: start,
+      charEnd: start + trimmed.length,
+    });
+  }
 
   return lines;
 }
 
-function findActiveLineIndex(
-  lines: LyricLine[],
-  activeSegmentIndex: number,
-  wordStart: number
-): number {
+function findActiveLineIndex(lines: LyricLine[], wordStart: number): number {
   if (lines.length === 0) return -1;
-  let firstInSegment = -1;
-
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
-    if (line.segmentIndex !== activeSegmentIndex) continue;
-    if (firstInSegment === -1) firstInSegment = i;
     if (wordStart >= line.charStart && wordStart < line.charEnd) {
       return i;
     }
   }
-
-  if (firstInSegment !== -1) {
-    if (wordStart > 0) {
-      for (let i = lines.length - 1; i >= 0; i -= 1) {
-        if (lines[i].segmentIndex === activeSegmentIndex) return i;
-      }
-    }
-    return firstInSegment;
+  if (wordStart > 0) {
+    return lines.length - 1;
   }
-
   return 0;
 }
 
 /**
- * Classic iOS 7 SiriWaveform canvas — exact visual match for Flutter SiriWaveform.ios7
+ * Classic iOS 7 SiriWaveform canvas — exact match for Flutter SiriWaveform.ios7
  * (frequency 6, 5 layered curves, accent color while speaking, crisp flat center line when paused).
  */
 function IOS7SiriWaveform({
@@ -251,19 +231,16 @@ export function AudioBriefingPlayer({
   singleDropId,
   autoPlaySignal,
   onClose,
-  onJumpToDrop,
 }: AudioBriefingPlayerProps) {
   const { preferences, updatePreferences } = usePreferences();
   const isLight = preferences.theme === "light";
   const isAmoled = preferences.theme === "amoled";
   const isSingle = mode === "single";
 
-  const [anchorOverrides, setAnchorOverrides] = useState<Record<string, string>>(
-    {}
-  );
-  const [isOptimizing, setIsOptimizing] = useState(false);
+  const [scriptText, setScriptText] = useState<string>("");
+  const [miniTitle, setMiniTitle] = useState<string>("Top News");
+  const [isLoadingScript, setIsLoadingScript] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [activeSegmentIndex, setActiveSegmentIndex] = useState(0);
   const [wordStart, setWordStart] = useState(0);
   const [wordEnd, setWordEnd] = useState(0);
   const [minimized, setMinimized] = useState(false);
@@ -280,46 +257,22 @@ export function AudioBriefingPlayer({
     if (idx >= 0) setRateIndex(idx);
   }, [preferences.audioSpeed]);
 
-  const targetDrops = useMemo(() => {
-    if (mode === "single") {
-      const match = drops.find((d) => d.id === singleDropId) ?? drops[0];
-      return match ? [match] : [];
-    }
-    return drops.slice(0, mode === "top5" ? 5 : 10);
-  }, [drops, mode, singleDropId]);
-
-  const targetKey = useMemo(
-    () => `${mode}:${targetDrops.map((d) => d.id).join(",")}`,
-    [mode, targetDrops]
-  );
-
-  const script = useMemo(
-    () => buildAudioBriefingScript(drops, mode, singleDropId, anchorOverrides),
-    [anchorOverrides, drops, mode, singleDropId]
-  );
-
-  const lyricLines = useMemo(
-    () => buildMergedLyrics(script.segments),
-    [script.segments]
-  );
-
+  const lyricLines = useMemo(() => buildLyricLines(scriptText), [scriptText]);
   const activeLineIdx = useMemo(
-    () => findActiveLineIndex(lyricLines, activeSegmentIndex, wordStart),
-    [activeSegmentIndex, lyricLines, wordStart]
+    () => findActiveLineIndex(lyricLines, wordStart),
+    [lyricLines, wordStart]
   );
 
   const playbackRate = SPEEDS[rateIndex];
   const playbackRateRef = useRef(playbackRate);
   playbackRateRef.current = playbackRate;
+  const scriptTextRef = useRef(scriptText);
+  scriptTextRef.current = scriptText;
 
   const lineRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
-  const generationRef = useRef(0);
+  const loadGenRef = useRef(0);
   const speechSessionIdRef = useRef(0);
-  const fetchedCacheRef = useRef<Map<string, Record<string, string>>>(new Map());
-  const segmentsRef = useRef(script.segments);
-  segmentsRef.current = script.segments;
-
   const fallbackTimerRef = useRef<number | null>(null);
   const startDelayTimerRef = useRef<number | null>(null);
   const boundaryFiredRef = useRef(false);
@@ -335,7 +288,7 @@ export function AudioBriefingPlayer({
     }
   }, []);
 
-  // Load best natural English voice
+  // Load best natural English TTS voice
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       setSpeechSupported(false);
@@ -368,7 +321,6 @@ export function AudioBriefingPlayer({
   }, [selectedVoiceUri]);
 
   const stopSpeech = useCallback(() => {
-    // Incrementing the session token immediately invalidates all callbacks from any prior utterance
     speechSessionIdRef.current += 1;
     clearTimers();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -379,37 +331,23 @@ export function AudioBriefingPlayer({
 
   const resetToTopAndStop = useCallback(() => {
     stopSpeech();
-    setActiveSegmentIndex(0);
     setWordStart(0);
     setWordEnd(0);
     lyricsScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, [stopSpeech]);
 
   /**
-   * Speaks a story segment continuously from [startCharOffset] with an isolated
-   * per-utterance session ID so rapid speed changes or skips can never cause
-   * stale onend/onerror events to corrupt playback state.
+   * Speaks the exact unified [textOverride ?? scriptTextRef.current] from [charOffset]
+   * with a per-utterance session ID so speed changes, pauses, and jumps never race.
    */
-  const speakSegment = useCallback(
-    (
-      segIndex: number,
-      options?: {
-        rate?: number;
-        charOffset?: number;
-        segmentsOverride?: AudioTranscriptSegment[];
-      }
-    ) => {
-      const activeSegments = options?.segmentsOverride ?? segmentsRef.current;
+  const speakFromOffset = useCallback(
+    (options?: { charOffset?: number; rate?: number; textOverride?: string }) => {
+      const fullText = (options?.textOverride ?? scriptTextRef.current).trim();
       if (
         typeof window === "undefined" ||
         !("speechSynthesis" in window) ||
-        activeSegments.length === 0
+        !fullText
       ) {
-        return;
-      }
-
-      if (segIndex < 0 || segIndex >= activeSegments.length) {
-        resetToTopAndStop();
         return;
       }
 
@@ -420,8 +358,6 @@ export function AudioBriefingPlayer({
       const wasActive = synth.speaking || synth.pending;
       synth.cancel();
 
-      const segment = activeSegments[segIndex];
-      const fullText = segment.spokenText;
       const safeOffset = Math.max(
         0,
         Math.min(fullText.length - 1, options?.charOffset ?? 0)
@@ -430,14 +366,9 @@ export function AudioBriefingPlayer({
       const actualOffset = fullText.length - spokenSlice.length;
       const rate = options?.rate ?? playbackRateRef.current;
 
-      setActiveSegmentIndex(segIndex);
       setWordStart(actualOffset);
       setWordEnd(actualOffset);
       setIsPlaying(true);
-
-      if (segment.dropId && onJumpToDrop && safeOffset === 0) {
-        onJumpToDrop(segment.dropId);
-      }
 
       const launchUtterance = () => {
         if (sessionId !== speechSessionIdRef.current) return;
@@ -478,7 +409,7 @@ export function AudioBriefingPlayer({
           }
         };
 
-        // Smooth fallback lyric tracker if browser voice does not emit onboundary events
+        // Smooth fallback tracker when a browser voice does not emit onboundary events
         fallbackTimerRef.current = window.setInterval(() => {
           if (
             sessionId !== speechSessionIdRef.current ||
@@ -510,12 +441,7 @@ export function AudioBriefingPlayer({
         utterance.onend = () => {
           if (sessionId !== speechSessionIdRef.current) return;
           clearTimers();
-          const nextIndex = segIndex + 1;
-          if (nextIndex < segmentsRef.current.length) {
-            speakSegment(nextIndex, { rate: playbackRateRef.current });
-          } else {
-            resetToTopAndStop();
-          }
+          resetToTopAndStop();
         };
 
         utterance.onerror = () => {
@@ -527,94 +453,78 @@ export function AudioBriefingPlayer({
         synth.speak(utterance);
       };
 
-      // Small handshake delay after cancel() prevents Chrome from dropping or wedging the new utterance
       if (wasActive) {
         startDelayTimerRef.current = window.setTimeout(launchUtterance, 65);
       } else {
         launchUtterance();
       }
     },
-    [clearTimers, onJumpToDrop, resetToTopAndStop, selectedVoiceUri, voices]
+    [clearTimers, resetToTopAndStop, selectedVoiceUri, voices]
   );
 
-  // Fetch smooth AI TV News Anchor script FIRST, then speak (exact mobile behavior!)
-  const fetchAnchorAndMaybePlay = useCallback(
-    async (shouldPlay: boolean) => {
-      if (targetDrops.length === 0) return;
+  // Load the exact briefing script:
+  // - Top News -> directly from backend pre-generated Top 5 AI briefing (/api/audio-briefing)
+  // - Single Story -> exact headline + paragraph of the selected Short
+  const loadAndSpeak = useCallback(async () => {
+    const gen = ++loadGenRef.current;
 
-      const gen = ++generationRef.current;
-      const cached = fetchedCacheRef.current.get(targetKey);
-      if (cached) {
-        setAnchorOverrides((prev) => ({ ...prev, ...cached }));
-        setIsOptimizing(false);
-        if (shouldPlay) {
-          const readyScript = buildAudioBriefingScript(
-            drops,
-            mode,
-            singleDropId,
-            cached
-          );
-          speakSegment(0, { segmentsOverride: readyScript.segments });
-        }
-        return;
+    if (mode === "single") {
+      const target =
+        drops.find((d) => d.id === singleDropId) ?? drops[0] ?? null;
+      const singleScript = buildAudioBriefingScript(drops, "single", singleDropId);
+      const exactText = singleScript.segments
+        .map((s) => s.spokenText)
+        .join(" ")
+        .trim();
+
+      setMiniTitle(target?.title || "Audio");
+      setScriptText(exactText);
+      scriptTextRef.current = exactText;
+      setIsLoadingScript(false);
+      if (exactText) {
+        speakFromOffset({ charOffset: 0, textOverride: exactText });
       }
+      return;
+    }
 
-      setIsOptimizing(true);
-      let overrides: Record<string, string> = {};
+    setMiniTitle("Top News");
+    setIsLoadingScript(true);
+    setScriptText("");
+    scriptTextRef.current = "";
 
-      try {
-        const controller = new AbortController();
-        const timeout = window.setTimeout(() => controller.abort(), 5500);
-        const response = await fetch("/api/audio-briefing", {
-          method: "POST",
-          signal: controller.signal,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mode,
-            stories: targetDrops.map((drop) => ({
-              drop_id: drop.id,
-              title: drop.title,
-              source_label: drop.source.toUpperCase(),
-              bullets: drop.summary_bullets,
-            })),
-          }),
-        });
-        window.clearTimeout(timeout);
-
-        if (response.ok) {
-          const data = (await response.json()) as {
-            segments?: Record<string, string>;
-          };
-          if (data.segments && Object.keys(data.segments).length > 0) {
-            overrides = data.segments;
-            fetchedCacheRef.current.set(targetKey, overrides);
-          }
-        }
-      } catch {
-        // Gracefully falls back to conversational narrative script
+    let backendScript = "";
+    try {
+      const response = await fetch("/api/audio-briefing?mode=top5", {
+        cache: "no-store",
+      });
+      if (response.ok) {
+        const data = (await response.json()) as { scriptText?: string };
+        backendScript = (data.scriptText || "").trim();
       }
+    } catch {
+      // Handled by fallback below
+    }
 
-      if (gen !== generationRef.current) return;
+    if (gen !== loadGenRef.current) return;
 
-      if (Object.keys(overrides).length > 0) {
-        setAnchorOverrides((prev) => ({ ...prev, ...overrides }));
-      }
-      setIsOptimizing(false);
+    if (!backendScript) {
+      const fallback = buildAudioBriefingScript(drops, "top5");
+      backendScript = fallback.segments
+        .map((s) => s.spokenText)
+        .join(" ")
+        .trim();
+    }
 
-      if (shouldPlay) {
-        const readyScript = buildAudioBriefingScript(
-          drops,
-          mode,
-          singleDropId,
-          Object.keys(overrides).length > 0 ? overrides : undefined
-        );
-        speakSegment(0, { segmentsOverride: readyScript.segments });
-      }
-    },
-    [drops, mode, singleDropId, speakSegment, targetDrops, targetKey]
-  );
+    setScriptText(backendScript);
+    scriptTextRef.current = backendScript;
+    setIsLoadingScript(false);
 
-  // Stop speech cleanly on unmount
+    if (backendScript) {
+      speakFromOffset({ charOffset: 0, textOverride: backendScript });
+    }
+  }, [drops, mode, singleDropId, speakFromOffset]);
+
+  // Clean up on unmount
   useEffect(() => {
     return () => {
       speechSessionIdRef.current += 1;
@@ -625,19 +535,18 @@ export function AudioBriefingPlayer({
     };
   }, [clearTimers]);
 
-  // Triggered whenever user taps Top News or a Short's audio icon
+  // Triggered whenever user clicks Top News or a Short's audio icon
   const lastSignalRef = useRef(0);
   useEffect(() => {
     if (autoPlaySignal > 0 && autoPlaySignal !== lastSignalRef.current) {
       lastSignalRef.current = autoPlaySignal;
       stopSpeech();
       setMinimized(false);
-      setActiveSegmentIndex(0);
       setWordStart(0);
       setWordEnd(0);
-      void fetchAnchorAndMaybePlay(true);
+      void loadAndSpeak();
     }
-  }, [autoPlaySignal, fetchAnchorAndMaybePlay, stopSpeech]);
+  }, [autoPlaySignal, loadAndSpeak, stopSpeech]);
 
   // Auto-scroll active YouTube Music-style lyric line into center focus
   const lastScrolledLineRef = useRef(-1);
@@ -657,17 +566,12 @@ export function AudioBriefingPlayer({
   }, [activeLineIdx, minimized, open]);
 
   const handleTogglePlay = () => {
-    if (isOptimizing) return;
+    if (isLoadingScript) return;
     if (isPlaying) {
       stopSpeech();
     } else {
-      // Resume from the current sentence cleanly
       const activeLine = lyricLines[activeLineIdx];
-      const resumeOffset =
-        activeLine && activeLine.segmentIndex === activeSegmentIndex
-          ? activeLine.charStart
-          : 0;
-      speakSegment(activeSegmentIndex, { charOffset: resumeOffset });
+      speakFromOffset({ charOffset: activeLine ? activeLine.charStart : 0 });
     }
   };
 
@@ -679,27 +583,25 @@ export function AudioBriefingPlayer({
     updatePreferences({ audioSpeed: nextSpeed });
 
     if (isPlaying) {
-      // Seamlessly continue at the new speed from the current sentence!
       const activeLine = lyricLines[activeLineIdx];
-      const resumeOffset =
-        activeLine && activeLine.segmentIndex === activeSegmentIndex
-          ? activeLine.charStart
-          : 0;
-      speakSegment(activeSegmentIndex, {
+      speakFromOffset({
         rate: nextSpeed,
-        charOffset: resumeOffset,
+        charOffset: activeLine ? activeLine.charStart : 0,
       });
     }
   };
 
-  const handlePrevious = () => {
-    const prevIdx = activeSegmentIndex > 0 ? activeSegmentIndex - 1 : 0;
-    speakSegment(prevIdx);
+  const handlePreviousLine = () => {
+    if (lyricLines.length === 0) return;
+    const prevIdx = Math.max(0, activeLineIdx - 1);
+    speakFromOffset({ charOffset: lyricLines[prevIdx].charStart });
   };
 
-  const handleNext = () => {
-    if (activeSegmentIndex + 1 < script.segments.length) {
-      speakSegment(activeSegmentIndex + 1);
+  const handleNextLine = () => {
+    if (lyricLines.length === 0) return;
+    const nextIdx = activeLineIdx + 1;
+    if (nextIdx < lyricLines.length) {
+      speakFromOffset({ charOffset: lyricLines[nextIdx].charStart });
     } else {
       resetToTopAndStop();
     }
@@ -710,8 +612,6 @@ export function AudioBriefingPlayer({
   }
 
   const headerTitle = isSingle ? "Audio" : "Top News";
-  const currentSegment =
-    script.segments[activeSegmentIndex] ?? script.segments[0];
 
   // Compact sleek mini-player bar (exact match for Flutter AudioMiniPlayerBar)
   if (minimized) {
@@ -737,7 +637,7 @@ export function AudioBriefingPlayer({
           }`}
         />
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">
-          {currentSegment?.title || headerTitle}
+          {miniTitle}
         </span>
         <button
           type="button"
@@ -840,7 +740,7 @@ export function AudioBriefingPlayer({
           </button>
         </div>
 
-        {/* Frameless Classic iOS 7 SiriWaveform (no box, flat still line when paused) */}
+        {/* Frameless Classic iOS 7 SiriWaveform */}
         <IOS7SiriWaveform isPlaying={isPlaying} isLight={isLight} />
 
         {/* ONE MERGED YOUTUBE MUSIC-STYLE LIVE LYRICS FLOW */}
@@ -848,14 +748,14 @@ export function AudioBriefingPlayer({
           ref={lyricsScrollRef}
           className="dd-lyrics-mask flex-1 overflow-y-auto px-5 pb-16 pt-5 no-scrollbar"
         >
-          {isOptimizing ? (
+          {isLoadingScript ? (
             <div className="flex h-full items-center justify-center">
               <p
                 className={`text-sm font-medium ${
                   isLight ? "text-slate-400" : "text-slate-500"
                 }`}
               >
-                Preparing audio...
+                Loading briefing...
               </p>
             </div>
           ) : !speechSupported ? (
@@ -892,15 +792,13 @@ export function AudioBriefingPlayer({
 
                 return (
                   <button
-                    key={`${line.segmentIndex}-${line.charStart}`}
+                    key={line.charStart}
                     ref={(el) => {
                       lineRefs.current[index] = el;
                     }}
                     type="button"
                     onClick={() =>
-                      speakSegment(line.segmentIndex, {
-                        charOffset: line.charStart,
-                      })
+                      speakFromOffset({ charOffset: line.charStart })
                     }
                     className={`block w-full text-left tracking-[-0.015em] transition-all duration-200 ${
                       isCurrent
@@ -950,8 +848,8 @@ export function AudioBriefingPlayer({
             {!isSingle && (
               <button
                 type="button"
-                onClick={handlePrevious}
-                aria-label="Previous story"
+                onClick={handlePreviousLine}
+                aria-label="Previous sentence"
                 className={`flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 ${
                   isLight ? "hover:bg-slate-200/70" : "hover:bg-white/10"
                 }`}
@@ -962,9 +860,7 @@ export function AudioBriefingPlayer({
 
             <button
               type="button"
-              disabled={
-                !speechSupported || isOptimizing || script.segments.length === 0
-              }
+              disabled={!speechSupported || isLoadingScript || !scriptText}
               onClick={handleTogglePlay}
               aria-label={isPlaying ? "Pause" : "Play"}
               className={`flex h-11 w-11 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-40 ${
@@ -983,8 +879,8 @@ export function AudioBriefingPlayer({
             {!isSingle && (
               <button
                 type="button"
-                onClick={handleNext}
-                aria-label="Next story"
+                onClick={handleNextLine}
+                aria-label="Next sentence"
                 className={`flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 ${
                   isLight ? "hover:bg-slate-200/70" : "hover:bg-white/10"
                 }`}
