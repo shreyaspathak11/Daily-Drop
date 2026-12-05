@@ -37,16 +37,11 @@ class ArticleScraperService:
         return None
 
     def _extract_paragraphs(self, soup: BeautifulSoup, max_paragraphs: int = 8) -> list[str]:
-        paragraphs = [
-            re.sub(r"\s+", " ", p.get_text(" ", strip=True))
-            for p in soup.find_all("p")
-        ]
+        paragraphs = [re.sub(r"\s+", " ", p.get_text(" ", strip=True)) for p in soup.find_all("p")]
         return [
             p
             for p in paragraphs
-            if 50 <= len(p) <= 500
-            and "cookie" not in p.lower()
-            and "arxivlabs" not in p.lower()
+            if 50 <= len(p) <= 500 and "cookie" not in p.lower() and "arxivlabs" not in p.lower()
         ][:max_paragraphs]
 
     async def scrape_article(
@@ -115,7 +110,9 @@ class ArticleScraperService:
                 timeout=timeout,
                 follow_redirects=True,
             )
-            if not response.is_success or "text/html" not in response.headers.get("content-type", ""):
+            if not response.is_success or "text/html" not in response.headers.get(
+                "content-type", ""
+            ):
                 return story
 
             soup = BeautifulSoup(response.text[:150000], "html.parser")

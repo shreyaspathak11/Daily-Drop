@@ -46,11 +46,7 @@ class NeuralTTSService:
                 return None
 
             aligned = align_word_timings(cleaned, raw_boundaries)
-            duration_ms = (
-                aligned[-1]["offsetMs"] + aligned[-1]["durationMs"]
-                if aligned
-                else 0
-            )
+            duration_ms = aligned[-1]["offsetMs"] + aligned[-1]["durationMs"] if aligned else 0
             logger.info(
                 "Synthesized neural MP3: voice=%s bytes=%s words=%s duration_ms=%s",
                 voice_name,

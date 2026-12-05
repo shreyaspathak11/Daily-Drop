@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -53,7 +53,7 @@ class GitRadarCrawlerService:
         return candidates
 
     async def fetch(self, limit: int = 6) -> list[CandidateStory]:
-        created_since = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%d")
+        created_since = (datetime.now(UTC) - timedelta(days=30)).strftime("%Y-%m-%d")
         query = f"(ai OR llm OR agent OR devtools OR rust OR typescript) created:>{created_since} stars:>100"
         headers = {
             "Accept": "application/vnd.github+json",

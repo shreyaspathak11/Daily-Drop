@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 import logging
 import uuid
 
@@ -45,7 +45,7 @@ class CrawlerController:
         self.scraper = scraper or ArticleScraperService()
 
     def _make_log(self, message: str, level: str = "info") -> AgentLogEntry:
-        timestamp = datetime.now(timezone.utc).strftime("%H:%M:%S")
+        timestamp = datetime.now(UTC).strftime("%H:%M:%S")
         return AgentLogEntry(timestamp=timestamp, level=level, message=message)
 
     async def _run_channel(
@@ -55,19 +55,37 @@ class CrawlerController:
     ) -> tuple[str, list[CandidateStory], str | None]:
         try:
             if channel == "hackernews":
-                return channel, await HackerNewsCrawlerService(self.scraper).fetch(limit=limit), None
+                return (
+                    channel,
+                    await HackerNewsCrawlerService(self.scraper).fetch(limit=limit),
+                    None,
+                )
             if channel == "arxiv":
                 return channel, await ArxivCrawlerService().fetch(limit=max(limit, 8)), None
             if channel == "gitradar":
-                return channel, await GitRadarCrawlerService(self.settings.github_token).fetch(limit=limit), None
+                return (
+                    channel,
+                    await GitRadarCrawlerService(self.settings.github_token).fetch(limit=limit),
+                    None,
+                )
             if channel == "reddit":
                 return channel, await RedditCrawlerService(self.scraper).fetch(limit=limit), None
             if channel == "anthropic":
                 return channel, await AnthropicCrawlerService(self.scraper).fetch(limit=limit), None
             if channel == "tech_feeds":
-                return channel, await TechFeedsCrawlerService(self.scraper).fetch(limit=max(limit, 8)), None
+                return (
+                    channel,
+                    await TechFeedsCrawlerService(self.scraper).fetch(limit=max(limit, 8)),
+                    None,
+                )
             if channel == "web_news":
-                return channel, await WebNewsCrawlerService(self.settings, self.scraper).fetch(limit=max(limit, 6)), None
+                return (
+                    channel,
+                    await WebNewsCrawlerService(self.settings, self.scraper).fetch(
+                        limit=max(limit, 6)
+                    ),
+                    None,
+                )
             return channel, [], f"Unknown crawler channel '{channel}'"
         except Exception as exc:
             logger.warning("Crawler '%s' failed: %s", channel, exc)
@@ -85,7 +103,9 @@ class CrawlerController:
                     _, scraped_text, scraped_img = await self.scraper.scrape_article(story.url)
                     if scraped_text or (scraped_img and not story.og_image_url):
                         combined = "\n".join(
-                            part for part in (story.raw_content.strip(), scraped_text.strip()) if part
+                            part
+                            for part in (story.raw_content.strip(), scraped_text.strip())
+                            if part
                         )
                         enriched = story.model_copy(
                             update={
@@ -134,11 +154,13 @@ class CrawlerController:
 
     async def fetch_live(self, payload: RunAgentRequest) -> LiveFetchResponse:
         run_id = await self.storage.create_agent_run(payload.agent)
-        started_at = datetime.now(timezone.utc).isoformat()
+        started_at = datetime.now(UTC).isoformat()
         limit = payload.limit_per_source or self.settings.max_candidates_per_fetcher
         targets = list(ALL_CRAWLER_CHANNELS) if payload.agent == "all" else [payload.agent]
 
-        logger.info("Crawl started: targets=%s limit=%s run_id=%s", ",".join(targets), limit, run_id)
+        logger.info(
+            "Crawl started: targets=%s limit=%s run_id=%s", ",".join(targets), limit, run_id
+        )
         combined_logs: list[AgentLogEntry] = [
             self._make_log(f"Starting live news crawl for {', '.join(targets)}...")
         ]
@@ -173,7 +195,7 @@ class CrawlerController:
                         tokens_used=0,
                         logs=agent_logs,
                         started_at=started_at,
-                        finished_at=datetime.now(timezone.utc).isoformat(),
+                        finished_at=datetime.now(UTC).isoformat(),
                     )
                 )
                 continue
@@ -189,7 +211,9 @@ class CrawlerController:
             combined_logs.append(self._make_log(fetch_msg, level="info"))
 
             sem = asyncio.Semaphore(2)
-            processed = await asyncio.gather(*[self._curate_and_store(story, sem) for story in fresh])
+            processed = await asyncio.gather(
+                *[self._curate_and_store(story, sem) for story in fresh]
+            )
 
             saved_count = 0
             for record, tokens, warn_msg in processed:
@@ -216,13 +240,15 @@ class CrawlerController:
                     tokens_used=agent_tokens,
                     logs=agent_logs,
                     started_at=started_at,
-                    finished_at=datetime.now(timezone.utc).isoformat(),
+                    finished_at=datetime.now(UTC).isoformat(),
                 )
             )
 
         curated_drops.sort(key=lambda d: d.ai_priority_score, reverse=True)
-        finished_at = datetime.now(timezone.utc).isoformat()
-        overall_status = "success" if any(r.status == "success" for r in per_agent_runs) else "failed"
+        finished_at = datetime.now(UTC).isoformat()
+        overall_status = (
+            "success" if any(r.status == "success" for r in per_agent_runs) else "failed"
+        )
 
         if self.storage.enabled:
             await self.storage.update_agent_run(

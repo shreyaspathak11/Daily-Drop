@@ -83,7 +83,9 @@ class AnthropicCrawlerService:
                 continue
 
             heading = anchor.find(["h1", "h2", "h3", "h4"])
-            raw_text = heading.get_text(" ", strip=True) if heading else anchor.get_text(" ", strip=True)
+            raw_text = (
+                heading.get_text(" ", strip=True) if heading else anchor.get_text(" ", strip=True)
+            )
             title = re.sub(r"\s+", " ", raw_text).strip()[:160]
             if len(title) < 12:
                 continue
@@ -106,6 +108,7 @@ class AnthropicCrawlerService:
 
     async def fetch(self, limit: int = 5) -> list[CandidateStory]:
         async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
+
             async def load_feed(feed_url: str) -> list[CandidateStory]:
                 try:
                     resp = await client.get(feed_url, headers={"User-Agent": BOT_USER_AGENT})
@@ -130,6 +133,9 @@ class AnthropicCrawlerService:
                         combined.append(story)
 
             enriched = await asyncio.gather(
-                *[self.scraper.enrich_story(client, story, timeout=7.0) for story in combined[:limit]]
+                *[
+                    self.scraper.enrich_story(client, story, timeout=7.0)
+                    for story in combined[:limit]
+                ]
             )
             return list(enriched)

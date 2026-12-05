@@ -47,12 +47,7 @@ class WebNewsCrawlerService:
                 snippet = " ".join(strip_html(str(x)) for x in excerpts)
             else:
                 snippet = strip_html(
-                    str(
-                        item.get("content")
-                        or item.get("description")
-                        or item.get("snippet")
-                        or ""
-                    )
+                    str(item.get("content") or item.get("description") or item.get("snippet") or "")
                 )
             image = item.get("image") or item.get("thumbnail")
             if isinstance(image, dict):
@@ -70,7 +65,9 @@ class WebNewsCrawlerService:
                     raw_content=f"[{provider_label}] {snippet[:2600] or title}",
                     score_hint=220 if "India" in provider_label else 210,
                     author=provider_label,
-                    og_image_url=str(image).strip() if isinstance(image, str) and image.startswith("http") else None,
+                    og_image_url=str(image).strip()
+                    if isinstance(image, str) and image.startswith("http")
+                    else None,
                 )
             )
             if len(candidates) >= limit:
@@ -148,9 +145,8 @@ class WebNewsCrawlerService:
                     media = getattr(entry, "media_content", None) or []
                     thumb = getattr(entry, "media_thumbnail", None) or []
                     image = (
-                        (media[0].get("url") if media and isinstance(media[0], dict) else None)
-                        or (thumb[0].get("url") if thumb and isinstance(thumb[0], dict) else None)
-                    )
+                        media[0].get("url") if media and isinstance(media[0], dict) else None
+                    ) or (thumb[0].get("url") if thumb and isinstance(thumb[0], dict) else None)
                     items.append(
                         {
                             "title": getattr(entry, "title", ""),

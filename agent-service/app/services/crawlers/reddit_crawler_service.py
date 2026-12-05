@@ -59,7 +59,9 @@ class RedditCrawlerService:
                 image_url = thumb
             preview_imgs = (post.get("preview") or {}).get("images") or []
             if preview_imgs:
-                src_url = ((preview_imgs[0].get("source") or {}).get("url") or "").replace("&amp;", "&")
+                src_url = ((preview_imgs[0].get("source") or {}).get("url") or "").replace(
+                    "&amp;", "&"
+                )
                 if src_url.startswith("http"):
                     image_url = src_url
 
@@ -81,6 +83,7 @@ class RedditCrawlerService:
 
     async def fetch(self, limit: int = 5) -> list[CandidateStory]:
         async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
+
             async def fetch_subreddit(sub: str) -> list[dict]:
                 try:
                     resp = await client.get(

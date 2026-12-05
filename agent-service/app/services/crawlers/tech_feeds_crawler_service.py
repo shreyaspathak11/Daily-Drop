@@ -34,7 +34,9 @@ class TechFeedsCrawlerService:
         content_list = getattr(entry, "content", None) or []
         if content_list and isinstance(content_list[0], dict):
             raw_html = f"{raw_html} {content_list[0].get('value', '')}"
-        match = re.search(r'<img[^>]+src=["\'](https?://[^"\']+)["\']', raw_html, flags=re.IGNORECASE)
+        match = re.search(
+            r'<img[^>]+src=["\'](https?://[^"\']+)["\']', raw_html, flags=re.IGNORECASE
+        )
         return match.group(1) if match else None
 
     def parse_feed(
@@ -86,6 +88,7 @@ class TechFeedsCrawlerService:
 
     async def fetch(self, limit: int = 8) -> list[CandidateStory]:
         async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
+
             async def load_single(
                 name: str,
                 url: str,

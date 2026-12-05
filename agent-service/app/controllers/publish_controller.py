@@ -34,7 +34,9 @@ class PublishController:
         logger.info("Publish pass complete: published=%s drops", len(drop_ids))
 
         try:
-            briefing = await self.audio_controller.get_or_generate_top_briefing(force=bool(drop_ids))
+            briefing = await self.audio_controller.get_or_generate_top_briefing(
+                force=bool(drop_ids)
+            )
             logger.info(
                 "Top briefing synced: provider=%s audio=%s words=%s",
                 briefing.provider_used,

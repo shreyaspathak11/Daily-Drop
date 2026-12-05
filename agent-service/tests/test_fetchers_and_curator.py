@@ -98,7 +98,10 @@ def test_parse_hf_daily_papers_and_boilerplate_gate() -> None:
     papers = ArxivCrawlerService().parse_hf_daily_papers(payload, limit=5)
     assert len(papers) == 1
     assert papers[0].url == "https://arxiv.org/abs/2612.02295"
-    assert papers[0].og_image_url == "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.02295.png"
+    assert (
+        papers[0].og_image_url
+        == "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.02295.png"
+    )
 
     assert has_boilerplate_summary(
         [
@@ -208,7 +211,10 @@ async def test_summarize_url_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
     response = client.post(
         "/agents/summarize-url",
         headers={"X-ADMIN-API-KEY": api_key},
-        json={"url": "https://sqlite.org/releaselog/3_48_0.html", "squad_note": "Great for local RAG"},
+        json={
+            "url": "https://sqlite.org/releaselog/3_48_0.html",
+            "squad_note": "Great for local RAG",
+        },
     )
     assert response.status_code == 200
     body = response.json()

@@ -78,7 +78,9 @@ class AudioController:
                 logger.info("Serving cached Top 5 audio briefing (hash=%s)", source_hash[:12])
                 return self._response_from_row(existing, fallback_drop_ids=drop_ids)
 
-        logger.info("Generating fresh Top 5 audio briefing (drops=%s force=%s)", len(drop_ids), force)
+        logger.info(
+            "Generating fresh Top 5 audio briefing (drops=%s force=%s)", len(drop_ids), force
+        )
         script_text, provider_used = await self.script_service.generate_merged_script(top_drops)
 
         audio_url: str | None = None

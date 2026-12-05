@@ -100,7 +100,9 @@ BREAKING_TECH_FEEDS: tuple[tuple[str, str], ...] = (
     ),
 )
 WEB_NEWS_GLOBAL_QUERY = "latest AI software engineering developer tools model releases news today"
-WEB_NEWS_INDIA_QUERY = "latest India AI startups IndiaAI Mission Sarvam Krutrim BharatGen tech news today"
+WEB_NEWS_INDIA_QUERY = (
+    "latest India AI startups IndiaAI Mission Sarvam Krutrim BharatGen tech news today"
+)
 PARALLEL_SEARCH_QUERIES: tuple[str, ...] = (
     "AI news OpenAI Anthropic Google DeepMind Nvidia today",
     "India AI news IndiaAI Mission Sarvam AI Krutrim Indian AI startups today",

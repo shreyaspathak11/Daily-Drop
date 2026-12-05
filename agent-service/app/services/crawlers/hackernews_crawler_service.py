@@ -42,7 +42,12 @@ class HackerNewsCrawlerService:
             fallback_candidates: list[CandidateStory] = []
 
             for item in items:
-                if not item or item.get("type") != "story" or item.get("dead") or item.get("deleted"):
+                if (
+                    not item
+                    or item.get("type") != "story"
+                    or item.get("dead")
+                    or item.get("deleted")
+                ):
                     continue
                 title = (item.get("title") or "").strip()
                 url = (item.get("url") or "").strip()

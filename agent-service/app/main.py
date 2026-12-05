@@ -17,10 +17,22 @@ http_logger = logging.getLogger("daily_drop.http")
 
 OPENAPI_TAGS = [
     {"name": "Health & Status", "description": "Service readiness and configuration checks."},
-    {"name": "News Crawler", "description": "Live multi-channel AI, paper, and Indian tech news crawling."},
-    {"name": "AI Curation & Rewrite", "description": "On-demand URL summarization and admin AI rewrites."},
-    {"name": "Publishing", "description": "Scheduled publishing, 3h auto-pilot promotion, and push webhooks."},
-    {"name": "Audio Briefings & Neural TTS", "description": "Pre-rendered Top 5 briefings and neural MP3 synthesis."},
+    {
+        "name": "News Crawler",
+        "description": "Live multi-channel AI, paper, and Indian tech news crawling.",
+    },
+    {
+        "name": "AI Curation & Rewrite",
+        "description": "On-demand URL summarization and admin AI rewrites.",
+    },
+    {
+        "name": "Publishing",
+        "description": "Scheduled publishing, 3h auto-pilot promotion, and push webhooks.",
+    },
+    {
+        "name": "Audio Briefings & Neural TTS",
+        "description": "Pre-rendered Top 5 briefings and neural MP3 synthesis.",
+    },
 ]
 
 app = FastAPI(

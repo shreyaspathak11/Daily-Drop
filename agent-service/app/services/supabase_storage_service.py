@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 import uuid
 
 import httpx
@@ -72,7 +72,7 @@ class SupabaseStorageService:
             "stories_fetched": 0,
             "tokens_used": 0,
             "logs": [],
-            "started_at": datetime.now(timezone.utc).isoformat(),
+            "started_at": datetime.now(UTC).isoformat(),
         }
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.post(
@@ -101,7 +101,7 @@ class SupabaseStorageService:
             "logs": [entry.model_dump() for entry in logs],
         }
         if finished:
-            payload["finished_at"] = datetime.now(timezone.utc).isoformat()
+            payload["finished_at"] = datetime.now(UTC).isoformat()
 
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.patch(
@@ -116,7 +116,7 @@ class SupabaseStorageService:
         if not self.enabled:
             return []
         headers = {**self.headers, "Prefer": "return=representation"}
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.patch(
                 f"{self.base_url}/drops",
@@ -130,7 +130,7 @@ class SupabaseStorageService:
     async def has_published_within_hours(self, hours: int = 3) -> bool:
         if not self.enabled:
             return False
-        cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+        cutoff = (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.get(
                 f"{self.base_url}/drops",
@@ -184,7 +184,11 @@ class SupabaseStorageService:
                 source_counts["arxiv"] = 1
 
             top_india = next(
-                (r for r in candidates if str(r.get("id", "")) not in picked_ids and is_india_ai_story(r)),
+                (
+                    r
+                    for r in candidates
+                    if str(r.get("id", "")) not in picked_ids and is_india_ai_story(r)
+                ),
                 None,
             )
             if top_india and top_india.get("id"):
@@ -207,7 +211,7 @@ class SupabaseStorageService:
             if not picked_ids:
                 picked_ids = [str(row["id"]) for row in candidates[:limit]]
 
-            now_iso = datetime.now(timezone.utc).isoformat()
+            now_iso = datetime.now(UTC).isoformat()
             headers = {**self.headers, "Prefer": "return=representation"}
             patch = await client.patch(
                 f"{self.base_url}/drops",
