@@ -32,3 +32,5 @@ key.properties
 *.apk
 
 
+# mirrorconnect-app-main
+/mirrorconnect-app-main

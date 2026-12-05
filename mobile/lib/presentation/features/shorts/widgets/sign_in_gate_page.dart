@@ -3,6 +3,8 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/utils/size_config.dart';
+import 'package:daily_drop/core/widgets/button/primary_button.dart';
 
 /// Full-screen gate shown after the 2 free preview stories for guest users.
 class SignInGatePage extends StatelessWidget {
@@ -23,7 +25,9 @@ class SignInGatePage extends StatelessWidget {
       color: palette.background,
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
+          padding: EdgeInsets.symmetric(
+            horizontal: SizeConfig.relativeWidth(8.5),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -32,15 +36,15 @@ class SignInGatePage extends StatelessWidget {
                 alignment: Alignment.center,
                 children: [
                   Container(
-                    width: 82,
-                    height: 82,
+                    width: SizeConfig.r(82),
+                    height: SizeConfig.r(82),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
                           color: DailyDropColors.neuralIndigo
                               .withValues(alpha: 0.34),
-                          blurRadius: 28,
+                          blurRadius: SizeConfig.r(28),
                         ),
                       ],
                     ),
@@ -55,8 +59,8 @@ class SignInGatePage extends StatelessWidget {
                     right: -2,
                     bottom: -2,
                     child: Container(
-                      width: 26,
-                      height: 26,
+                      width: SizeConfig.r(26),
+                      height: SizeConfig.r(26),
                       decoration: BoxDecoration(
                         color: palette.isLight
                             ? const Color(0xFF0F172A)
@@ -69,7 +73,7 @@ class SignInGatePage extends StatelessWidget {
                       ),
                       child: Icon(
                         LucideIcons.lock,
-                        size: 12,
+                        size: SizeConfig.r(12),
                         color: palette.isLight
                             ? Colors.white
                             : const Color(0xFF0F172A),
@@ -78,87 +82,38 @@ class SignInGatePage extends StatelessWidget {
                   ),
                 ],
               ),
-
-              const SizedBox(height: 24),
-
+              SizeConfig.verticalSpacer(3.0),
               Text(
                 'Sign in for more drops',
                 textAlign: TextAlign.center,
                 style: AppFonts.display(
-                  size: 22,
+                  size: SizeConfig.sp(22),
                   weight: FontWeight.w800,
                   letterSpacing: -0.4,
                   color: palette.textPrimary,
                 ),
               ),
-
-              const SizedBox(height: 8),
-
+              SizeConfig.verticalSpacer(1.0),
               Text(
                 "You've read your 2 free stories. Sign in to unlock today's full feed.",
                 textAlign: TextAlign.center,
                 style: AppFonts.body(
-                  size: 13.5,
+                  size: SizeConfig.sp(13.5),
                   height: 1.5,
                   color: palette.textMuted,
                 ),
               ),
-
-              const SizedBox(height: 28),
-
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: DailyDropColors.brandGradient,
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: [
-                      BoxShadow(
-                        color: DailyDropColors.neuralIndigo
-                            .withValues(alpha: 0.32),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: ElevatedButton(
-                    onPressed: () {
-                      MotionCurves.impactLight();
-                      onSignIn();
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'Sign in to continue',
-                          style: AppFonts.display(
-                            size: 14.5,
-                            weight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(
-                          LucideIcons.arrowRight,
-                          size: 16,
-                          color: Colors.white,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              SizeConfig.verticalSpacer(3.4),
+              PrimaryButton(
+                buttonText: 'Sign in to continue',
+                useGradient: true,
+                trailingIcon: LucideIcons.arrowRight,
+                onPressed: () {
+                  MotionCurves.impactLight();
+                  onSignIn();
+                },
               ),
-
-              const SizedBox(height: 12),
-
+              SizeConfig.verticalSpacer(1.5),
               TextButton.icon(
                 onPressed: () {
                   MotionCurves.tapTick();
@@ -166,13 +121,13 @@ class SignInGatePage extends StatelessWidget {
                 },
                 icon: Icon(
                   LucideIcons.arrowUp,
-                  size: 15,
+                  size: SizeConfig.r(15),
                   color: palette.textMuted,
                 ),
                 label: Text(
                   'Back to top',
                   style: AppFonts.body(
-                    size: 13,
+                    size: SizeConfig.sp(13),
                     weight: FontWeight.w600,
                     color: palette.textMuted,
                   ),

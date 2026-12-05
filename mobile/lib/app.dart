@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:daily_drop/core/constants/app_constants.dart';
 import 'package:daily_drop/core/route/app_router.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/domain/entities/preferences_entity.dart';
 
@@ -35,6 +36,7 @@ class DailyDropApp extends ConsumerWidget {
       theme: theme,
       routerConfig: appRouter,
       builder: (context, child) {
+        SizeConfig.init(context);
         return AnimatedTheme(
           data: theme,
           duration: const Duration(milliseconds: 240),

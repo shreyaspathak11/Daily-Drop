@@ -4,6 +4,8 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/utils/size_config.dart';
+import 'package:daily_drop/core/widgets/button/primary_button.dart';
 
 class EndOfFeedPage extends StatelessWidget {
   const EndOfFeedPage({
@@ -25,76 +27,57 @@ class EndOfFeedPage extends StatelessWidget {
       color: palette.background,
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 36),
+          padding: EdgeInsets.symmetric(
+            horizontal: SizeConfig.relativeWidth(9.5),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 64,
-                height: 64,
+                width: SizeConfig.r(64),
+                height: SizeConfig.r(64),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: DailyDropColors.signalGreen
                       .withValues(alpha: palette.isLight ? 0.10 : 0.16),
                 ),
-                child: const Icon(
+                child: Icon(
                   LucideIcons.checkCircle2,
-                  size: 32,
+                  size: SizeConfig.r(32),
                   color: DailyDropColors.signalGreen,
                 ),
               ),
-              const SizedBox(height: 20),
+              SizeConfig.verticalSpacer(2.5),
               Text(
                 'No more stories for you today',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 22,
+                  fontSize: SizeConfig.sp(22),
                   fontWeight: FontWeight.w700,
                   color: palette.textPrimary,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizeConfig.verticalSpacer(1.0),
               Text(
                 "You've reached the end of today's drops. Jump back to the top anytime.",
                 textAlign: TextAlign.center,
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13.5,
+                  fontSize: SizeConfig.sp(13.5),
                   height: 1.5,
                   color: palette.textMuted,
                 ),
               ),
-              const SizedBox(height: 28),
-              SizedBox(
-                width: double.infinity,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: DailyDropColors.brandGradient,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      MotionCurves.impactLight();
-                      onGoToTop();
-                    },
-                    icon: const Icon(LucideIcons.arrowUp, size: 17),
-                    label: Text(
-                      'Go to Top',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: const StadiumBorder(),
-                    ),
-                  ),
-                ),
+              SizeConfig.verticalSpacer(3.4),
+              PrimaryButton(
+                buttonText: 'Go to Top',
+                icon: LucideIcons.arrowUp,
+                useGradient: true,
+                onPressed: () {
+                  MotionCurves.impactLight();
+                  onGoToTop();
+                },
               ),
-              const SizedBox(height: 12),
+              SizeConfig.verticalSpacer(1.5),
               TextButton.icon(
                 onPressed: isRefreshing
                     ? null
@@ -104,13 +87,13 @@ class EndOfFeedPage extends StatelessWidget {
                       },
                 icon: Icon(
                   LucideIcons.refreshCw,
-                  size: 14,
+                  size: SizeConfig.r(14),
                   color: palette.textMuted,
                 ),
                 label: Text(
                   isRefreshing ? 'Checking...' : 'Check for new drops',
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12.5,
+                    fontSize: SizeConfig.sp(12.5),
                     fontWeight: FontWeight.w600,
                     color: palette.textMuted,
                   ),
@@ -123,4 +106,3 @@ class EndOfFeedPage extends StatelessWidget {
     );
   }
 }
-

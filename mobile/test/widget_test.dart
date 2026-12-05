@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:daily_drop/core/animations/drop_loader.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/utils/size_config.dart';
+import 'package:daily_drop/core/widgets/button/primary_button.dart';
+import 'package:daily_drop/core/widgets/surface/surface_card.dart';
 import 'package:daily_drop/domain/entities/drop_entity.dart';
 import 'package:daily_drop/domain/entities/preferences_entity.dart';
 
@@ -51,5 +54,37 @@ void main() {
     );
 
     expect(find.text('Dropping latest stories...'), findsOneWidget);
+  });
+
+  testWidgets('SizeConfig initializes and PrimaryButton inside SurfaceCard triggers tap',
+      (WidgetTester tester) async {
+    var tapped = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(AppThemeMode.light),
+        builder: (context, child) {
+          SizeConfig.init(context);
+          return child ?? const SizedBox.shrink();
+        },
+        home: Scaffold(
+          body: Center(
+            child: SurfaceCard(
+              padding: EdgeInsets.all(SizeConfig.r(16)),
+              child: PrimaryButton(
+                buttonText: 'Continue',
+                useGradient: true,
+                onPressed: () => tapped = true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(SizeConfig.relativeWidth(10), greaterThan(0));
+    expect(find.text('Continue'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    expect(tapped, isTrue);
   });
 }

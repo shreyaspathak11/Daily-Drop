@@ -3,7 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import 'package:daily_drop/core/animations/motion_curves.dart';
+import 'package:daily_drop/core/constants/route_names.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/utils/size_config.dart';
+import 'package:daily_drop/core/widgets/button/primary_button.dart';
 
 /// Shows a clean modal dialog asking guest users to sign in before using a gated feature.
 Future<void> showSignInPromptDialog(
@@ -20,20 +23,27 @@ Future<void> showSignInPromptDialog(
 
       return Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: SizeConfig.relativeWidth(7.4),
+        ),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
+          padding: EdgeInsets.fromLTRB(
+            SizeConfig.relativeWidth(5.8),
+            SizeConfig.relativeHeight(3.0),
+            SizeConfig.relativeWidth(5.8),
+            SizeConfig.relativeHeight(2.2),
+          ),
           decoration: BoxDecoration(
             color: palette.surface,
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(SizeConfig.r(26)),
             border: Border.all(color: palette.border),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(
                   alpha: palette.isLight ? 0.14 : 0.55,
                 ),
-                blurRadius: 28,
-                offset: const Offset(0, 12),
+                blurRadius: SizeConfig.r(28),
+                offset: Offset(0, SizeConfig.h(12)),
               ),
             ],
           ),
@@ -41,8 +51,8 @@ Future<void> showSignInPromptDialog(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 56,
-                height: 56,
+                width: SizeConfig.r(56),
+                height: SizeConfig.r(56),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: const LinearGradient(
@@ -57,95 +67,46 @@ Future<void> showSignInPromptDialog(
                   boxShadow: [
                     BoxShadow(
                       color: const Color(0xFF6366F1).withValues(alpha: 0.36),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
+                      blurRadius: SizeConfig.r(18),
+                      offset: Offset(0, SizeConfig.h(6)),
                     ),
                   ],
                 ),
-                child: Icon(icon, size: 24, color: Colors.white),
+                child: Icon(icon, size: SizeConfig.r(24), color: Colors.white),
               ),
-
-              const SizedBox(height: 16),
-
+              SizeConfig.verticalSpacer(2.0),
               Text(
                 title,
                 textAlign: TextAlign.center,
                 style: AppFonts.display(
-                  size: 18.5,
+                  size: SizeConfig.sp(18.5),
                   weight: FontWeight.w800,
                   letterSpacing: -0.3,
                   color: palette.textPrimary,
                 ),
               ),
-
-              const SizedBox(height: 6),
-
+              SizeConfig.verticalSpacer(0.8),
               Text(
                 message,
                 textAlign: TextAlign.center,
                 style: AppFonts.body(
-                  size: 13,
+                  size: SizeConfig.sp(13),
                   height: 1.48,
                   color: palette.textMuted,
                 ),
               ),
-
-              const SizedBox(height: 20),
-
-              SizedBox(
-                width: double.infinity,
-                height: 46,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: DailyDropColors.brandGradient,
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: [
-                      BoxShadow(
-                        color: DailyDropColors.neuralIndigo
-                            .withValues(alpha: 0.28),
-                        blurRadius: 14,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: ElevatedButton(
-                    onPressed: () {
-                      MotionCurves.impactLight();
-                      Navigator.of(dialogContext).pop();
-                      context.push('/login');
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'Sign In',
-                          style: AppFonts.display(
-                            size: 14,
-                            weight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Icon(
-                          LucideIcons.arrowRight,
-                          size: 15,
-                          color: Colors.white,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              SizeConfig.verticalSpacer(2.5),
+              PrimaryButton(
+                buttonText: 'Sign In',
+                useGradient: true,
+                trailingIcon: LucideIcons.arrowRight,
+                onPressed: () {
+                  MotionCurves.impactLight();
+                  Navigator.of(dialogContext).pop();
+                  context.push(RouteNames.login);
+                },
               ),
-
-              const SizedBox(height: 6),
-
+              SizeConfig.verticalSpacer(0.8),
               SizedBox(
                 width: double.infinity,
                 child: TextButton(
@@ -156,7 +117,7 @@ Future<void> showSignInPromptDialog(
                   child: Text(
                     'Not now',
                     style: AppFonts.body(
-                      size: 13,
+                      size: SizeConfig.sp(13),
                       weight: FontWeight.w600,
                       color: palette.textMuted,
                     ),

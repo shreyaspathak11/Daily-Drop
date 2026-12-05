@@ -1,0 +1,132 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+
+import 'package:daily_drop/core/animations/motion_curves.dart';
+import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/utils/size_config.dart';
+
+class ShortsTopOverlayBar extends StatelessWidget {
+  const ShortsTopOverlayBar({
+    super.key,
+    required this.hasStoryUnderHeader,
+    required this.onAudioTap,
+    required this.onTitleTap,
+    required this.onSettingsTap,
+  });
+
+  final bool hasStoryUnderHeader;
+  final VoidCallback onAudioTap;
+  final VoidCallback onTitleTap;
+  final VoidCallback onSettingsTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final headerInkColor =
+        hasStoryUnderHeader ? Colors.white : palette.textPrimary;
+
+    return SafeArea(
+      bottom: false,
+      child: SizedBox(
+        height: SizeConfig.h(52),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: SizeConfig.relativeWidth(3.7),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: GestureDetector(
+                  onTap: () {
+                    MotionCurves.tapTick();
+                    onAudioTap();
+                  },
+                  child: Container(
+                    width: SizeConfig.r(36),
+                    height: SizeConfig.r(36),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        begin: Alignment.bottomLeft,
+                        end: Alignment.topRight,
+                        colors: [
+                          Color(0xFF6366F1),
+                          Color(0xFF38BDF8),
+                          Color(0xFFEC4899),
+                        ],
+                      ),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.38),
+                        width: 1,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF6366F1).withValues(alpha: 0.42),
+                          blurRadius: SizeConfig.r(14),
+                          offset: Offset(0, SizeConfig.h(4)),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      LucideIcons.headphones,
+                      size: SizeConfig.r(18),
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: () {
+                  MotionCurves.tapTick();
+                  onTitleTap();
+                },
+                child: Text(
+                  'Daily Drop',
+                  style: AppFonts.display(
+                    size: SizeConfig.sp(20),
+                    weight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                    color: headerInkColor,
+                  ).copyWith(
+                    shadows: hasStoryUnderHeader
+                        ? const [
+                            Shadow(
+                              color: Color(0x77000000),
+                              blurRadius: 12,
+                            ),
+                          ]
+                        : null,
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  onPressed: () {
+                    MotionCurves.tapTick();
+                    onSettingsTap();
+                  },
+                  icon: Icon(
+                    LucideIcons.settings,
+                    size: SizeConfig.r(21),
+                    color: headerInkColor,
+                    shadows: hasStoryUnderHeader
+                        ? const [
+                            Shadow(
+                              color: Color(0x77000000),
+                              blurRadius: 10,
+                            ),
+                          ]
+                        : null,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

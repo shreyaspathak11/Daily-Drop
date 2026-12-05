@@ -1,4 +1,4 @@
-﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 import 'package:daily_drop/data/providers/app_providers.dart';
@@ -188,7 +188,7 @@ class AudioBriefingNotifier extends StateNotifier<AudioBriefingState> {
       parts.add('$lead${_buildSingleStoryScript(selected[i])}');
     }
     if (parts.length > 1) {
-      parts.add('That\'s your Daily Drop â€” stay sharp, and we\'ll see you next time.');
+      parts.add('That\'s your Daily Drop — stay sharp, and we\'ll see you next time.');
     }
     return parts.join(' ').trim();
   }

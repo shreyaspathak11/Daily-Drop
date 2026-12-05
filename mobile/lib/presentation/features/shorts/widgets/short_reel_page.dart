@@ -106,9 +106,9 @@ class _ShortReelPageState extends State<ShortReelPage> {
         .where(
           (r) =>
               r.count > 0 ||
-              r.emoji == 'ðŸ”¥' ||
-              r.emoji == 'ðŸš€' ||
-              r.emoji == 'ðŸ¤¯',
+              r.emoji == '🔥' ||
+              r.emoji == '🚀' ||
+              r.emoji == '🤯',
         )
         .take(3)
         .toList();
@@ -175,7 +175,7 @@ class _ShortReelPageState extends State<ShortReelPage> {
                     child: Row(
                       children: [
                         _GlassPillBadge(
-                          text: '${drop.sourceLabel} Â· ${drop.relativeTime}',
+                          text: '${drop.sourceLabel} · ${drop.relativeTime}',
                         ),
                         const Spacer(),
                         _GlassCircleButton(
