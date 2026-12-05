@@ -159,9 +159,13 @@ class SupabaseStore:
             if not candidates:
                 return []
 
-            # Prefer highest AI score among recent drafts while keeping source variety (max 2/source)
+            # Strictly prioritize newest crawled drafts first (by date hour bucket), then AI priority score
             candidates.sort(
-                key=lambda row: (int(row.get("ai_priority_score", 0)), row.get("created_at", "")),
+                key=lambda row: (
+                    str(row.get("created_at", ""))[:13],
+                    int(row.get("ai_priority_score", 0)),
+                    str(row.get("created_at", "")),
+                ),
                 reverse=True,
             )
             picked_ids: list[str] = []

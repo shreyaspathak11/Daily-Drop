@@ -405,9 +405,9 @@ async def publish_and_notify(settings: Settings) -> PublishScheduledResponse:
     store = SupabaseStore(settings)
     published_rows = await store.publish_scheduled_drops()
 
-    # Hands-free 24h Auto-Pilot: if nothing was manually scheduled or published in the last 23h,
-    # automatically promote the top 5 highest-scoring AI-crawled drafts so users always get fresh news.
-    if not published_rows and not await store.has_published_within_hours(23):
+    # Hands-free Auto-Pilot: if nothing was manually scheduled or published in the last 3h,
+    # automatically promote the top 5 freshest AI-crawled drafts so users always get fresh news.
+    if not published_rows and not await store.has_published_within_hours(3):
         published_rows = await store.auto_publish_top_drafts(limit=5)
 
     drop_ids = [str(row["id"]) for row in published_rows if row.get("id")]

@@ -175,6 +175,9 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                     itemCount: totalPages,
                     onPageChanged: (index) {
                       MotionCurves.tapTick();
+                      if (index >= 0 && index < feed.drops.length) {
+                        controller.markDropSeen(feed.drops[index].id);
+                      }
                       if (feed.hasMore && index >= feed.drops.length - 2) {
                         controller.loadMore();
                       }

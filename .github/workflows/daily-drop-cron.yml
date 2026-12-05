@@ -2,10 +2,8 @@ name: Daily Drop Scheduled Jobs
 
 on:
   schedule:
-    # 8:00 AM IST (02:30 UTC) — Fetch & curate fresh stories from all 7 channels
-    - cron: "30 2 * * *"
-    # 9:00 AM IST (03:30 UTC) — Publish scheduled drops (or auto-publish top 5 drafts if idle 24h)
-    - cron: "30 3 * * *"
+    # Every 4 hours — Fetch fresh AI & tech news and auto-publish newest top stories
+    - cron: "0 */4 * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -20,7 +18,7 @@ on:
 
 jobs:
   trigger-agent-fetch:
-    if: github.event.schedule == '30 2 * * *' || github.event.inputs.action == 'fetch' || github.event.inputs.action == 'fetch-and-publish'
+    if: github.event.schedule == '0 */4 * * *' || github.event.inputs.action == 'fetch' || github.event.inputs.action == 'fetch-and-publish'
     runs-on: ubuntu-latest
     steps:
       - name: Fetch & Curate All 7 News Channels (Vercel-safe sync)
@@ -50,7 +48,7 @@ jobs:
 
   trigger-daily-publish:
     needs: [trigger-agent-fetch]
-    if: always() && (github.event.schedule == '30 3 * * *' || github.event.inputs.action == 'publish' || (github.event.inputs.action == 'fetch-and-publish' && needs.trigger-agent-fetch.result == 'success'))
+    if: always() && (github.event.schedule == '0 */4 * * *' || github.event.inputs.action == 'publish' || (github.event.inputs.action == 'fetch-and-publish' && needs.trigger-agent-fetch.result == 'success'))
     runs-on: ubuntu-latest
     steps:
       - name: Publish Scheduled Drops (or 24h Auto-Pilot Top 5)
