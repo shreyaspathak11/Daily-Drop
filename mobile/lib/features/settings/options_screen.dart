@@ -410,11 +410,9 @@ class OptionsScreen extends ConsumerWidget {
                         ),
                         Divider(height: 1, color: palette.border),
                         _ActionTile(
-                          icon: LucideIcons.mail,
+                          icon: LucideIcons.messageSquare,
                           title: 'Send Feedback',
-                          onTap: () => _openUrl(
-                            'mailto:${EnvConfig.adminEmail}?subject=Daily%20Drop%20Android%20Feedback',
-                          ),
+                          onTap: () => context.push('/feedback'),
                         ),
                       ],
                     ),

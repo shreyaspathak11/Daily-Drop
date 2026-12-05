@@ -471,6 +471,54 @@ class DropsRepository {
 
     return (events.take(25).toList(), activeActors, profiles.length);
   }
+
+  Future<bool> submitFeedback({
+    required String category,
+    required String message,
+    int? rating,
+    String? senderEmail,
+  }) async {
+    final user = _client.auth.currentUser;
+    final senderName =
+        (user?.userMetadata?['full_name'] as String?) ??
+        (user?.userMetadata?['name'] as String?) ??
+        'Daily Drop Reader';
+    final resolvedEmail =
+        (senderEmail != null && senderEmail.trim().isNotEmpty)
+            ? senderEmail.trim()
+            : user?.email;
+
+    try {
+      final res = await http
+          .post(
+            Uri.parse('${EnvConfig.webAppUrl}/api/feedback'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'category': category,
+              'rating': rating,
+              'message': message.trim(),
+              'senderName': senderName,
+              'senderEmail': resolvedEmail,
+              'platform': 'android',
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+      if (res.statusCode == 200) {
+        return true;
+      }
+    } catch (_) {}
+
+    // Fallback: save directly into Supabase `public.feedback` so feedback is never lost
+    await _client.from('feedback').insert({
+      'category': category,
+      'rating': rating,
+      'message': message.trim(),
+      'sender_name': senderName,
+      'sender_email': resolvedEmail,
+      'platform': 'android',
+    });
+    return true;
+  }
 }
 
 final supabaseClientProvider = Provider<SupabaseClient>((ref) {

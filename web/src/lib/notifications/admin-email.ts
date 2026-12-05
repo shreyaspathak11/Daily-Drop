@@ -2,7 +2,12 @@ import nodemailer from "nodemailer";
 
 import { ADMIN_EMAIL } from "@/lib/auth/admin-policy";
 
-export type AdminActivityKind = "submission" | "comment" | "reaction" | "test";
+export type AdminActivityKind =
+  | "submission"
+  | "comment"
+  | "reaction"
+  | "feedback"
+  | "test";
 
 export interface AdminEmailAlertPayload {
   kind: AdminActivityKind;
@@ -49,6 +54,8 @@ function buildEmailSubject(payload: AdminEmailAlertPayload): string {
       return `Daily Drop Chat: ${payload.actorName} commented on "${payload.headline.slice(0, 55)}"`;
     case "reaction":
       return `Daily Drop Activity: ${payload.actorName} reacted on "${payload.headline.slice(0, 55)}"`;
+    case "feedback":
+      return `Daily Drop Feedback: ${payload.headline.slice(0, 70)}`;
     case "test":
       return "Daily Drop: Admin Email Alerts Are Live!";
   }
@@ -65,6 +72,8 @@ function buildEmailHtml(payload: AdminEmailAlertPayload): string {
       ? "NEW SQUAD COMMENT"
       : payload.kind === "reaction"
       ? "NEW REACTION"
+      : payload.kind === "feedback"
+      ? "USER FEEDBACK"
       : "TEST ALERT";
 
   const bulletsHtml =

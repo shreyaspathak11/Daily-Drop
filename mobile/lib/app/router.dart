@@ -5,6 +5,7 @@ import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/features/activity/activity_screen.dart';
 import 'package:daily_drop/features/auth/login_screen.dart';
 import 'package:daily_drop/features/contribute/submit_story_screen.dart';
+import 'package:daily_drop/features/feedback/feedback_screen.dart';
 import 'package:daily_drop/features/onboarding/onboarding_screen.dart';
 import 'package:daily_drop/features/settings/options_screen.dart';
 import 'package:daily_drop/features/shorts/shorts_feed_screen.dart';
@@ -104,6 +105,14 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) => _smoothPage(
         state: state,
         child: const OptionsScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/feedback',
+      pageBuilder: (context, state) => _smoothPage(
+        state: state,
+        child: const FeedbackScreen(),
+        slideUp: true,
       ),
     ),
   ],
