@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import {
   ArrowRight,
   Bookmark,
@@ -76,6 +78,8 @@ function buildSnippet(drop: DropWithMeta): string {
 }
 
 export function SavedDropsClient() {
+  const router = useRouter();
+  const { data: session, status: sessionStatus } = useSession();
   const { savedDrops, removeBookmark } = useBookmarks();
   const { preferences } = usePreferences();
   const isLight = preferences.theme === "light";
@@ -135,6 +139,10 @@ export function SavedDropsClient() {
   };
 
   const handleListenDrop = (dropId: string) => {
+    if (sessionStatus !== "loading" && !session?.user) {
+      router.push("/login?next=/saved");
+      return;
+    }
     setAudioDropId(dropId);
     setAudioOpen(true);
     setAutoPlaySignal((n) => n + 1);

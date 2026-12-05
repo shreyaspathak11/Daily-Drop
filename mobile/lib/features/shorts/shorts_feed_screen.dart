@@ -58,6 +58,12 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
     String? singleDropId,
     bool autoPlay = true,
   }) {
+    final user = ref.read(supabaseClientProvider).auth.currentUser;
+    if (user == null) {
+      context.push('/login');
+      return;
+    }
+
     final feed = ref.read(shortsFeedProvider);
     if (feed.drops.isEmpty) return;
 

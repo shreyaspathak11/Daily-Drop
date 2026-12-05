@@ -334,6 +334,10 @@ export function FeedClient({
     targetDropId?: string,
     autoPlay = true
   ) => {
+    if (!isSignedIn) {
+      router.push("/login?next=/");
+      return;
+    }
     setAudioMode(mode);
     setSingleDropId(targetDropId);
     setAudioOpen(true);

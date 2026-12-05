@@ -53,6 +53,14 @@ async function fetchBackendTopBriefing(): Promise<AgentTopBriefingResponse | nul
 }
 
 export async function GET(request: NextRequest) {
+  const profile = await getActiveProfile();
+  if (!profile) {
+    return NextResponse.json(
+      { error: "Sign in required for Audio Briefing." },
+      { status: 401 }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const rawMode = searchParams.get("mode");
   const dropId = searchParams.get("dropId") || undefined;
@@ -61,8 +69,7 @@ export async function GET(request: NextRequest) {
 
   // Single-story audio: return that exact Short's clean headline + paragraph
   if (mode === "single") {
-    const profile = await getActiveProfile();
-    const drops = await getPublishedDrops(profile?.id ?? null, 15);
+    const drops = await getPublishedDrops(profile.id, 15);
     const script = buildAudioBriefingScript(drops, "single", dropId);
     const scriptText = script.segments.map((s) => s.spokenText).join(" ").trim();
     return NextResponse.json({
@@ -146,8 +153,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Final local fallback
-  const profile = await getActiveProfile();
-  const drops = await getPublishedDrops(profile?.id ?? null, 5);
+  const drops = await getPublishedDrops(profile.id, 5);
   const fallback = buildAudioBriefingScript(drops, "top5");
   return NextResponse.json({
     mode: "top5",

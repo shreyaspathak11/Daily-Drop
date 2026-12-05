@@ -336,6 +336,10 @@ export function DropDetailClient({
           <button
             type="button"
             onClick={() => {
+              if (sessionStatus !== "loading" && !session?.user) {
+                router.push(`/login?next=/drop/${drop.id}`);
+                return;
+              }
               setAudioOpen(true);
               setAutoPlaySignal((n) => n + 1);
             }}

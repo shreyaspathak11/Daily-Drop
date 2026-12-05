@@ -135,6 +135,11 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
   }
 
   void _openStoryAudio() {
+    final user = ref.read(supabaseClientProvider).auth.currentUser;
+    if (user == null) {
+      context.push('/login');
+      return;
+    }
     final drop = _drop;
     if (drop == null) return;
     final audio = ref.read(audioBriefingProvider.notifier);
