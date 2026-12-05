@@ -36,12 +36,11 @@ class AudioBriefingSheet extends ConsumerStatefulWidget {
 }
 
 class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
-  final IOS9SiriWaveformController _siriController = IOS9SiriWaveformController(
-    amplitude: 0.75,
+  final IOS7SiriWaveformController _siriController = IOS7SiriWaveformController(
+    amplitude: 0.85,
     speed: 0.16,
-    color1: DailyDropColors.electricSkyLight,
-    color2: DailyDropColors.neuralIndigo,
-    color3: DailyDropColors.signalGreen,
+    frequency: 6,
+    color: DailyDropColors.electricSky,
   );
 
   final Map<int, GlobalKey> _lineKeys = {};
@@ -129,7 +128,8 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
     final isSingle = state.mode == AudioBriefingMode.single;
 
     _siriController.amplitude = state.isPlaying ? 0.85 : 0.0;
-    _siriController.speed = state.isPlaying ? 0.18 : 0.0;
+    _siriController.speed = state.isPlaying ? 0.16 : 0.0;
+    _siriController.color = state.isPlaying ? palette.accent : palette.textMuted;
 
     final lyricLines = _buildMergedLyrics(state.segments);
     final activeLineIdx = _findActiveLineIndex(lyricLines, state);
@@ -193,15 +193,14 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
                 ),
               ),
 
-              // Clean Floating Waveform (no box or border)
+              // Clean Floating Waveform (visible on Light, Dark, and AMOLED; flat still line when paused)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: SiriWaveform.ios9(
+                child: SiriWaveform.ios7(
                   controller: _siriController,
-                  options: const IOS9SiriWaveformOptions(
-                    height: 36,
+                  options: const IOS7SiriWaveformOptions(
+                    height: 38,
                     width: double.infinity,
-                    showSupportBar: false,
                   ),
                 ),
               ),
