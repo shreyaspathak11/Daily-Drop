@@ -28,8 +28,7 @@ class CuratedDropOutput(BaseModel):
     @field_validator("headline", mode="before")
     @classmethod
     def normalize_headline(cls, value: str | None) -> str:
-        text = str(value or "").strip().strip('"').strip("'")
-        return text[:140]
+        return str(value or "").strip().strip('"').strip("'")[:140]
 
     @field_validator("tags", mode="before")
     @classmethod
@@ -48,7 +47,6 @@ class CuratedDropOutput(BaseModel):
         if len(bullets) < 2:
             raise ValueError("Summary must contain at least 2 real sentences.")
         if len(bullets) == 2:
-            # Split the longer sentence only if two sentences were merged, never pad with boilerplate
             bullets.append(bullets[-1])
         return bullets[:3]
 
@@ -56,7 +54,7 @@ class CuratedDropOutput(BaseModel):
 class LLMResult(BaseModel):
     output: CuratedDropOutput
     tokens_used: int = 0
-    provider_used: str = "llm"
+    provider_used: str = "groq"
 
 
 class AgentLogEntry(BaseModel):
@@ -69,13 +67,6 @@ class RunAgentRequest(BaseModel):
     agent: AgentName = "all"
     existing_urls: list[str] = Field(default_factory=list)
     limit_per_source: int | None = None
-
-
-class RunAgentResponse(BaseModel):
-    run_id: str
-    agent: AgentName
-    status: AgentStatus
-    message: str
 
 
 class CuratedDropRecord(BaseModel):
@@ -142,28 +133,6 @@ class PublishScheduledResponse(BaseModel):
     published_count: int
     drop_ids: list[str]
     push_notified: bool
-
-
-class AnchorStoryInput(BaseModel):
-    drop_id: str
-    title: str
-    source_label: str = "TECH"
-    bullets: list[str] = Field(default_factory=list)
-
-
-class AnchorScriptRequest(BaseModel):
-    mode: Literal["top5", "full", "single"] = "top5"
-    stories: list[AnchorStoryInput] = Field(default_factory=list, max_length=15)
-
-
-class AnchorSegmentOutput(BaseModel):
-    drop_id: str
-    anchor_script: str
-
-
-class AnchorScriptResponse(BaseModel):
-    segments: list[AnchorSegmentOutput]
-    provider_used: str = "groq"
 
 
 class WordTimingItem(BaseModel):

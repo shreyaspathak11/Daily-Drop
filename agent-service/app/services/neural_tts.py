@@ -120,6 +120,13 @@ async def synthesize_neural_speech(
             if aligned
             else 0
         )
+        logger.info(
+            "Synthesized neural MP3: voice=%s bytes=%s words=%s duration_ms=%s",
+            voice_name,
+            len(mp3_bytes),
+            len(aligned),
+            duration_ms,
+        )
         return SynthesizedAudio(
             mp3_bytes=mp3_bytes,
             voice_name=voice_name,

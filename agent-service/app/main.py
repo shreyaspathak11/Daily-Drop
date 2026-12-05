@@ -1,18 +1,18 @@
 import base64
+import logging
+import time
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
+from app.logging_config import configure_logging
 from app.models.schemas import (
-    AnchorScriptRequest,
-    AnchorScriptResponse,
     LiveFetchResponse,
     PublishScheduledResponse,
     RewriteDropRequest,
     RewriteDropResponse,
     RunAgentRequest,
-    RunAgentResponse,
     SummarizeUrlRequest,
     SummarizeUrlResponse,
     SynthesizeAudioRequest,
@@ -21,23 +21,22 @@ from app.models.schemas import (
     WordTimingItem,
 )
 from app.pipeline.curator import (
-    curate_agent_run,
     fetch_and_curate_live,
     publish_and_notify,
     rewrite_existing_drop,
     summarize_friend_url,
 )
-from app.services.anchor_narrator import (
-    generate_anchor_script,
-    generate_and_store_top_briefing,
-)
+from app.services.anchor_narrator import generate_and_store_top_briefing
 from app.services.neural_tts import synthesize_neural_speech
 from app.services.supabase_client import SupabaseStore
+
+configure_logging()
+http_logger = logging.getLogger("daily_drop.http")
 
 app = FastAPI(
     title="Daily Drop AI Agent Service",
     version="1.0.0",
-    description="Autonomous fetcher and LLM curation service for Daily Drop.",
+    description="Autonomous fetcher, Groq curation, and neural TTS service for Daily Drop.",
 )
 
 settings = get_settings()
@@ -50,11 +49,37 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+        elapsed_ms = int((time.perf_counter() - started) * 1000)
+        http_logger.info(
+            "%s %s -> %s (%dms)",
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+        )
+        return response
+    except Exception:
+        elapsed_ms = int((time.perf_counter() - started) * 1000)
+        http_logger.exception(
+            "%s %s -> 500 unhandled exception (%dms)",
+            request.method,
+            request.url.path,
+            elapsed_ms,
+        )
+        raise
+
+
 def verify_admin_api_key(
     x_admin_api_key: str | None = Header(default=None, alias="X-ADMIN-API-KEY"),
     current_settings: Settings = Depends(get_settings),
 ) -> None:
     if not x_admin_api_key or x_admin_api_key != current_settings.admin_api_key:
+        http_logger.warning("Rejected unauthorized admin request")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing X-ADMIN-API-KEY header.",
@@ -74,30 +99,10 @@ async def root_status() -> dict:
 async def health_check(current_settings: Settings = Depends(get_settings)) -> dict:
     return {
         "status": "ok",
-        "llm_provider": current_settings.llm_provider,
+        "llm_provider": "groq",
+        "groq_model": current_settings.groq_model,
         "supabase_configured": current_settings.is_supabase_configured,
     }
-
-
-@app.post(
-    "/agents/run",
-    response_model=RunAgentResponse,
-    dependencies=[Depends(verify_admin_api_key)],
-)
-async def trigger_agent_run(
-    payload: RunAgentRequest,
-    background_tasks: BackgroundTasks,
-    current_settings: Settings = Depends(get_settings),
-) -> RunAgentResponse:
-    store = SupabaseStore(current_settings)
-    run_id = await store.create_agent_run(payload.agent)
-    background_tasks.add_task(curate_agent_run, payload.agent, current_settings, run_id)
-    return RunAgentResponse(
-        run_id=run_id,
-        agent=payload.agent,
-        status="running",
-        message=f"Queued background run for '{payload.agent}'.",
-    )
 
 
 @app.post(
@@ -109,7 +114,7 @@ async def fetch_live_news(
     payload: RunAgentRequest,
     current_settings: Settings = Depends(get_settings),
 ) -> LiveFetchResponse:
-    """Runs live HN, arXiv, and GitHub crawlers synchronously and returns freshly curated drops + logs."""
+    """Runs live news crawlers synchronously and saves freshly curated drops to Supabase."""
     store = SupabaseStore(current_settings)
     run_id = await store.create_agent_run(payload.agent)
     return await fetch_and_curate_live(
@@ -142,7 +147,7 @@ async def rewrite_drop(
     payload: RewriteDropRequest,
     current_settings: Settings = Depends(get_settings),
 ) -> RewriteDropResponse:
-    """Scrape fresh source context and rewrite headline + 3-bullet summary with AI."""
+    """Scrape fresh source context and rewrite headline + 3-bullet summary with Groq."""
     return await rewrite_existing_drop(payload, current_settings)
 
 
@@ -157,18 +162,6 @@ async def publish_scheduled(
     return await publish_and_notify(current_settings)
 
 
-@app.post(
-    "/audio/anchor-script",
-    response_model=AnchorScriptResponse,
-)
-async def create_anchor_script(
-    payload: AnchorScriptRequest,
-    current_settings: Settings = Depends(get_settings),
-) -> AnchorScriptResponse:
-    """Rewrite news shorts into a natural TV news anchor spoken broadcast script."""
-    return await generate_anchor_script(payload, current_settings)
-
-
 @app.get(
     "/audio/top-briefing",
     response_model=TopBriefingResponse,
@@ -176,7 +169,7 @@ async def create_anchor_script(
 async def get_top_briefing(
     current_settings: Settings = Depends(get_settings),
 ) -> TopBriefingResponse:
-    """Return the pre-generated merged Top 5 AI broadcast script stored in Supabase."""
+    """Return the pre-generated merged Top 5 AI broadcast script + MP3 stored in Supabase."""
     return await generate_and_store_top_briefing(current_settings, force=False)
 
 
@@ -188,7 +181,7 @@ async def get_top_briefing(
 async def refresh_top_briefing(
     current_settings: Settings = Depends(get_settings),
 ) -> TopBriefingResponse:
-    """Force-regenerate and store a fresh merged Top 5 AI broadcast script."""
+    """Force-regenerate and store a fresh merged Top 5 AI broadcast script + MP3."""
     return await generate_and_store_top_briefing(current_settings, force=True)
 
 
@@ -200,11 +193,9 @@ async def synthesize_audio(
     payload: SynthesizeAudioRequest,
 ) -> SynthesizeAudioResponse:
     """Synthesize neural studio MP3 + exact word timestamps for single-story playback."""
-    result = await synthesize_neural_speech(
-        payload.text,
-        voice_name=payload.voice_name,
-    )
+    result = await synthesize_neural_speech(payload.text, voice_name=payload.voice_name)
     if not result:
+        http_logger.error("Neural audio synthesis failed (chars=%s)", len(payload.text))
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Neural audio synthesis is temporarily unavailable.",
@@ -212,8 +203,6 @@ async def synthesize_audio(
     return SynthesizeAudioResponse(
         audio_base64=base64.b64encode(result.mp3_bytes).decode("ascii"),
         voice_name=result.voice_name,
-        word_timings=[
-            WordTimingItem.model_validate(item) for item in result.word_timings
-        ],
+        word_timings=[WordTimingItem.model_validate(item) for item in result.word_timings],
         duration_ms=result.duration_ms,
     )

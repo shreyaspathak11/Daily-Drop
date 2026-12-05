@@ -1,9 +1,8 @@
 import asyncio
 from datetime import datetime, timezone
-from urllib.parse import urlparse
+import logging
 import uuid
 
-from bs4 import BeautifulSoup
 import httpx
 
 from app.config import Settings
@@ -11,6 +10,7 @@ from app.fetchers.anthropic import fetch_anthropic_news
 from app.fetchers.arxiv import fetch_arxiv_papers
 from app.fetchers.gitradar import fetch_gitradar_repos
 from app.fetchers.hackernews import fetch_hackernews_stories
+from app.fetchers.html_scraper import scrape_article_context
 from app.fetchers.reddit import fetch_reddit_stories
 from app.fetchers.tech_feeds import fetch_tech_feed_stories
 from app.fetchers.web_news import fetch_web_news_stories
@@ -27,12 +27,21 @@ from app.models.schemas import (
     SummarizeUrlRequest,
     SummarizeUrlResponse,
 )
-from app.providers.llm_provider import (
-    create_llm_provider,
-    has_boilerplate_summary,
-)
+from app.providers.llm_provider import create_llm_provider, has_boilerplate_summary
 from app.services.anchor_narrator import generate_and_store_top_briefing
 from app.services.supabase_client import SupabaseStore
+
+logger = logging.getLogger("daily_drop.curator")
+
+ALL_CHANNELS: list[str] = [
+    "anthropic",
+    "reddit",
+    "tech_feeds",
+    "web_news",
+    "hackernews",
+    "gitradar",
+    "arxiv",
+]
 
 
 def normalize_url(url: str) -> str:
@@ -58,55 +67,6 @@ def _make_log(message: str, level: str = "info") -> AgentLogEntry:
     return AgentLogEntry(timestamp=timestamp, level=level, message=message)
 
 
-async def scrape_url_text(url: str) -> tuple[str, str, str | None]:
-    """Fetch readable title, body text, and og:image from a submitted web page."""
-    fallback_title = urlparse(url).netloc or url
-    headers = {"User-Agent": "DailyDropBot/1.0 (+https://dailydrop.dev)"}
-    try:
-        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
-            response = await client.get(url, headers=headers)
-            response.raise_for_status()
-            html = response.text
-    except httpx.HTTPError:
-        return fallback_title, "", None
-
-    soup = BeautifulSoup(html, "html.parser")
-    for tag in soup(["script", "style", "nav", "footer", "noscript", "svg"]):
-        tag.decompose()
-
-    og_title = soup.find("meta", attrs={"property": "og:title"})
-    og_image = soup.find("meta", attrs={"property": "og:image"})
-    image_url = str(og_image.get("content")).strip() if og_image and og_image.get("content") else None
-
-    title = (
-        (og_title.get("content") if og_title else None)
-        or (soup.title.string if soup.title and soup.title.string else None)
-        or fallback_title
-    )
-    title = str(title).strip()[:180]
-
-    meta_desc = soup.find("meta", attrs={"name": "description"}) or soup.find(
-        "meta", attrs={"property": "og:description"}
-    )
-    abstract_block = soup.find("blockquote", class_="abstract")
-    readme_article = soup.find("article", class_="markdown-body")
-    scope = readme_article or soup
-    paragraphs = [p.get_text(" ", strip=True) for p in scope.find_all("p")]
-    filtered_paragraphs = [
-        p
-        for p in paragraphs
-        if len(p) > 40 and "arxivlabs" not in p.lower()
-    ][:12]
-
-    parts = []
-    if abstract_block:
-        parts.append(abstract_block.get_text(" ", strip=True).replace("Abstract:", "").strip())
-    if meta_desc and meta_desc.get("content"):
-        parts.append(str(meta_desc.get("content")).strip())
-    parts.extend(filtered_paragraphs)
-    return title, "\n".join(parts)[:3500], image_url
-
-
 async def _run_single_fetcher(
     agent_name: str,
     limit: int,
@@ -124,15 +84,7 @@ async def _run_single_fetcher(
                 None,
             )
         if agent_name == "reddit":
-            return (
-                agent_name,
-                await fetch_reddit_stories(
-                    limit=limit,
-                    reddit_client_id=settings.reddit_client_id,
-                    reddit_client_secret=settings.reddit_client_secret,
-                ),
-                None,
-            )
+            return agent_name, await fetch_reddit_stories(limit=limit), None
         if agent_name == "anthropic":
             return agent_name, await fetch_anthropic_news(limit=limit), None
         if agent_name == "tech_feeds":
@@ -141,6 +93,7 @@ async def _run_single_fetcher(
             return agent_name, await fetch_web_news_stories(settings=settings, limit=max(limit, 6)), None
         return agent_name, [], f"Unknown agent '{agent_name}'"
     except Exception as exc:
+        logger.warning("Fetcher '%s' failed: %s", agent_name, exc)
         return agent_name, [], str(exc)
 
 
@@ -157,11 +110,8 @@ async def fetch_and_curate_live(
     effective_run_id = run_id or str(uuid.uuid4())
     limit = limit_per_source or settings.max_candidates_per_fetcher
 
-    targets: list[str] = (
-        ["anthropic", "reddit", "tech_feeds", "web_news", "hackernews", "gitradar", "arxiv"]
-        if agent_name == "all"
-        else [agent_name]
-    )
+    targets = ALL_CHANNELS if agent_name == "all" else [agent_name]
+    logger.info("Crawl started: targets=%s limit=%s run_id=%s", ",".join(targets), limit, effective_run_id)
 
     combined_logs: list[AgentLogEntry] = [
         _make_log(f"Starting live news crawl for {', '.join(targets)}...")
@@ -180,12 +130,12 @@ async def fetch_and_curate_live(
     total_tokens = 0
 
     for target, stories, error in fetched_groups:
-        agent_started = started_at
         agent_logs: list[AgentLogEntry] = []
         agent_tokens = 0
 
         if error:
             msg = f"Agent '{target}' encountered error: {error}"
+            logger.error(msg)
             agent_logs.append(_make_log(msg, level="error"))
             combined_logs.append(_make_log(msg, level="error"))
             per_agent_runs.append(
@@ -196,7 +146,7 @@ async def fetch_and_curate_live(
                     stories_fetched=0,
                     tokens_used=0,
                     logs=agent_logs,
-                    started_at=agent_started,
+                    started_at=started_at,
                     finished_at=datetime.now(timezone.utc).isoformat(),
                 )
             )
@@ -207,10 +157,8 @@ async def fetch_and_curate_live(
         for item in fresh:
             known_urls.add(normalize_url(item.url))
 
-        fetch_msg = (
-            f"Agent '{target}' crawled {len(stories)} live items "
-            f"({len(fresh)} new after dedup)."
-        )
+        fetch_msg = f"Agent '{target}' crawled {len(stories)} live items ({len(fresh)} new after dedup)."
+        logger.info(fetch_msg)
         agent_logs.append(_make_log(fetch_msg, level="info"))
         combined_logs.append(_make_log(fetch_msg, level="info"))
 
@@ -221,7 +169,7 @@ async def fetch_and_curate_live(
                 try:
                     enriched_story = story
                     if len(story.raw_content.strip()) < 220 and story.url.startswith("http"):
-                        _, scraped_text, scraped_img = await scrape_url_text(story.url)
+                        _, scraped_text, scraped_img = await scrape_article_context(story.url)
                         if scraped_text or (scraped_img and not story.og_image_url):
                             combined = "\n".join(
                                 part for part in (story.raw_content.strip(), scraped_text.strip()) if part
@@ -234,11 +182,7 @@ async def fetch_and_curate_live(
                             )
 
                     if len(enriched_story.raw_content.strip()) < 90:
-                        return (
-                            None,
-                            0,
-                            f"Skipped '{story.title[:48]}': insufficient article body",
-                        )
+                        return None, 0, f"Skipped '{story.title[:48]}': insufficient article body"
 
                     llm_result = await llm.curate_story(enriched_story)
                     if has_boilerplate_summary(llm_result.output.summary_bullets):
@@ -272,6 +216,7 @@ async def fetch_and_curate_live(
                     )
                     return record, llm_result.tokens_used, None
                 except Exception as exc:
+                    logger.warning("Story skipped '%s': %s", story.title[:48], exc)
                     return None, 0, f"Skipped '{story.title[:48]}': {exc}"
 
         processed = await asyncio.gather(*[process_story(s) for s in fresh])
@@ -286,10 +231,8 @@ async def fetch_and_curate_live(
                 agent_logs.append(_make_log(warn_msg, level="warning"))
                 combined_logs.append(_make_log(warn_msg, level="warning"))
 
-        done_msg = (
-            f"Agent '{target}' curated {saved_for_agent} stories "
-            f"({agent_tokens} tokens)."
-        )
+        done_msg = f"Agent '{target}' curated {saved_for_agent} stories ({agent_tokens} tokens)."
+        logger.info(done_msg)
         agent_logs.append(_make_log(done_msg, level="success"))
         combined_logs.append(_make_log(done_msg, level="success"))
 
@@ -301,18 +244,14 @@ async def fetch_and_curate_live(
                 stories_fetched=len(stories),
                 tokens_used=agent_tokens,
                 logs=agent_logs,
-                started_at=agent_started,
+                started_at=started_at,
                 finished_at=datetime.now(timezone.utc).isoformat(),
             )
         )
 
     curated_drops.sort(key=lambda d: d.ai_priority_score, reverse=True)
     finished_at = datetime.now(timezone.utc).isoformat()
-    overall_status = (
-        "success"
-        if any(r.status == "success" for r in per_agent_runs)
-        else "failed"
-    )
+    overall_status = "success" if any(r.status == "success" for r in per_agent_runs) else "failed"
 
     if store.enabled:
         await store.update_agent_run(
@@ -323,6 +262,14 @@ async def fetch_and_curate_live(
             logs=combined_logs,
             finished=True,
         )
+
+    logger.info(
+        "Crawl finished: status=%s fetched=%s curated=%s tokens=%s",
+        overall_status,
+        total_fetched,
+        len(curated_drops),
+        total_tokens,
+    )
 
     overall_run = AgentRunSummary(
         id=effective_run_id,
@@ -335,31 +282,15 @@ async def fetch_and_curate_live(
         finished_at=finished_at,
     )
 
-    return LiveFetchResponse(
-        run=overall_run,
-        agent_runs=per_agent_runs,
-        drops=curated_drops,
-    )
-
-
-async def curate_agent_run(
-    agent_name: AgentName,
-    settings: Settings,
-    run_id: str,
-) -> dict:
-    result = await fetch_and_curate_live(
-        agent_name=agent_name,
-        settings=settings,
-        run_id=run_id,
-    )
-    return result.model_dump()
+    return LiveFetchResponse(run=overall_run, agent_runs=per_agent_runs, drops=curated_drops)
 
 
 async def summarize_friend_url(
     request: SummarizeUrlRequest,
     settings: Settings,
 ) -> SummarizeUrlResponse:
-    scraped_title, readable_text, og_image_url = await scrape_url_text(request.url)
+    logger.info("Summarizing submitted URL: %s", request.url)
+    scraped_title, readable_text, og_image_url = await scrape_article_context(request.url)
     final_title = (request.title or "").strip() or scraped_title
 
     story = CandidateStory(
@@ -373,6 +304,7 @@ async def summarize_friend_url(
     llm = create_llm_provider(settings)
     llm_result = await llm.curate_story(story, squad_note=request.squad_note)
     ai_headline = (llm_result.output.headline or final_title)[:200]
+    logger.info("Summarized URL via %s (%s tokens)", llm_result.provider_used, llm_result.tokens_used)
 
     return SummarizeUrlResponse(
         title=ai_headline,
@@ -389,11 +321,9 @@ async def rewrite_existing_drop(
     request: RewriteDropRequest,
     settings: Settings,
 ) -> RewriteDropResponse:
-    scraped_title, readable_text, og_image_url = await scrape_url_text(request.url)
-    context_parts = [
-        readable_text.strip(),
-        "\n".join(request.existing_bullets).strip(),
-    ]
+    logger.info("Rewriting drop: title='%s' url=%s", request.title[:60], request.url)
+    scraped_title, readable_text, og_image_url = await scrape_article_context(request.url)
+    context_parts = [readable_text.strip(), "\n".join(request.existing_bullets).strip()]
     combined_context = "\n\n".join(part for part in context_parts if part) or request.title
 
     story = CandidateStory(
@@ -407,6 +337,7 @@ async def rewrite_existing_drop(
     llm = create_llm_provider(settings)
     llm_result = await llm.curate_story(story)
     ai_headline = (llm_result.output.headline or request.title)[:200]
+    logger.info("Rewrote drop via %s (%s tokens)", llm_result.provider_used, llm_result.tokens_used)
 
     return RewriteDropResponse(
         title=ai_headline,
@@ -423,18 +354,22 @@ async def publish_and_notify(settings: Settings) -> PublishScheduledResponse:
     store = SupabaseStore(settings)
     published_rows = await store.publish_scheduled_drops()
 
-    # Hands-free Auto-Pilot: if nothing was manually scheduled or published in the last 3h,
-    # automatically promote the top 5 freshest AI-crawled drafts so users always get fresh news.
     if not published_rows and not await store.has_published_within_hours(3):
         published_rows = await store.auto_publish_top_drafts(limit=5)
 
     drop_ids = [str(row["id"]) for row in published_rows if row.get("id")]
+    logger.info("Publish pass complete: published=%s drops", len(drop_ids))
 
-    # Pre-generate & persist the unified Top 5 AI audio briefing right after publishing
     try:
-        await generate_and_store_top_briefing(settings, force=bool(drop_ids))
-    except Exception:
-        pass
+        briefing = await generate_and_store_top_briefing(settings, force=bool(drop_ids))
+        logger.info(
+            "Top briefing synced: provider=%s audio=%s words=%s",
+            briefing.provider_used,
+            bool(briefing.audio_url),
+            len(briefing.word_timings),
+        )
+    except Exception as exc:
+        logger.warning("Top briefing refresh skipped: %s", exc)
 
     push_notified = False
     if drop_ids and settings.web_app_url:
@@ -452,8 +387,9 @@ async def publish_and_notify(settings: Settings) -> PublishScheduledResponse:
                     },
                 )
                 push_notified = response.is_success
-        except httpx.HTTPError:
-            push_notified = False
+                logger.info("Push webhook status=%s url=%s", response.status_code, webhook_url)
+        except httpx.HTTPError as exc:
+            logger.warning("Push webhook failed: %s", exc)
 
     return PublishScheduledResponse(
         published_count=len(drop_ids),

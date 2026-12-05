@@ -10,12 +10,31 @@ from app.fetchers.reddit import parse_reddit_posts
 from app.fetchers.tech_feeds import parse_tech_rss_feed
 from app.fetchers.web_news import parse_web_news_results
 from app.main import app
-from app.models.schemas import CandidateStory, CuratedDropOutput
+from app.models.schemas import CandidateStory, CuratedDropOutput, LLMResult
 from app.pipeline.curator import deduplicate_candidates
-from app.providers.llm_provider import (
-    ExtractiveSummarizerProvider,
-    has_boilerplate_summary,
-)
+from app.providers.llm_provider import has_boilerplate_summary
+
+
+class FakeGroqCurator:
+    async def curate_story(
+        self,
+        story: CandidateStory,
+        squad_note: str | None = None,
+    ) -> LLMResult:
+        return LLMResult(
+            output=CuratedDropOutput(
+                headline=story.title,
+                ai_priority_score=88,
+                tags=["AI", "TECH"],
+                summary_bullets=[
+                    f"{story.title} launched with measurable performance improvements.",
+                    "Benchmarks report significantly lower latency and memory overhead.",
+                    "Developers can adopt the update directly in production workflows.",
+                ],
+            ),
+            tokens_used=240,
+            provider_used="groq:test-stub",
+        )
 
 SAMPLE_ARXIV_RSS = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
@@ -129,12 +148,12 @@ def test_health_and_admin_key_protection() -> None:
     assert health.status_code == 200
     assert health.json()["status"] == "ok"
 
-    unauthorized = client.post("/agents/run", json={"agent": "hackernews"})
+    unauthorized = client.post("/agents/fetch-live", json={"agent": "hackernews"})
     assert unauthorized.status_code == 401
 
 
 @pytest.mark.asyncio
-async def test_summarize_url_endpoint_with_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_summarize_url_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fake_scrape(_url: str) -> tuple[str, str, str | None]:
         return (
             "SQLite 3.48 Native Vector Search",
@@ -142,10 +161,10 @@ async def test_summarize_url_endpoint_with_fallback(monkeypatch: pytest.MonkeyPa
             None,
         )
 
-    monkeypatch.setattr("app.pipeline.curator.scrape_url_text", fake_scrape)
+    monkeypatch.setattr("app.pipeline.curator.scrape_article_context", fake_scrape)
     monkeypatch.setattr(
         "app.pipeline.curator.create_llm_provider",
-        lambda _settings: ExtractiveSummarizerProvider(),
+        lambda _settings: FakeGroqCurator(),
     )
 
     client = TestClient(app)
@@ -178,7 +197,7 @@ def test_fetch_live_endpoint_returns_curated_drops(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr("app.pipeline.curator.fetch_hackernews_stories", fake_hn)
     monkeypatch.setattr(
         "app.pipeline.curator.create_llm_provider",
-        lambda _settings: ExtractiveSummarizerProvider(),
+        lambda _settings: FakeGroqCurator(),
     )
 
     class DummyStore:
