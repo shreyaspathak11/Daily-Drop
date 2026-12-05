@@ -128,8 +128,8 @@ class _AudioBriefingSheetState extends ConsumerState<AudioBriefingSheet> {
     final controller = ref.read(audioBriefingProvider.notifier);
     final isSingle = state.mode == AudioBriefingMode.single;
 
-    _siriController.amplitude = state.isPlaying ? 0.85 : 0.08;
-    _siriController.speed = state.isPlaying ? 0.18 : 0.04;
+    _siriController.amplitude = state.isPlaying ? 0.85 : 0.0;
+    _siriController.speed = state.isPlaying ? 0.18 : 0.0;
 
     final lyricLines = _buildMergedLyrics(state.segments);
     final activeLineIdx = _findActiveLineIndex(lyricLines, state);
