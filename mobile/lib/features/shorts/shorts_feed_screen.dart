@@ -6,6 +6,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:daily_drop/core/animations/drop_loader.dart';
 import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/data/bookmarks_provider.dart';
 import 'package:daily_drop/data/preferences_provider.dart';
 import 'package:daily_drop/features/audio_briefing/audio_briefing_sheet.dart';
 import 'package:daily_drop/features/audio_briefing/audio_controller.dart';
@@ -96,6 +97,8 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
     final palette = context.palette;
     final feed = ref.watch(shortsFeedProvider);
     final prefs = ref.watch(preferencesProvider);
+    final savedDrops = ref.watch(bookmarksProvider);
+    final bookmarksNotifier = ref.read(bookmarksProvider.notifier);
     final audioState = ref.watch(audioBriefingProvider);
     final controller = ref.read(shortsFeedProvider.notifier);
 
@@ -209,6 +212,29 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                         drop: drop,
                         preferences: prefs,
                         parallaxOffset: delta,
+                        isBookmarked: savedDrops.any((s) => s.drop.id == drop.id),
+                        onToggleBookmark: () {
+                          final nowSaved = bookmarksNotifier.toggle(drop);
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                behavior: SnackBarBehavior.floating,
+                                duration: const Duration(seconds: 2),
+                                content: Text(
+                                  nowSaved
+                                      ? 'Saved to your reading vault'
+                                      : 'Removed from Saved',
+                                ),
+                                action: nowSaved
+                                    ? SnackBarAction(
+                                        label: 'View',
+                                        onPressed: () => context.push('/saved'),
+                                      )
+                                    : null,
+                              ),
+                            );
+                        },
                         onToggleReaction: (emoji) async {
                           final ok = await controller.toggleReaction(
                             drop.id,
@@ -352,9 +378,9 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
           // SLEEK FLUSH NATIVE BOTTOM NAVIGATION BAR
           Container(
             padding: EdgeInsets.fromLTRB(
-              24,
+              14,
               8,
-              24,
+              14,
               8 + MediaQuery.paddingOf(context).bottom,
             ),
             decoration: BoxDecoration(
@@ -378,7 +404,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
+                            horizontal: 14,
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
@@ -406,7 +432,62 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                   ),
                 ),
 
-                // Center Circular Drop Action
+                // Saved Vault
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      MotionCurves.tapTick();
+                      context.push('/saved');
+                    },
+                    behavior: HitTestBehavior.opaque,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 5,
+                          ),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Icon(
+                                LucideIcons.bookmark,
+                                size: 19,
+                                color: palette.textMuted,
+                              ),
+                              if (savedDrops.isNotEmpty)
+                                Positioned(
+                                  right: -3,
+                                  top: -2,
+                                  child: Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFF59E0B),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Saved',
+                          style: AppFonts.label(
+                            size: 11,
+                            weight: FontWeight.w500,
+                            color: palette.textMuted,
+                            letterSpacing: 0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Circular Drop Action
                 Expanded(
                   child: GestureDetector(
                     onTap: () {
@@ -466,7 +547,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                       children: [
                         Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
+                            horizontal: 14,
                             vertical: 5,
                           ),
                           child: Icon(

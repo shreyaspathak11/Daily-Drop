@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { BookmarksProvider } from "@/components/pwa/bookmarks-provider";
 import { PwaRegistrar } from "@/components/pwa/pwa-registrar";
 import { PreferencesProvider } from "@/components/settings/preferences-provider";
 import "@/app/globals.css";
@@ -94,8 +95,10 @@ export default function RootLayout({
       <body className="min-h-dvh bg-[#F1F5F9] font-sans text-slate-900 antialiased selection:bg-blue-500/20 selection:text-blue-900">
         <AuthProvider>
           <PreferencesProvider>
-            <PwaRegistrar />
-            {children}
+            <BookmarksProvider>
+              <PwaRegistrar />
+              {children}
+            </BookmarksProvider>
           </PreferencesProvider>
         </AuthProvider>
       </body>

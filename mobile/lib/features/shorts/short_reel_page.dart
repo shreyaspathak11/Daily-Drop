@@ -8,6 +8,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:daily_drop/core/animations/motion_curves.dart';
+import 'package:daily_drop/core/config/env_config.dart';
 import 'package:daily_drop/core/models/drop_model.dart';
 import 'package:daily_drop/core/models/preferences_model.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
@@ -18,6 +19,8 @@ class ShortReelPage extends StatefulWidget {
     required this.drop,
     required this.preferences,
     required this.parallaxOffset,
+    required this.isBookmarked,
+    required this.onToggleBookmark,
     required this.onToggleReaction,
     required this.onOpenAudio,
     required this.onOpenTranscript,
@@ -27,6 +30,8 @@ class ShortReelPage extends StatefulWidget {
   final DropItem drop;
   final UserPreferences preferences;
   final double parallaxOffset;
+  final bool isBookmarked;
+  final VoidCallback onToggleBookmark;
   final Future<void> Function(String emoji) onToggleReaction;
   final VoidCallback onOpenAudio;
   final VoidCallback onOpenTranscript;
@@ -37,7 +42,6 @@ class ShortReelPage extends StatefulWidget {
 }
 
 class _ShortReelPageState extends State<ShortReelPage> {
-  bool _bookmarked = false;
 
   double get _headlineSize => switch (widget.preferences.textSize) {
         TextSizeOption.small => 18.5,
@@ -61,8 +65,14 @@ class _ShortReelPageState extends State<ShortReelPage> {
 
   Future<void> _shareStory() async {
     MotionCurves.tapTick();
+    final appStoryUrl = '${EnvConfig.webAppUrl}/drop/${widget.drop.id}';
+    final summary =
+        widget.drop.cleanBullets.isNotEmpty ? widget.drop.cleanBullets.first : '';
+    final shareText = summary.isNotEmpty
+        ? '${widget.drop.title}\n\n$summary\n\nRead on Daily Drop: $appStoryUrl'
+        : '${widget.drop.title}\n\nRead on Daily Drop: $appStoryUrl';
     await Share.share(
-      '${widget.drop.title}\n\n${widget.drop.url}\n\nvia Daily Drop',
+      shareText,
       subject: widget.drop.title,
     );
   }
@@ -178,12 +188,12 @@ class _ShortReelPageState extends State<ShortReelPage> {
                         const SizedBox(width: 6),
                         _GlassCircleButton(
                           icon: LucideIcons.bookmark,
-                          iconColor: _bookmarked
+                          iconColor: widget.isBookmarked
                               ? const Color(0xFFFBBF24)
                               : Colors.white,
                           onTap: () {
                             MotionCurves.impactLight();
-                            setState(() => _bookmarked = !_bookmarked);
+                            widget.onToggleBookmark();
                           },
                         ),
                         const SizedBox(width: 6),

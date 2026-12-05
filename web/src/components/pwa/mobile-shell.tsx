@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bookmark,
   Newspaper,
   Plus,
   Settings,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { AppSplashScreen } from "@/components/pwa/app-splash-screen";
+import { useBookmarks } from "@/components/pwa/bookmarks-provider";
 import { InstallAppHeaderButton } from "@/components/pwa/install-app-prompt";
 import { usePreferences } from "@/components/settings/preferences-provider";
 
@@ -35,6 +37,7 @@ export function MobileShell({
 }: MobileShellProps) {
   const pathname = usePathname();
   const { preferences } = usePreferences();
+  const { savedDrops } = useBookmarks();
 
   const isLight = preferences.theme === "light";
   const isAmoled = preferences.theme === "amoled";
@@ -64,6 +67,7 @@ export function MobileShell({
     : "border-white/[0.08] bg-[#0B1224]/95";
 
   const isFeedActive = pathname === "/";
+  const isSavedActive = pathname === "/saved";
   const isDropActive = pathname === "/submit";
   const isActivityActive = pathname === "/activity";
 
@@ -166,14 +170,14 @@ export function MobileShell({
         {!hideBottomNav && (
           <nav
             aria-label="Primary Navigation"
-            className={`fixed bottom-0 left-1/2 z-30 grid h-[68px] w-full max-w-[440px] -translate-x-1/2 grid-cols-3 items-center border-t px-3 backdrop-blur-xl transition-colors ${navBg}`}
+            className={`fixed bottom-0 left-1/2 z-30 grid h-[68px] w-full max-w-[440px] -translate-x-1/2 grid-cols-4 items-center border-t px-2 backdrop-blur-xl transition-colors ${navBg}`}
           >
             <Link
               href="/"
               className="group flex flex-col items-center justify-center gap-1"
             >
               <span
-                className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${
+                className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
                   isFeedActive
                     ? isLight
                       ? "bg-indigo-500/12 text-indigo-600"
@@ -197,6 +201,45 @@ export function MobileShell({
                 }`}
               >
                 Feed
+              </span>
+            </Link>
+
+            <Link
+              href="/saved"
+              className="group flex flex-col items-center justify-center gap-1"
+            >
+              <span
+                className={`relative flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                  isSavedActive
+                    ? isLight
+                      ? "bg-indigo-500/12 text-indigo-600"
+                      : "bg-cyan-400/15 text-cyan-300"
+                    : isLight
+                    ? "text-slate-500 group-hover:text-slate-800"
+                    : "text-slate-400 group-hover:text-slate-200"
+                }`}
+              >
+                <Bookmark
+                  className={`h-[19px] w-[19px] stroke-[2] ${
+                    isSavedActive ? "fill-current" : ""
+                  }`}
+                />
+                {savedDrops.length > 0 && !isSavedActive && (
+                  <span className="absolute right-2.5 top-1 h-1.5 w-1.5 rounded-full bg-amber-400" />
+                )}
+              </span>
+              <span
+                className={`text-[11px] leading-none transition-colors ${
+                  isSavedActive
+                    ? isLight
+                      ? "font-bold text-indigo-600"
+                      : "font-bold text-cyan-300"
+                    : isLight
+                    ? "font-medium text-slate-500"
+                    : "font-medium text-slate-400"
+                }`}
+              >
+                Saved
               </span>
             </Link>
 
@@ -232,7 +275,7 @@ export function MobileShell({
               className="group flex flex-col items-center justify-center gap-1"
             >
               <span
-                className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${
+                className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
                   isActivityActive
                     ? isLight
                       ? "bg-indigo-500/12 text-indigo-600"

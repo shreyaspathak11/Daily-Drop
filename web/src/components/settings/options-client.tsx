@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import {
   ArrowLeft,
   Bell,
+  Bookmark,
   Check,
   ChevronRight,
   MessageSquare,
@@ -420,6 +421,19 @@ export function OptionsClient(_props: OptionsClientProps) {
           <SectionLabel label="APP & COMMUNITY" isLight={isLight} />
           <div className={`overflow-hidden rounded-[20px] border ${cardBg}`}>
             <InstallAppSettingsRow isLight={isLight} subTextColor={subTextColor} />
+
+            <Link
+              href="/saved"
+              className={`flex items-center justify-between border-b px-4 py-3.5 transition ${dividerColor} ${
+                isLight ? "hover:bg-slate-50" : "hover:bg-white/[0.03]"
+              }`}
+            >
+              <span className="flex items-center gap-3.5 text-sm font-semibold">
+                <Bookmark className={`h-[18px] w-[18px] ${subTextColor}`} />
+                Saved Stories
+              </span>
+              <ChevronRight className={`h-4 w-4 ${subTextColor}`} />
+            </Link>
 
             <Link
               href="/onboarding"

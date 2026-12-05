@@ -7,6 +7,7 @@ import 'package:daily_drop/features/auth/login_screen.dart';
 import 'package:daily_drop/features/contribute/submit_story_screen.dart';
 import 'package:daily_drop/features/feedback/feedback_screen.dart';
 import 'package:daily_drop/features/onboarding/onboarding_screen.dart';
+import 'package:daily_drop/features/saved/saved_drops_screen.dart';
 import 'package:daily_drop/features/settings/options_screen.dart';
 import 'package:daily_drop/features/shorts/shorts_feed_screen.dart';
 import 'package:daily_drop/features/splash/splash_screen.dart';
@@ -91,6 +92,13 @@ final GoRouter appRouter = GoRouter(
         state: state,
         child: const SubmitStoryScreen(),
         slideUp: true,
+      ),
+    ),
+    GoRoute(
+      path: '/saved',
+      pageBuilder: (context, state) => _smoothPage(
+        state: state,
+        child: const SavedDropsScreen(),
       ),
     ),
     GoRoute(

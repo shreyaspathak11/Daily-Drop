@@ -394,6 +394,12 @@ class OptionsScreen extends ConsumerWidget {
                     child: Column(
                       children: [
                         _ActionTile(
+                          icon: LucideIcons.bookmark,
+                          title: 'Saved Stories',
+                          onTap: () => context.push('/saved'),
+                        ),
+                        Divider(height: 1, color: palette.border),
+                        _ActionTile(
                           icon: LucideIcons.sparkles,
                           title: 'Replay Onboarding Tour',
                           onTap: () => context.push('/onboarding'),

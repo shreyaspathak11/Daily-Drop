@@ -11,6 +11,7 @@ import {
   Volume2,
 } from "lucide-react";
 
+import { useBookmarks } from "@/components/pwa/bookmarks-provider";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import { formatRelativeTime } from "@/lib/format";
 import type { DropWithMeta, ReactionEmoji } from "@/types/database";
@@ -85,9 +86,12 @@ export function ShortsNewsCard({
   onListenStory,
 }: ShortsNewsCardProps) {
   const { preferences } = usePreferences();
+  const { isBookmarked, toggleBookmark } = useBookmarks();
   const [imgFailed, setImgFailed] = useState(false);
-  const [bookmarked, setBookmarked] = useState(false);
   const [sharedFeedback, setSharedFeedback] = useState(false);
+  const [savedToast, setSavedToast] = useState(false);
+
+  const bookmarked = isBookmarked(drop.id);
 
   const isLight = preferences.theme === "light";
   const isAmoled = preferences.theme === "amoled";
@@ -117,16 +121,30 @@ export function ShortsNewsCard({
     (r) => r.count > 0 || r.emoji === "🔥" || r.emoji === "🚀" || r.emoji === "🤯"
   );
 
+  const handleToggleBookmark = () => {
+    const nowSaved = toggleBookmark(drop);
+    if (nowSaved) {
+      setSavedToast(true);
+      setTimeout(() => setSavedToast(false), 2400);
+    } else {
+      setSavedToast(false);
+    }
+  };
+
   const handleShare = async () => {
+    const appStoryUrl = `${window.location.origin}/drop/${drop.id}`;
+    const shareText = summaryParagraph
+      ? `${summaryParagraph.slice(0, 180)}\n\nRead on Daily Drop:`
+      : "Read on Daily Drop:";
     try {
       if (navigator.share) {
         await navigator.share({
           title: drop.title,
-          text: summaryParagraph || drop.title,
-          url: drop.url,
+          text: shareText,
+          url: appStoryUrl,
         });
       } else {
-        await navigator.clipboard.writeText(drop.url);
+        await navigator.clipboard.writeText(`${drop.title}\n${appStoryUrl}`);
         setSharedFeedback(true);
         setTimeout(() => setSharedFeedback(false), 1800);
       }
@@ -211,8 +229,18 @@ export function ShortsNewsCard({
 
           {sharedFeedback && (
             <span className="absolute right-4 top-14 z-20 rounded-full bg-emerald-400 px-2.5 py-0.5 text-[11px] font-bold text-slate-950 shadow-sm">
-              Link copied
+              Daily Drop link copied
             </span>
+          )}
+
+          {savedToast && (
+            <Link
+              href="/saved"
+              className="absolute right-4 top-14 z-20 inline-flex items-center gap-1.5 rounded-full bg-slate-900/90 px-3 py-1 text-[11px] font-bold text-white shadow-md backdrop-blur-md"
+            >
+              <Bookmark className="h-3 w-3 fill-amber-300 text-amber-300" />
+              <span>Saved · View</span>
+            </Link>
           )}
 
           {/* Bottom Hero Overlay Row: Source · Time pill on left, Audio/Save/Share glass icons on right */}
@@ -246,7 +274,7 @@ export function ShortsNewsCard({
               </button>
               <button
                 type="button"
-                onClick={() => setBookmarked((prev) => !prev)}
+                onClick={handleToggleBookmark}
                 title={bookmarked ? "Saved" : "Save"}
                 aria-label="Bookmark story"
                 className={`flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-md transition hover:bg-black/65 active:scale-95 ${
