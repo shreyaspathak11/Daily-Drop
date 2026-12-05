@@ -28,10 +28,24 @@ interface AudioBriefingPlayerProps {
   onJumpToDrop?: (dropId: string) => void;
 }
 
+interface WordTiming {
+  text: string;
+  offsetMs: number;
+  durationMs: number;
+  charStart: number;
+  charEnd: number;
+}
+
 interface LyricLine {
   text: string;
   charStart: number;
   charEnd: number;
+}
+
+interface BriefingApiResponse {
+  scriptText?: string;
+  audioUrl?: string | null;
+  wordTimings?: WordTiming[];
 }
 
 const SPEEDS = [1, 1.25, 1.5, 1.75];
@@ -73,6 +87,40 @@ function findActiveLineIndex(lines: LyricLine[], wordStart: number): number {
   }
   if (wordStart > 0) {
     return lines.length - 1;
+  }
+  return 0;
+}
+
+function findTimingAtMs(timings: WordTiming[], currentMs: number): WordTiming | null {
+  if (timings.length === 0) return null;
+  let lo = 0;
+  let hi = timings.length - 1;
+  let best = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (timings[mid].offsetMs <= currentMs) {
+      best = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return timings[best] ?? null;
+}
+
+function findStartMsForChar(
+  timings: WordTiming[],
+  charStart: number,
+  totalLength: number,
+  audioDurationSec: number
+): number {
+  if (timings.length > 0) {
+    const found = timings.find((t) => t.charStart >= charStart);
+    if (found) return found.offsetMs;
+    return timings[timings.length - 1].offsetMs;
+  }
+  if (totalLength > 0 && Number.isFinite(audioDurationSec) && audioDurationSec > 0) {
+    return Math.round((charStart / totalLength) * audioDurationSec * 1000);
   }
   return 0;
 }
@@ -238,13 +286,14 @@ export function AudioBriefingPlayer({
   const isSingle = mode === "single";
 
   const [scriptText, setScriptText] = useState<string>("");
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [wordTimings, setWordTimings] = useState<WordTiming[]>([]);
   const [miniTitle, setMiniTitle] = useState<string>("Top News");
   const [isLoadingScript, setIsLoadingScript] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [wordStart, setWordStart] = useState(0);
   const [wordEnd, setWordEnd] = useState(0);
   const [minimized, setMinimized] = useState(false);
-  const [speechSupported, setSpeechSupported] = useState(true);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selectedVoiceUri, setSelectedVoiceUri] = useState<string>("");
   const [rateIndex, setRateIndex] = useState(() => {
@@ -268,16 +317,29 @@ export function AudioBriefingPlayer({
   playbackRateRef.current = playbackRate;
   const scriptTextRef = useRef(scriptText);
   scriptTextRef.current = scriptText;
+  const lyricLinesRef = useRef(lyricLines);
+  lyricLinesRef.current = lyricLines;
+  const wordTimingsRef = useRef(wordTimings);
+  wordTimingsRef.current = wordTimings;
 
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
   const lineRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
   const loadGenRef = useRef(0);
   const speechSessionIdRef = useRef(0);
+  const rafSyncRef = useRef<number | null>(null);
   const fallbackTimerRef = useRef<number | null>(null);
   const startDelayTimerRef = useRef<number | null>(null);
-  const boundaryFiredRef = useRef(false);
+  const lastWordSpanRef = useRef<{ start: number; end: number }>({
+    start: -1,
+    end: -1,
+  });
 
   const clearTimers = useCallback(() => {
+    if (rafSyncRef.current !== null) {
+      window.cancelAnimationFrame(rafSyncRef.current);
+      rafSyncRef.current = null;
+    }
     if (fallbackTimerRef.current !== null) {
       window.clearInterval(fallbackTimerRef.current);
       fallbackTimerRef.current = null;
@@ -288,13 +350,9 @@ export function AudioBriefingPlayer({
     }
   }, []);
 
-  // Load best natural English TTS voice
+  // Load best local/natural browser voice as offline fallback
   useEffect(() => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setSpeechSupported(false);
-      return;
-    }
-
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     const loadVoices = () => {
       const available = window.speechSynthesis
         .getVoices()
@@ -303,7 +361,7 @@ export function AudioBriefingPlayer({
       if (!selectedVoiceUri && available.length > 0) {
         const preferred =
           available.find((v) =>
-            /natural|aria|jenny|andrew|guy|google us english|samantha/i.test(
+            /natural|andrew|aria|jenny|guy|samantha|google us english/i.test(
               v.name
             )
           ) ||
@@ -312,7 +370,6 @@ export function AudioBriefingPlayer({
         setSelectedVoiceUri(preferred.voiceURI);
       }
     };
-
     loadVoices();
     window.speechSynthesis.addEventListener?.("voiceschanged", loadVoices);
     return () => {
@@ -320,9 +377,12 @@ export function AudioBriefingPlayer({
     };
   }, [selectedVoiceUri]);
 
-  const stopSpeech = useCallback(() => {
+  const stopAllAudio = useCallback(() => {
     speechSessionIdRef.current += 1;
     clearTimers();
+    if (audioElRef.current) {
+      audioElRef.current.pause();
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -330,24 +390,122 @@ export function AudioBriefingPlayer({
   }, [clearTimers]);
 
   const resetToTopAndStop = useCallback(() => {
-    stopSpeech();
+    stopAllAudio();
+    if (audioElRef.current) {
+      audioElRef.current.currentTime = 0;
+    }
+    lastWordSpanRef.current = { start: 0, end: 0 };
     setWordStart(0);
     setWordEnd(0);
     lyricsScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-  }, [stopSpeech]);
+  }, [stopAllAudio]);
 
-  /**
-   * Speaks the exact unified [textOverride ?? scriptTextRef.current] from [charOffset]
-   * with a per-utterance session ID so speed changes, pauses, and jumps never race.
-   */
-  const speakFromOffset = useCallback(
-    (options?: { charOffset?: number; rate?: number; textOverride?: string }) => {
-      const fullText = (options?.textOverride ?? scriptTextRef.current).trim();
+  // 60fps word-boundary sync loop for HTML5 Neural MP3 audio (only re-renders when active word changes)
+  const startAudioSyncLoop = useCallback(() => {
+    if (rafSyncRef.current !== null) {
+      window.cancelAnimationFrame(rafSyncRef.current);
+    }
+
+    const tick = () => {
+      const audio = audioElRef.current;
+      if (!audio || audio.paused || audio.ended) {
+        rafSyncRef.current = null;
+        return;
+      }
+
+      const currentMs = audio.currentTime * 1000;
+      const timings = wordTimingsRef.current;
+      const fullText = scriptTextRef.current;
+
+      let nextStart = 0;
+      let nextEnd = 0;
+
+      if (timings.length > 0) {
+        const active = findTimingAtMs(timings, currentMs);
+        if (active) {
+          nextStart = active.charStart;
+          nextEnd = active.charEnd;
+        }
+      } else if (fullText.length > 0 && audio.duration > 0) {
+        const approx = Math.min(
+          fullText.length - 1,
+          Math.floor((audio.currentTime / audio.duration) * fullText.length)
+        );
+        const spaceBefore = fullText.lastIndexOf(" ", approx);
+        nextStart = spaceBefore === -1 ? 0 : spaceBefore + 1;
+        const spaceAfter = fullText.indexOf(" ", nextStart);
+        nextEnd = spaceAfter === -1 ? fullText.length : spaceAfter;
+      }
+
+      if (
+        nextStart !== lastWordSpanRef.current.start ||
+        nextEnd !== lastWordSpanRef.current.end
+      ) {
+        lastWordSpanRef.current = { start: nextStart, end: nextEnd };
+        setWordStart(nextStart);
+        setWordEnd(nextEnd);
+      }
+
+      rafSyncRef.current = window.requestAnimationFrame(tick);
+    };
+
+    rafSyncRef.current = window.requestAnimationFrame(tick);
+  }, []);
+
+  // Play real Neural MP3 via HTML5 <audio> — instant speed switching & millisecond seek!
+  const playHtmlAudio = useCallback(
+    async (srcUrl: string, startSec = 0) => {
+      stopAllAudio();
+      let audio = audioElRef.current;
+      if (!audio) {
+        audio = new Audio();
+        audio.preload = "auto";
+        audioElRef.current = audio;
+      }
+
+      audio.onended = () => {
+        resetToTopAndStop();
+      };
+      audio.onerror = () => {
+        clearTimers();
+        setIsPlaying(false);
+      };
+
+      if (audio.src !== srcUrl) {
+        audio.src = srcUrl;
+      }
+      audio.playbackRate = playbackRateRef.current;
+      try {
+        if (startSec >= 0) {
+          audio.currentTime = startSec;
+        }
+        await audio.play();
+        setIsPlaying(true);
+        startAudioSyncLoop();
+      } catch {
+        setIsPlaying(false);
+      }
+    },
+    [clearTimers, resetToTopAndStop, startAudioSyncLoop, stopAllAudio]
+  );
+
+  // Clean sentence-chunked Web Speech fallback (only used when MP3 audioUrl is unavailable)
+  const speakFallbackLine = useCallback(
+    (
+      lineIdx: number,
+      options?: { rate?: number; linesOverride?: LyricLine[] }
+    ) => {
+      const currentLines = options?.linesOverride ?? lyricLinesRef.current;
       if (
         typeof window === "undefined" ||
         !("speechSynthesis" in window) ||
-        !fullText
+        currentLines.length === 0
       ) {
+        return;
+      }
+
+      if (lineIdx < 0 || lineIdx >= currentLines.length) {
+        resetToTopAndStop();
         return;
       }
 
@@ -358,90 +516,74 @@ export function AudioBriefingPlayer({
       const wasActive = synth.speaking || synth.pending;
       synth.cancel();
 
-      const safeOffset = Math.max(
-        0,
-        Math.min(fullText.length - 1, options?.charOffset ?? 0)
-      );
-      const spokenSlice = fullText.slice(safeOffset).trimStart();
-      const actualOffset = fullText.length - spokenSlice.length;
+      const line = currentLines[lineIdx];
       const rate = options?.rate ?? playbackRateRef.current;
 
-      setWordStart(actualOffset);
-      setWordEnd(actualOffset);
+      lastWordSpanRef.current = { start: line.charStart, end: line.charStart };
+      setWordStart(line.charStart);
+      setWordEnd(line.charStart);
       setIsPlaying(true);
 
-      const launchUtterance = () => {
+      const launch = () => {
         if (sessionId !== speechSessionIdRef.current) return;
-
-        const utterance = new SpeechSynthesisUtterance(spokenSlice);
+        const utterance = new SpeechSynthesisUtterance(line.text);
         utterance.rate = rate;
         utterance.pitch = 1.02;
 
         const chosenVoice = voices.find((v) => v.voiceURI === selectedVoiceUri);
-        if (chosenVoice) {
-          utterance.voice = chosenVoice;
-        }
+        if (chosenVoice) utterance.voice = chosenVoice;
 
-        boundaryFiredRef.current = false;
+        let gotBoundary = false;
         const startedAt = Date.now();
 
         utterance.onboundary = (event) => {
           if (sessionId !== speechSessionIdRef.current) return;
           if (typeof event.charIndex === "number") {
-            boundaryFiredRef.current = true;
-            if (fallbackTimerRef.current !== null) {
-              window.clearInterval(fallbackTimerRef.current);
-              fallbackTimerRef.current = null;
-            }
-            const globalStart = Math.min(
-              fullText.length,
-              actualOffset + event.charIndex
-            );
-            const nextSpace = fullText.indexOf(" ", globalStart);
-            const globalEnd =
+            gotBoundary = true;
+            const gStart = line.charStart + event.charIndex;
+            const nextSpace = line.text.indexOf(" ", event.charIndex);
+            const gEnd =
               event.charLength && event.charLength > 0
-                ? Math.min(fullText.length, globalStart + event.charLength)
+                ? gStart + event.charLength
                 : nextSpace === -1
-                ? fullText.length
-                : nextSpace;
-            setWordStart(globalStart);
-            setWordEnd(globalEnd);
+                ? line.charEnd
+                : line.charStart + nextSpace;
+            setWordStart(gStart);
+            setWordEnd(gEnd);
           }
         };
 
-        // Smooth fallback tracker when a browser voice does not emit onboundary events
         fallbackTimerRef.current = window.setInterval(() => {
-          if (
-            sessionId !== speechSessionIdRef.current ||
-            boundaryFiredRef.current
-          ) {
+          if (sessionId !== speechSessionIdRef.current || gotBoundary) {
             if (fallbackTimerRef.current !== null) {
               window.clearInterval(fallbackTimerRef.current);
               fallbackTimerRef.current = null;
             }
             return;
           }
-          const elapsedSec = (Date.now() - startedAt) / 1000;
-          const approxLocal = Math.min(
-            spokenSlice.length - 1,
-            Math.floor(elapsedSec * 15.2 * rate)
+          const elapsed = (Date.now() - startedAt) / 1000;
+          const approx = Math.min(
+            line.text.length - 1,
+            Math.floor(elapsed * 15.2 * rate)
           );
-          if (approxLocal > 0) {
-            const globalApprox = actualOffset + approxLocal;
-            const wordBoundary = fullText.lastIndexOf(" ", globalApprox);
-            const start =
-              wordBoundary < actualOffset ? actualOffset : wordBoundary + 1;
-            const nextSpace = fullText.indexOf(" ", start);
-            const end = nextSpace === -1 ? fullText.length : nextSpace;
-            setWordStart(start);
-            setWordEnd(end);
+          if (approx > 0) {
+            const ws = line.text.lastIndexOf(" ", approx);
+            const s = ws === -1 ? 0 : ws + 1;
+            const ns = line.text.indexOf(" ", s);
+            const e = ns === -1 ? line.text.length : ns;
+            setWordStart(line.charStart + s);
+            setWordEnd(line.charStart + e);
           }
         }, 200);
 
         utterance.onend = () => {
           if (sessionId !== speechSessionIdRef.current) return;
           clearTimers();
-          resetToTopAndStop();
+          if (lineIdx + 1 < lyricLinesRef.current.length) {
+            speakFallbackLine(lineIdx + 1, { rate: playbackRateRef.current });
+          } else {
+            resetToTopAndStop();
+          }
         };
 
         utterance.onerror = () => {
@@ -454,101 +596,108 @@ export function AudioBriefingPlayer({
       };
 
       if (wasActive) {
-        startDelayTimerRef.current = window.setTimeout(launchUtterance, 65);
+        startDelayTimerRef.current = window.setTimeout(launch, 65);
       } else {
-        launchUtterance();
+        launch();
       }
     },
     [clearTimers, resetToTopAndStop, selectedVoiceUri, voices]
   );
 
-  // Load the exact briefing script:
-  // - Top News -> directly from backend pre-generated Top 5 AI briefing (/api/audio-briefing)
-  // - Single Story -> exact headline + paragraph of the selected Short
-  const loadAndSpeak = useCallback(async () => {
+  // Load briefing (pre-rendered Neural MP3 + exact word timestamps from Supabase/backend)
+  const loadAndPlay = useCallback(async () => {
     const gen = ++loadGenRef.current;
 
     if (mode === "single") {
       const target =
         drops.find((d) => d.id === singleDropId) ?? drops[0] ?? null;
-      const singleScript = buildAudioBriefingScript(drops, "single", singleDropId);
-      const exactText = singleScript.segments
-        .map((s) => s.spokenText)
-        .join(" ")
-        .trim();
-
       setMiniTitle(target?.title || "Audio");
-      setScriptText(exactText);
-      scriptTextRef.current = exactText;
-      setIsLoadingScript(false);
-      if (exactText) {
-        speakFromOffset({ charOffset: 0, textOverride: exactText });
-      }
-      return;
+    } else {
+      setMiniTitle("Top News");
     }
 
-    setMiniTitle("Top News");
     setIsLoadingScript(true);
     setScriptText("");
+    setAudioUrl(null);
+    setWordTimings([]);
     scriptTextRef.current = "";
+    wordTimingsRef.current = [];
 
-    let backendScript = "";
+    let data: BriefingApiResponse | null = null;
     try {
-      const response = await fetch("/api/audio-briefing?mode=top5", {
+      const qs =
+        mode === "single" && singleDropId
+          ? `mode=single&dropId=${encodeURIComponent(singleDropId)}`
+          : "mode=top5";
+      const response = await fetch(`/api/audio-briefing?${qs}`, {
         cache: "no-store",
       });
       if (response.ok) {
-        const data = (await response.json()) as { scriptText?: string };
-        backendScript = (data.scriptText || "").trim();
+        data = (await response.json()) as BriefingApiResponse;
       }
     } catch {
-      // Handled by fallback below
+      // Handled below
     }
 
     if (gen !== loadGenRef.current) return;
 
-    if (!backendScript) {
-      const fallback = buildAudioBriefingScript(drops, "top5");
-      backendScript = fallback.segments
-        .map((s) => s.spokenText)
-        .join(" ")
-        .trim();
+    let finalText = (data?.scriptText || "").trim();
+    if (!finalText) {
+      const fallback = buildAudioBriefingScript(drops, mode, singleDropId);
+      finalText = fallback.segments.map((s) => s.spokenText).join(" ").trim();
     }
 
-    setScriptText(backendScript);
-    scriptTextRef.current = backendScript;
+    const finalAudioUrl = data?.audioUrl || null;
+    const finalTimings = Array.isArray(data?.wordTimings)
+      ? data.wordTimings
+      : [];
+    const builtLines = buildLyricLines(finalText);
+
+    setScriptText(finalText);
+    setAudioUrl(finalAudioUrl);
+    setWordTimings(finalTimings);
+    scriptTextRef.current = finalText;
+    lyricLinesRef.current = builtLines;
+    wordTimingsRef.current = finalTimings;
     setIsLoadingScript(false);
 
-    if (backendScript) {
-      speakFromOffset({ charOffset: 0, textOverride: backendScript });
+    if (finalAudioUrl) {
+      await playHtmlAudio(finalAudioUrl, 0);
+    } else if (builtLines.length > 0) {
+      speakFallbackLine(0, { linesOverride: builtLines });
     }
-  }, [drops, mode, singleDropId, speakFromOffset]);
+  }, [drops, mode, playHtmlAudio, singleDropId, speakFallbackLine]);
 
   // Clean up on unmount
   useEffect(() => {
     return () => {
       speechSessionIdRef.current += 1;
       clearTimers();
+      if (audioElRef.current) {
+        audioElRef.current.pause();
+        audioElRef.current.src = "";
+      }
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
     };
   }, [clearTimers]);
 
-  // Triggered whenever user clicks Top News or a Short's audio icon
+  // Auto-play on Top News or Story Listen trigger
   const lastSignalRef = useRef(0);
   useEffect(() => {
     if (autoPlaySignal > 0 && autoPlaySignal !== lastSignalRef.current) {
       lastSignalRef.current = autoPlaySignal;
-      stopSpeech();
+      stopAllAudio();
       setMinimized(false);
+      lastWordSpanRef.current = { start: 0, end: 0 };
       setWordStart(0);
       setWordEnd(0);
-      void loadAndSpeak();
+      void loadAndPlay();
     }
-  }, [autoPlaySignal, loadAndSpeak, stopSpeech]);
+  }, [autoPlaySignal, loadAndPlay, stopAllAudio]);
 
-  // Auto-scroll active YouTube Music-style lyric line into center focus
+  // Silky smooth container scroll targeting ~34% from top (exact match for Flutter alignment: 0.34)
   const lastScrolledLineRef = useRef(-1);
   useEffect(() => {
     if (
@@ -558,20 +707,50 @@ export function AudioBriefingPlayer({
       activeLineIdx !== lastScrolledLineRef.current
     ) {
       lastScrolledLineRef.current = activeLineIdx;
-      lineRefs.current[activeLineIdx]?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
+      const container = lyricsScrollRef.current;
+      const targetEl = lineRefs.current[activeLineIdx];
+      if (container && targetEl) {
+        const targetTop =
+          targetEl.offsetTop - container.clientHeight * 0.34;
+        container.scrollTo({
+          top: Math.max(0, targetTop),
+          behavior: "smooth",
+        });
+      }
     }
   }, [activeLineIdx, minimized, open]);
 
-  const handleTogglePlay = () => {
+  const handleTogglePlay = async () => {
     if (isLoadingScript) return;
+
+    if (audioUrl && audioElRef.current) {
+      const audio = audioElRef.current;
+      if (isPlaying) {
+        audio.pause();
+        clearTimers();
+        setIsPlaying(false);
+      } else {
+        audio.playbackRate = playbackRateRef.current;
+        try {
+          await audio.play();
+          setIsPlaying(true);
+          startAudioSyncLoop();
+        } catch {
+          setIsPlaying(false);
+        }
+      }
+      return;
+    }
+
+    if (audioUrl) {
+      await playHtmlAudio(audioUrl, 0);
+      return;
+    }
+
     if (isPlaying) {
-      stopSpeech();
+      stopAllAudio();
     } else {
-      const activeLine = lyricLines[activeLineIdx];
-      speakFromOffset({ charOffset: activeLine ? activeLine.charStart : 0 });
+      speakFallbackLine(Math.max(0, activeLineIdx));
     }
   };
 
@@ -582,26 +761,50 @@ export function AudioBriefingPlayer({
     setRateIndex(nextIdx);
     updatePreferences({ audioSpeed: nextSpeed });
 
-    if (isPlaying) {
-      const activeLine = lyricLines[activeLineIdx];
-      speakFromOffset({
-        rate: nextSpeed,
-        charOffset: activeLine ? activeLine.charStart : 0,
-      });
+    // Real HTML5 Neural MP3 -> instant live speed change with ZERO pause or stutter!
+    if (audioUrl && audioElRef.current) {
+      audioElRef.current.playbackRate = nextSpeed;
+      return;
     }
+
+    if (isPlaying) {
+      speakFallbackLine(Math.max(0, activeLineIdx), { rate: nextSpeed });
+    }
+  };
+
+  const seekToLine = (lineIdx: number) => {
+    const target = lyricLines[lineIdx];
+    if (!target) return;
+
+    if (audioUrl) {
+      const startMs = findStartMsForChar(
+        wordTimings,
+        target.charStart,
+        scriptText.length,
+        audioElRef.current?.duration ?? 0
+      );
+      lastWordSpanRef.current = {
+        start: target.charStart,
+        end: target.charStart,
+      };
+      setWordStart(target.charStart);
+      setWordEnd(target.charStart);
+      void playHtmlAudio(audioUrl, startMs / 1000);
+      return;
+    }
+
+    speakFallbackLine(lineIdx);
   };
 
   const handlePreviousLine = () => {
     if (lyricLines.length === 0) return;
-    const prevIdx = Math.max(0, activeLineIdx - 1);
-    speakFromOffset({ charOffset: lyricLines[prevIdx].charStart });
+    seekToLine(Math.max(0, activeLineIdx - 1));
   };
 
   const handleNextLine = () => {
     if (lyricLines.length === 0) return;
-    const nextIdx = activeLineIdx + 1;
-    if (nextIdx < lyricLines.length) {
-      speakFromOffset({ charOffset: lyricLines[nextIdx].charStart });
+    if (activeLineIdx + 1 < lyricLines.length) {
+      seekToLine(activeLineIdx + 1);
     } else {
       resetToTopAndStop();
     }
@@ -613,7 +816,6 @@ export function AudioBriefingPlayer({
 
   const headerTitle = isSingle ? "Audio" : "Top News";
 
-  // Compact sleek mini-player bar (exact match for Flutter AudioMiniPlayerBar)
   if (minimized) {
     return (
       <div
@@ -643,7 +845,7 @@ export function AudioBriefingPlayer({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            handleTogglePlay();
+            void handleTogglePlay();
           }}
           aria-label={isPlaying ? "Pause audio" : "Play audio"}
           className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
@@ -660,7 +862,7 @@ export function AudioBriefingPlayer({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            stopSpeech();
+            stopAllAudio();
             onClose();
           }}
           aria-label="Close mini-player"
@@ -725,7 +927,7 @@ export function AudioBriefingPlayer({
               if (isPlaying) {
                 setMinimized(true);
               } else {
-                stopSpeech();
+                stopAllAudio();
                 onClose();
               }
             }}
@@ -746,7 +948,7 @@ export function AudioBriefingPlayer({
         {/* ONE MERGED YOUTUBE MUSIC-STYLE LIVE LYRICS FLOW */}
         <div
           ref={lyricsScrollRef}
-          className="dd-lyrics-mask flex-1 overflow-y-auto px-5 pb-16 pt-5 no-scrollbar"
+          className="dd-lyrics-mask relative flex-1 overflow-y-auto px-5 pb-20 pt-5 no-scrollbar"
         >
           {isLoadingScript ? (
             <div className="flex h-full items-center justify-center">
@@ -755,17 +957,9 @@ export function AudioBriefingPlayer({
                   isLight ? "text-slate-400" : "text-slate-500"
                 }`}
               >
-                Loading briefing...
+                Loading audio...
               </p>
             </div>
-          ) : !speechSupported ? (
-            <p
-              className={`mb-3 text-xs ${
-                isLight ? "text-amber-700" : "text-amber-300"
-              }`}
-            >
-              Audio playback is unavailable in this browser.
-            </p>
           ) : lyricLines.length === 0 ? (
             <div className="flex h-full items-center justify-center">
               <p
@@ -797,9 +991,7 @@ export function AudioBriefingPlayer({
                       lineRefs.current[index] = el;
                     }}
                     type="button"
-                    onClick={() =>
-                      speakFromOffset({ charOffset: line.charStart })
-                    }
+                    onClick={() => seekToLine(index)}
                     className={`block w-full text-left tracking-[-0.015em] transition-all duration-200 ${
                       isCurrent
                         ? `text-[16.5px] font-bold leading-[1.48] ${
@@ -860,8 +1052,8 @@ export function AudioBriefingPlayer({
 
             <button
               type="button"
-              disabled={!speechSupported || isLoadingScript || !scriptText}
-              onClick={handleTogglePlay}
+              disabled={isLoadingScript || !scriptText}
+              onClick={() => void handleTogglePlay()}
               aria-label={isPlaying ? "Pause" : "Play"}
               className={`flex h-11 w-11 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-40 ${
                 isLight

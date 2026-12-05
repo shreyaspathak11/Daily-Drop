@@ -1,3 +1,5 @@
+import base64
+
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -13,7 +15,10 @@ from app.models.schemas import (
     RunAgentResponse,
     SummarizeUrlRequest,
     SummarizeUrlResponse,
+    SynthesizeAudioRequest,
+    SynthesizeAudioResponse,
     TopBriefingResponse,
+    WordTimingItem,
 )
 from app.pipeline.curator import (
     curate_agent_run,
@@ -26,6 +31,7 @@ from app.services.anchor_narrator import (
     generate_anchor_script,
     generate_and_store_top_briefing,
 )
+from app.services.neural_tts import synthesize_neural_speech
 from app.services.supabase_client import SupabaseStore
 
 app = FastAPI(
@@ -184,3 +190,30 @@ async def refresh_top_briefing(
 ) -> TopBriefingResponse:
     """Force-regenerate and store a fresh merged Top 5 AI broadcast script."""
     return await generate_and_store_top_briefing(current_settings, force=True)
+
+
+@app.post(
+    "/audio/synthesize",
+    response_model=SynthesizeAudioResponse,
+)
+async def synthesize_audio(
+    payload: SynthesizeAudioRequest,
+) -> SynthesizeAudioResponse:
+    """Synthesize neural studio MP3 + exact word timestamps for single-story playback."""
+    result = await synthesize_neural_speech(
+        payload.text,
+        voice_name=payload.voice_name,
+    )
+    if not result:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Neural audio synthesis is temporarily unavailable.",
+        )
+    return SynthesizeAudioResponse(
+        audio_base64=base64.b64encode(result.mp3_bytes).decode("ascii"),
+        voice_name=result.voice_name,
+        word_timings=[
+            WordTimingItem.model_validate(item) for item in result.word_timings
+        ],
+        duration_ms=result.duration_ms,
+    )

@@ -12,7 +12,9 @@ from app.models.schemas import (
     AnchorScriptResponse,
     AnchorSegmentOutput,
     TopBriefingResponse,
+    WordTimingItem,
 )
+from app.services.neural_tts import DEFAULT_ANCHOR_VOICE, synthesize_neural_speech
 from app.services.supabase_client import SupabaseStore
 
 logger = logging.getLogger("daily_drop.anchor")
@@ -434,6 +436,12 @@ async def generate_and_store_top_briefing(
                 drop_ids=[str(i) for i in (existing.get("drop_ids") or [])],
                 source_hash=str(existing.get("source_hash", "")),
                 provider_used=str(existing.get("provider_used", "cached")),
+                audio_url=existing.get("audio_url"),
+                voice_name=str(existing.get("voice_name") or DEFAULT_ANCHOR_VOICE),
+                word_timings=[
+                    WordTimingItem.model_validate(item)
+                    for item in (existing.get("word_timings") or [])
+                ],
                 created_at=existing.get("created_at"),
             )
         return TopBriefingResponse(script_text="", provider_used="empty")
@@ -446,6 +454,7 @@ async def generate_and_store_top_briefing(
             existing
             and existing.get("source_hash") == source_hash
             and str(existing.get("script_text", "")).strip()
+            and existing.get("audio_url")
         ):
             return TopBriefingResponse(
                 id=str(existing.get("id")),
@@ -453,15 +462,42 @@ async def generate_and_store_top_briefing(
                 drop_ids=[str(i) for i in (existing.get("drop_ids") or drop_ids)],
                 source_hash=source_hash,
                 provider_used=str(existing.get("provider_used", "cached")),
+                audio_url=existing.get("audio_url"),
+                voice_name=str(existing.get("voice_name") or DEFAULT_ANCHOR_VOICE),
+                word_timings=[
+                    WordTimingItem.model_validate(item)
+                    for item in (existing.get("word_timings") or [])
+                ],
                 created_at=existing.get("created_at"),
             )
 
     script_text, provider_used = await generate_merged_briefing_text(top_drops, settings)
+
+    # Synthesize studio neural MP3 + exact word timestamps and upload to Supabase Storage
+    audio_url: str | None = None
+    voice_name = DEFAULT_ANCHOR_VOICE
+    word_timings: list[dict] = []
+
+    synthesized = await synthesize_neural_speech(script_text, voice_name=voice_name)
+    if synthesized:
+        voice_name = synthesized.voice_name
+        word_timings = synthesized.word_timings
+        try:
+            audio_url = await store.upload_audio_mp3(
+                f"top-news/{source_hash[:16]}.mp3",
+                synthesized.mp3_bytes,
+            )
+        except Exception as exc:
+            logger.warning("Failed uploading Top News MP3 to Supabase Storage: %s", exc)
+
     saved = await store.save_audio_briefing(
         script_text=script_text,
         drop_ids=drop_ids,
         source_hash=source_hash,
         provider_used=provider_used,
+        audio_url=audio_url,
+        voice_name=voice_name,
+        word_timings=word_timings,
     )
 
     return TopBriefingResponse(
@@ -470,6 +506,9 @@ async def generate_and_store_top_briefing(
         drop_ids=drop_ids,
         source_hash=source_hash,
         provider_used=provider_used,
+        audio_url=audio_url,
+        voice_name=voice_name,
+        word_timings=[WordTimingItem.model_validate(item) for item in word_timings],
         created_at=saved.get("created_at") if saved else None,
     )
 

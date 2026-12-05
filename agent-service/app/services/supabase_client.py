@@ -233,7 +233,7 @@ class SupabaseStore:
                 f"{self.base_url}/audio_briefings",
                 headers=self.headers,
                 params={
-                    "select": "id,briefing_type,script_text,drop_ids,source_hash,provider_used,created_at",
+                    "select": "id,briefing_type,script_text,drop_ids,source_hash,provider_used,audio_url,voice_name,word_timings,created_at",
                     "briefing_type": f"eq.{briefing_type}",
                     "order": "created_at.desc",
                     "limit": "1",
@@ -243,6 +243,22 @@ class SupabaseStore:
             rows = response.json()
             return rows[0] if rows else None
 
+    async def upload_audio_mp3(self, object_path: str, mp3_bytes: bytes) -> str | None:
+        if not self.enabled or not mp3_bytes:
+            return None
+        storage_root = f"{self.settings.supabase_url.rstrip('/')}/storage/v1"
+        upload_url = f"{storage_root}/object/audio-briefings/{object_path.lstrip('/')}"
+        headers = {
+            "apikey": self.settings.supabase_service_role_key,
+            "Authorization": f"Bearer {self.settings.supabase_service_role_key}",
+            "Content-Type": "audio/mpeg",
+            "x-upsert": "true",
+        }
+        async with httpx.AsyncClient(timeout=25.0) as client:
+            response = await client.post(upload_url, headers=headers, content=mp3_bytes)
+            response.raise_for_status()
+        return f"{storage_root}/object/public/audio-briefings/{object_path.lstrip('/')}"
+
     async def save_audio_briefing(
         self,
         *,
@@ -250,6 +266,9 @@ class SupabaseStore:
         drop_ids: list[str],
         source_hash: str,
         provider_used: str,
+        audio_url: str | None = None,
+        voice_name: str = "en-US-AndrewNeural",
+        word_timings: list[dict] | None = None,
         briefing_type: str = "top_news",
     ) -> dict | None:
         if not self.enabled:
@@ -261,6 +280,9 @@ class SupabaseStore:
             "drop_ids": drop_ids,
             "source_hash": source_hash,
             "provider_used": provider_used,
+            "audio_url": audio_url,
+            "voice_name": voice_name,
+            "word_timings": word_timings or [],
         }
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.post(
