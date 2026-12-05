@@ -7,12 +7,14 @@ import 'package:daily_drop/core/animations/drop_loader.dart';
 import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/data/bookmarks_provider.dart';
+import 'package:daily_drop/data/drops_repository.dart';
 import 'package:daily_drop/data/preferences_provider.dart';
 import 'package:daily_drop/features/audio_briefing/audio_briefing_sheet.dart';
 import 'package:daily_drop/features/audio_briefing/audio_controller.dart';
 import 'package:daily_drop/features/shorts/end_of_feed_page.dart';
 import 'package:daily_drop/features/shorts/short_reel_page.dart';
 import 'package:daily_drop/features/shorts/shorts_controller.dart';
+import 'package:daily_drop/features/shorts/sign_in_gate_page.dart';
 
 class ShortsFeedScreen extends ConsumerStatefulWidget {
   const ShortsFeedScreen({super.key});
@@ -99,14 +101,22 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
     final prefs = ref.watch(preferencesProvider);
     final savedDrops = ref.watch(bookmarksProvider);
     final bookmarksNotifier = ref.read(bookmarksProvider.notifier);
+    final authAsync = ref.watch(authStateProvider);
+    final isSignedIn = (authAsync.valueOrNull?.session?.user ??
+            ref.read(supabaseClientProvider).auth.currentUser) !=
+        null;
     final audioState = ref.watch(audioBriefingProvider);
     final controller = ref.read(shortsFeedProvider.notifier);
 
-    final totalPages = feed.drops.length + 1;
+    const freeGuestLimit = 2;
+    final visibleDrops = isSignedIn
+        ? feed.drops
+        : feed.drops.take(freeGuestLimit).toList();
+    final totalPages = visibleDrops.length + 1;
     final hasStoryUnderHeader =
         !feed.isLoadingInitial &&
-        feed.drops.isNotEmpty &&
-        _currentPage < feed.drops.length - 0.5;
+        visibleDrops.isNotEmpty &&
+        _currentPage < visibleDrops.length - 0.5;
     final headerInkColor = hasStoryUnderHeader
         ? Colors.white
         : palette.textPrimary;
@@ -178,15 +188,23 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                     itemCount: totalPages,
                     onPageChanged: (index) {
                       MotionCurves.tapTick();
-                      if (index >= 0 && index < feed.drops.length) {
-                        controller.markDropSeen(feed.drops[index].id);
+                      if (index >= 0 && index < visibleDrops.length) {
+                        controller.markDropSeen(visibleDrops[index].id);
                       }
-                      if (feed.hasMore && index >= feed.drops.length - 2) {
+                      if (isSignedIn &&
+                          feed.hasMore &&
+                          index >= visibleDrops.length - 2) {
                         controller.loadMore();
                       }
                     },
                     itemBuilder: (context, index) {
-                      if (index >= feed.drops.length) {
+                      if (index >= visibleDrops.length) {
+                        if (!isSignedIn) {
+                          return SignInGatePage(
+                            onSignIn: () => context.push('/login'),
+                            onGoToTop: _scrollToTop,
+                          );
+                        }
                         if (feed.hasMore) {
                           return const Center(
                             child: DropLoader(
@@ -205,7 +223,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                         );
                       }
 
-                      final drop = feed.drops[index];
+                      final drop = visibleDrops[index];
                       final delta = (index - _currentPage).clamp(-1.0, 1.0);
 
                       return ShortReelPage(

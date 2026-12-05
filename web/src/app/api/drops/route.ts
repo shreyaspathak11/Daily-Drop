@@ -25,7 +25,29 @@ export async function GET(request: NextRequest) {
   const source = rawSource && VALID_SOURCES.has(rawSource) ? rawSource : undefined;
 
   const profile = await getActiveProfile();
-  const page = await getPublishedDropsPage(profile?.id ?? null, {
+
+  // Guests get 2 free stories; sign-in unlocks the full feed
+  if (!profile) {
+    if (offset >= 2) {
+      return NextResponse.json({
+        drops: [],
+        hasMore: false,
+        nextOffset: 2,
+      });
+    }
+    const guestPage = await getPublishedDropsPage(null, {
+      limit: Math.min(limit, 2 - offset),
+      offset,
+      source,
+    });
+    return NextResponse.json({
+      drops: guestPage.drops.slice(0, 2),
+      hasMore: false,
+      nextOffset: guestPage.drops.length,
+    });
+  }
+
+  const page = await getPublishedDropsPage(profile.id, {
     limit,
     offset,
     source,

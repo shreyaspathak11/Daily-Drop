@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
+  ArrowRight,
   ArrowUp,
   CheckCircle2,
   Headphones,
+  Lock,
   RefreshCw,
   Settings,
 } from "lucide-react";
@@ -23,6 +25,7 @@ import type { DropWithMeta, ReactionEmoji } from "@/types/database";
 interface FeedClientProps {
   initialDrops: DropWithMeta[];
   initialHasMore: boolean;
+  isAuthenticated?: boolean;
   demoMode: boolean;
 }
 
@@ -33,6 +36,7 @@ interface DropsPageResponse {
 }
 
 const PAGE_SIZE = 10;
+const FREE_GUEST_LIMIT = 2;
 const SEEN_STORAGE_KEY = "dd_seen_drop_ids";
 const MAX_SEEN_IDS = 200;
 
@@ -97,10 +101,14 @@ function rankDropsForSession(
 export function FeedClient({
   initialDrops,
   initialHasMore,
+  isAuthenticated = false,
   demoMode,
 }: FeedClientProps) {
   const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
+  const isSignedIn =
+    sessionStatus === "authenticated" ||
+    (sessionStatus === "loading" && isAuthenticated);
   const { preferences } = usePreferences();
   const isLight = preferences.theme === "light";
   const isAmoled = preferences.theme === "amoled";
@@ -158,7 +166,9 @@ export function FeedClient({
     const cards = deck.querySelectorAll("[data-drop-id]");
     cards.forEach((node) => observer.observe(node));
 
-    return () => observer.disconnect();
+    const visibleDrops = isSignedIn ? drops : drops.slice(0, FREE_GUEST_LIMIT);
+
+  return () => observer.disconnect();
   }, [drops]);
 
   const fetchLatest = useCallback(async (scrollTop = false, rotate = false) => {
@@ -177,7 +187,7 @@ export function FeedClient({
   }, []);
 
   const loadMoreDrops = useCallback(async () => {
-    if (loadingMoreRef.current || !hasMore) return;
+    if (!isSignedIn || loadingMoreRef.current || !hasMore) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
@@ -201,7 +211,7 @@ export function FeedClient({
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [hasMore]);
+  }, [hasMore, isSignedIn]);
 
   const handleDeckScroll = useCallback(() => {
     const el = deckRef.current;
@@ -255,7 +265,9 @@ export function FeedClient({
       )
       .subscribe();
 
-    return () => {
+    const visibleDrops = isSignedIn ? drops : drops.slice(0, FREE_GUEST_LIMIT);
+
+  return () => {
       void supabase.removeChannel(channel);
     };
   }, [demoMode]);
@@ -335,6 +347,8 @@ export function FeedClient({
     target?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  const visibleDrops = isSignedIn ? drops : drops.slice(0, FREE_GUEST_LIMIT);
+
   return (
     <div className="relative flex h-[calc(100dvh-68px)] flex-col overflow-hidden">
       {/* Instagram-style transparent overlay top bar */}
@@ -402,7 +416,7 @@ export function FeedClient({
           onScroll={handleDeckScroll}
           className="flex-1 snap-y snap-mandatory overflow-y-scroll scroll-smooth no-scrollbar"
         >
-          {drops.map((drop) => (
+          {visibleDrops.map((drop) => (
             <ShortsNewsCard
               key={drop.id}
               drop={drop}
@@ -411,7 +425,75 @@ export function FeedClient({
             />
           ))}
 
-          {loadingMore ? (
+          {!isSignedIn ? (
+            <div
+              className={`flex h-full w-full snap-start snap-always flex-col items-center justify-center px-8 text-center ${
+                isLight
+                  ? "bg-[#F8FAFC] text-slate-900 dd-dot-matrix-light"
+                  : isAmoled
+                  ? "bg-black text-white dd-dot-matrix-dark"
+                  : "bg-[#090F1E] text-white dd-dot-matrix-dark"
+              }`}
+            >
+              <div className="flex w-full max-w-[310px] flex-col items-center">
+                <div className="relative flex h-16 w-16 items-center justify-center">
+                  <span
+                    aria-hidden
+                    className="absolute inset-0 rounded-full bg-gradient-to-tr from-indigo-500/40 via-sky-400/30 to-violet-500/40 blur-xl"
+                  />
+                  <img
+                    src="/logo.png"
+                    alt="Daily Drop"
+                    className="relative z-10 h-16 w-16 rounded-full border border-white/25 object-cover shadow-[0_10px_28px_rgba(79,70,229,0.32)]"
+                  />
+                  <span
+                    className={`absolute -bottom-1 -right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full border shadow-sm ${
+                      isLight
+                        ? "border-white bg-slate-900 text-white"
+                        : "border-slate-900 bg-sky-400 text-slate-950"
+                    }`}
+                  >
+                    <Lock className="h-3 w-3 stroke-[2.5]" />
+                  </span>
+                </div>
+
+                <h3 className="mt-6 text-[22px] font-extrabold tracking-tight">
+                  Sign in for more drops
+                </h3>
+                <p
+                  className={`mt-2 text-xs leading-relaxed ${
+                    isLight ? "text-slate-500" : "text-slate-400"
+                  }`}
+                >
+                  You&apos;ve read your {FREE_GUEST_LIMIT} free stories. Sign in
+                  to unlock today&apos;s full feed.
+                </p>
+
+                <Link
+                  href="/login?next=/"
+                  className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6366F1] via-[#4F46E5] to-[#3B82F6] px-5 py-3.5 text-sm font-bold text-white shadow-[0_10px_28px_rgba(79,70,229,0.32)] transition hover:brightness-105 active:scale-[0.98]"
+                >
+                  <span>Sign in to continue</span>
+                  <ArrowRight className="h-4 w-4 stroke-[2.5]" />
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    deckRef.current?.scrollTo({ top: 0, behavior: "smooth" })
+                  }
+                  className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                    isLight
+                      ? "text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
+                      : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
+                  }`}
+                >
+                  <ArrowUp className="h-3.5 w-3.5" />
+                  Back to top
+                </button>
+              </div>
+            </div>
+          ) : loadingMore ? (
             <div className="flex h-32 snap-start items-center justify-center py-4">
               <DropLoader compact label="Loading more..." />
             </div>

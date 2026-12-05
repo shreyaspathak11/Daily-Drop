@@ -43,8 +43,9 @@ export default async function HomeFeedPage({
   }
 
   const localMode = isLocalStoreMode();
+  const isAuthenticated = Boolean(profile);
   const initialPage = await getPublishedDropsPage(profile?.id ?? null, {
-    limit: 20,
+    limit: isAuthenticated ? 20 : 2,
     offset: 0,
   });
 
@@ -58,7 +59,8 @@ export default async function HomeFeedPage({
     >
       <FeedClient
         initialDrops={initialPage.drops}
-        initialHasMore={initialPage.hasMore}
+        initialHasMore={isAuthenticated ? initialPage.hasMore : false}
+        isAuthenticated={isAuthenticated}
         demoMode={localMode}
       />
     </MobileShell>
