@@ -1,21 +1,26 @@
 from fastapi.testclient import TestClient
 import pytest
 
-from app.config import get_settings
-from app.fetchers.anthropic import parse_anthropic_feed
-from app.fetchers.arxiv import parse_arxiv_feed, parse_hf_daily_papers
-from app.fetchers.gitradar import parse_github_search_payload
-from app.fetchers.hackernews import matches_tech_keywords
-from app.fetchers.reddit import parse_reddit_posts
-from app.fetchers.tech_feeds import parse_tech_rss_feed
-from app.fetchers.web_news import parse_web_news_results
+from app.config.settings import get_settings
+from app.controllers.audio_controller import AudioController
+from app.controllers.publish_controller import PublishController
 from app.main import app
-from app.models.schemas import CandidateStory, CuratedDropOutput, LLMResult
-from app.pipeline.curator import deduplicate_candidates
-from app.providers.llm_provider import has_boilerplate_summary
+from app.models.audio import TopBriefingResponse
+from app.models.crawler import CandidateStory
+from app.models.curation import CuratedDropOutput, LLMResult
+from app.services.crawlers.anthropic_crawler_service import AnthropicCrawlerService
+from app.services.crawlers.arxiv_crawler_service import ArxivCrawlerService
+from app.services.crawlers.gitradar_crawler_service import GitRadarCrawlerService
+from app.services.crawlers.reddit_crawler_service import RedditCrawlerService
+from app.services.crawlers.tech_feeds_crawler_service import TechFeedsCrawlerService
+from app.services.crawlers.web_news_crawler_service import WebNewsCrawlerService
+from app.services.prompt_loader_service import PromptLoaderService
+from app.utils.content_filters import matches_tech_keywords
+from app.utils.text_cleaning import has_boilerplate_summary
+from app.utils.url_utils import deduplicate_candidates
 
 
-class FakeGroqCurator:
+class FakeGroqCuratorService:
     async def curate_story(
         self,
         story: CandidateStory,
@@ -35,6 +40,7 @@ class FakeGroqCurator:
             tokens_used=240,
             provider_used="groq:test-stub",
         )
+
 
 SAMPLE_ARXIV_RSS = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
@@ -56,6 +62,14 @@ SAMPLE_ARXIV_RSS = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+def test_prompt_loader_reads_markdown_prompts() -> None:
+    loader = PromptLoaderService()
+    curation_prompt = loader.load("story_curation_prompt.md")
+    briefing_prompt = loader.load("top_briefing_prompt.md")
+    assert "Daily Drop" in curation_prompt
+    assert "script_text" in briefing_prompt
+
+
 def test_hackernews_keyword_filter() -> None:
     assert matches_tech_keywords("vLLM 0.6.0 cuts LLM inference latency by 2.7x")
     assert matches_tech_keywords("Rust 1.83 adds const mut references for systems code")
@@ -63,7 +77,8 @@ def test_hackernews_keyword_filter() -> None:
 
 
 def test_parse_arxiv_feed_deduplicates_and_strips_html() -> None:
-    papers = parse_arxiv_feed(SAMPLE_ARXIV_RSS, limit=5)
+    crawler = ArxivCrawlerService()
+    papers = crawler.parse_arxiv_feed(SAMPLE_ARXIV_RSS, limit=5)
     assert len(papers) == 1
     assert papers[0].source == "arxiv"
     assert papers[0].url == "https://arxiv.org/abs/2612.01492"
@@ -80,21 +95,25 @@ def test_parse_hf_daily_papers_and_boilerplate_gate() -> None:
             "paper": {"id": "2612.02295", "upvotes": 42, "authors": [{"name": "Alice Smith"}]},
         }
     ]
-    papers = parse_hf_daily_papers(payload, limit=5)
+    papers = ArxivCrawlerService().parse_hf_daily_papers(payload, limit=5)
     assert len(papers) == 1
     assert papers[0].url == "https://arxiv.org/abs/2612.02295"
     assert papers[0].og_image_url == "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.02295.png"
 
-    assert has_boilerplate_summary([
-        "Published on huggingface.co by Hugging Face via rss.",
-        "Read the full technical write-up and discussion on huggingface.co.",
-        "Open the original source for full benchmarks and implementation details.",
-    ])
-    assert not has_boilerplate_summary([
-        "Alibaba released Qwen4-35B-A3B for local multimodal inference.",
-        "It uses a mixture-of-experts architecture with a 1M-token context window.",
-        "Developers can run it on-device using transformers or llama.cpp.",
-    ])
+    assert has_boilerplate_summary(
+        [
+            "Published on huggingface.co by Hugging Face via rss.",
+            "Read the full technical write-up and discussion on huggingface.co.",
+            "Open the original source for full benchmarks and implementation details.",
+        ]
+    )
+    assert not has_boilerplate_summary(
+        [
+            "Alibaba released Qwen4-35B-A3B for local multimodal inference.",
+            "It uses a mixture-of-experts architecture with a 1M-token context window.",
+            "Developers can run it on-device using transformers or llama.cpp.",
+        ]
+    )
 
 
 def test_parse_github_search_payload() -> None:
@@ -111,7 +130,7 @@ def test_parse_github_search_payload() -> None:
             }
         ]
     }
-    repos = parse_github_search_payload(payload, limit=5)
+    repos = GitRadarCrawlerService().parse_payload(payload, limit=5)
     assert len(repos) == 1
     assert repos[0].source == "github"
     assert "vllm-project/vllm" in repos[0].title
@@ -124,8 +143,7 @@ def test_deduplicate_candidates_normalizes_trailing_slash() -> None:
         CandidateStory(title="B", url="https://example.com/fresh", source="hackernews"),
         CandidateStory(title="C", url="https://example.com/fresh/", source="github"),
     ]
-    existing = {"https://example.com/post"}
-    result = deduplicate_candidates(candidates, existing)
+    result = deduplicate_candidates(candidates, {"https://example.com/post"})
     assert len(result) == 1
     assert result[0].url == "https://example.com/fresh"
 
@@ -142,11 +160,26 @@ def test_curated_drop_output_validation_normalizes_tags_and_bullets() -> None:
     assert len(output.summary_bullets) == 3
 
 
-def test_health_and_admin_key_protection() -> None:
+def test_health_openapi_and_admin_key_protection() -> None:
     client = TestClient(app)
     health = client.get("/health")
     assert health.status_code == 200
     assert health.json()["status"] == "ok"
+
+    openapi = client.get("/openapi.json")
+    assert openapi.status_code == 200
+    paths = openapi.json()["paths"]
+    for expected in (
+        "/health",
+        "/agents/fetch-live",
+        "/agents/summarize-url",
+        "/agents/rewrite-drop",
+        "/drops/publish-scheduled",
+        "/audio/top-briefing",
+        "/audio/top-briefing/refresh",
+        "/audio/synthesize",
+    ):
+        assert expected in paths
 
     unauthorized = client.post("/agents/fetch-live", json={"agent": "hackernews"})
     assert unauthorized.status_code == 401
@@ -154,17 +187,20 @@ def test_health_and_admin_key_protection() -> None:
 
 @pytest.mark.asyncio
 async def test_summarize_url_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_scrape(_url: str) -> tuple[str, str, str | None]:
+    async def fake_scrape(_self, _url: str, timeout: float = 12.0) -> tuple[str, str, str | None]:
         return (
             "SQLite 3.48 Native Vector Search",
             "SQLite 3.48 introduces built-in quantized vector similarity indexing. Benchmarks hit sub-5ms queries.",
             None,
         )
 
-    monkeypatch.setattr("app.pipeline.curator.scrape_article_context", fake_scrape)
     monkeypatch.setattr(
-        "app.pipeline.curator.create_llm_provider",
-        lambda _settings: FakeGroqCurator(),
+        "app.services.article_scraper_service.ArticleScraperService.scrape_article",
+        fake_scrape,
+    )
+    monkeypatch.setattr(
+        "app.controllers.curation_controller.GroqCuratorService",
+        lambda _settings: FakeGroqCuratorService(),
     )
 
     client = TestClient(app)
@@ -182,7 +218,7 @@ async def test_summarize_url_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_fetch_live_endpoint_returns_curated_drops(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_hn(limit: int = 6) -> list[CandidateStory]:
+    async def fake_hn_fetch(_self, limit: int = 6) -> list[CandidateStory]:
         return [
             CandidateStory(
                 title="Llama 4 Inference Engine Benchmarks",
@@ -194,13 +230,7 @@ def test_fetch_live_endpoint_returns_curated_drops(monkeypatch: pytest.MonkeyPat
             )
         ]
 
-    monkeypatch.setattr("app.pipeline.curator.fetch_hackernews_stories", fake_hn)
-    monkeypatch.setattr(
-        "app.pipeline.curator.create_llm_provider",
-        lambda _settings: FakeGroqCurator(),
-    )
-
-    class DummyStore:
+    class DummyStorage:
         enabled = False
 
         async def get_existing_urls(self) -> set[str]:
@@ -215,8 +245,18 @@ def test_fetch_live_endpoint_returns_curated_drops(monkeypatch: pytest.MonkeyPat
         async def update_agent_run(self, *args, **kwargs) -> None:
             return None
 
-    monkeypatch.setattr("app.pipeline.curator.SupabaseStore", lambda _s: DummyStore())
-    monkeypatch.setattr("app.main.SupabaseStore", lambda _s: DummyStore())
+    monkeypatch.setattr(
+        "app.services.crawlers.hackernews_crawler_service.HackerNewsCrawlerService.fetch",
+        fake_hn_fetch,
+    )
+    monkeypatch.setattr(
+        "app.controllers.crawler_controller.GroqCuratorService",
+        lambda _settings: FakeGroqCuratorService(),
+    )
+    monkeypatch.setattr(
+        "app.controllers.crawler_controller.SupabaseStorageService",
+        lambda _settings: DummyStorage(),
+    )
 
     client = TestClient(app)
     api_key = get_settings().admin_api_key
@@ -252,7 +292,7 @@ def test_parse_reddit_posts_filters_low_signal() -> None:
             "score": 5,
         },
     ]
-    parsed = parse_reddit_posts(posts, limit=5)
+    parsed = RedditCrawlerService().parse_posts(posts, limit=5)
     assert len(parsed) == 1
     assert parsed[0].source == "reddit"
     assert "[r/LocalLLaMA]" in parsed[0].title
@@ -271,11 +311,11 @@ def test_parse_anthropic_and_tech_rss_feeds() -> None:
       </channel>
     </rss>"""
 
-    anthropic_items = parse_anthropic_feed(sample_xml, limit=3)
+    anthropic_items = AnthropicCrawlerService().parse_feed(sample_xml, limit=3)
     assert len(anthropic_items) == 1
     assert anthropic_items[0].source == "anthropic"
 
-    rss_items = parse_tech_rss_feed(sample_xml, publisher_name="OpenAI", limit=3)
+    rss_items = TechFeedsCrawlerService().parse_feed(sample_xml, publisher_name="OpenAI", limit=3)
     assert len(rss_items) == 1
     assert rss_items[0].source == "rss"
     assert rss_items[0].og_image_url == "https://www.anthropic.com/images/rust-api.png"
@@ -298,7 +338,7 @@ def test_parse_indian_ai_rss_filters_non_ai_noise() -> None:
       </channel>
     </rss>"""
 
-    items = parse_tech_rss_feed(
+    items = TechFeedsCrawlerService().parse_feed(
         sample_xml,
         publisher_name="Inc42 India AI",
         limit=3,
@@ -310,7 +350,7 @@ def test_parse_indian_ai_rss_filters_non_ai_noise() -> None:
     assert "[India AI · Inc42 India AI]" in items[0].raw_content
 
 
-def test_parse_web_news_results_handles_parallel_and_currents() -> None:
+def test_parse_web_news_results_handles_parallel() -> None:
     items = [
         {
             "title": "NSA advises transition to post-quantum cryptography",
@@ -319,7 +359,9 @@ def test_parse_web_news_results_handles_parallel_and_currents() -> None:
             "image": "https://arstechnica.com/img/pq.jpg",
         }
     ]
-    parsed = parse_web_news_results(items, provider_label="Parallel Search", limit=3)
+    parsed = WebNewsCrawlerService(get_settings()).parse_results(
+        items, provider_label="Parallel Search", limit=3
+    )
     assert len(parsed) == 1
     assert parsed[0].source == "rss"
     assert parsed[0].og_image_url == "https://arstechnica.com/img/pq.jpg"
@@ -327,27 +369,29 @@ def test_parse_web_news_results_handles_parallel_and_currents() -> None:
 
 
 @pytest.mark.asyncio
-async def test_publish_and_notify_triggers_24h_autopilot_when_idle(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from app.pipeline import curator as curator_module
-
-    class IdleStore:
-        def __init__(self, _settings) -> None:
-            self.enabled = True
+async def test_publish_controller_triggers_autopilot_when_idle() -> None:
+    class IdleStorage:
+        enabled = True
 
         async def publish_scheduled_drops(self) -> list[dict]:
             return []
 
-        async def has_published_within_hours(self, hours: int = 23) -> bool:
+        async def has_published_within_hours(self, hours: int = 3) -> bool:
             return False
 
         async def auto_publish_top_drafts(self, limit: int = 5) -> list[dict]:
             return [{"id": "auto-1"}, {"id": "auto-2"}]
 
-    monkeypatch.setattr(curator_module, "SupabaseStore", IdleStore)
+    class DummyAudioController(AudioController):
+        async def get_or_generate_top_briefing(self, *, force: bool = False) -> TopBriefingResponse:
+            return TopBriefingResponse(script_text="Stub briefing", provider_used="test")
+
     settings = get_settings().model_copy(update={"web_app_url": ""})
-    result = await curator_module.publish_and_notify(settings)
+    controller = PublishController(
+        settings,
+        storage=IdleStorage(),  # type: ignore[arg-type]
+        audio_controller=DummyAudioController(settings),
+    )
+    result = await controller.publish_scheduled()
     assert result.published_count == 2
     assert result.drop_ids == ["auto-1", "auto-2"]
-
