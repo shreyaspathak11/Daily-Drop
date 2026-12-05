@@ -11,6 +11,7 @@ export interface UserPreferences {
   textSize: TextSizeOption;
   imageQuality: ImageQualityOption;
   audioSpeed: number;
+  notificationsEnabled: boolean;
 }
 
 const DEFAULT_PREFERENCES: UserPreferences = {
@@ -18,6 +19,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   textSize: "medium",
   imageQuality: "hd",
   audioSpeed: 1,
+  notificationsEnabled: true,
 };
 
 const STORAGE_KEY = "daily-drop-preferences-v1";

@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronDown,
-  ChevronUp,
   Headphones,
   Pause,
   Play,
@@ -15,8 +13,8 @@ import {
 import { usePreferences } from "@/components/settings/preferences-provider";
 import {
   buildAudioBriefingScript,
-  splitIntoSubtitleLines,
   type AudioBriefingMode,
+  type AudioTranscriptSegment,
 } from "@/lib/audio-briefing";
 import type { DropWithMeta } from "@/types/database";
 
@@ -31,9 +29,79 @@ interface AudioBriefingPlayerProps {
   onJumpToDrop?: (dropId: string) => void;
 }
 
-const SPEEDS = [1, 1.25, 1.5, 1.75];
+interface LyricLine {
+  segmentIndex: number;
+  text: string;
+  charStart: number;
+  charEnd: number;
+}
 
-function FramelessSineWaveform({
+const SPEEDS = [1, 1.25, 1.5, 1.75];
+const SENTENCE_RE = /[^.!?]+(?:[.!?]+|$)/g;
+
+/**
+ * Merges all story scripts into one continuous YouTube Music-style lyric stream,
+ * preserving exact character offsets per story segment (1:1 with mobile).
+ */
+function buildMergedLyrics(segments: AudioTranscriptSegment[]): LyricLine[] {
+  const lines: LyricLine[] = [];
+
+  segments.forEach((segment, segmentIndex) => {
+    const raw = segment.spokenText;
+    SENTENCE_RE.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = SENTENCE_RE.exec(raw)) !== null) {
+      const full = match[0];
+      const trimmed = full.trim();
+      if (!trimmed) continue;
+      const leadingSpaces = full.indexOf(trimmed);
+      const start = match.index + (leadingSpaces > 0 ? leadingSpaces : 0);
+      lines.push({
+        segmentIndex,
+        text: trimmed,
+        charStart: start,
+        charEnd: start + trimmed.length,
+      });
+    }
+  });
+
+  return lines;
+}
+
+function findActiveLineIndex(
+  lines: LyricLine[],
+  activeSegmentIndex: number,
+  wordStart: number
+): number {
+  if (lines.length === 0) return -1;
+  let firstInSegment = -1;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line.segmentIndex !== activeSegmentIndex) continue;
+    if (firstInSegment === -1) firstInSegment = i;
+    if (wordStart >= line.charStart && wordStart < line.charEnd) {
+      return i;
+    }
+  }
+
+  if (firstInSegment !== -1) {
+    if (wordStart > 0) {
+      for (let i = lines.length - 1; i >= 0; i -= 1) {
+        if (lines[i].segmentIndex === activeSegmentIndex) return i;
+      }
+    }
+    return firstInSegment;
+  }
+
+  return 0;
+}
+
+/**
+ * Classic iOS 7 SiriWaveform canvas — exact visual match for Flutter SiriWaveform.ios7
+ * (frequency 6, 5 layered curves, accent color while speaking, crisp flat center line when paused).
+ */
+function IOS7SiriWaveform({
   isPlaying,
   isLight,
 }: {
@@ -41,7 +109,7 @@ function FramelessSineWaveform({
   isLight: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const amplitudeRef = useRef(0);
+  const ampRef = useRef(0);
   const phaseRef = useRef(0);
 
   useEffect(() => {
@@ -51,27 +119,29 @@ function FramelessSineWaveform({
     if (!ctx) return;
 
     let rafId = 0;
+    const accentRgb = isLight ? "37, 99, 235" : "56, 189, 248";
+    const mutedRgb = isLight ? "148, 163, 184" : "100, 116, 139";
 
-    const colors = isLight
-      ? [
-          { stroke: "rgba(79, 70, 229, 0.92)", width: 2.1, freq: 1.5, speed: 0.085, amp: 1.0 },
-          { stroke: "rgba(37, 99, 235, 0.65)", width: 1.6, freq: 2.1, speed: 0.11, amp: 0.72 },
-          { stroke: "rgba(14, 165, 233, 0.55)", width: 1.3, freq: 2.7, speed: 0.07, amp: 0.5 },
-          { stroke: "rgba(139, 92, 246, 0.42)", width: 1.1, freq: 1.15, speed: 0.055, amp: 0.35 },
-        ]
-      : [
-          { stroke: "rgba(56, 189, 248, 0.95)", width: 2.1, freq: 1.5, speed: 0.085, amp: 1.0 },
-          { stroke: "rgba(129, 140, 248, 0.75)", width: 1.6, freq: 2.1, speed: 0.11, amp: 0.72 },
-          { stroke: "rgba(167, 139, 250, 0.55)", width: 1.3, freq: 2.7, speed: 0.07, amp: 0.5 },
-          { stroke: "rgba(34, 211, 238, 0.42)", width: 1.1, freq: 1.15, speed: 0.055, amp: 0.35 },
-        ];
+    const curves = [
+      { attenuation: -2, width: 1.0, opacity: 0.14 },
+      { attenuation: -6, width: 1.0, opacity: 0.22 },
+      { attenuation: 4, width: 1.15, opacity: 0.38 },
+      { attenuation: 2, width: 1.35, opacity: 0.62 },
+      { attenuation: 1, width: 1.85, opacity: 1.0 },
+    ];
+
+    const K = 4;
+    const frequency = 6;
 
     const draw = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const width = canvas.clientWidth || 320;
-      const height = canvas.clientHeight || 40;
+      const width = canvas.clientWidth || 340;
+      const height = canvas.clientHeight || 38;
 
-      if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      if (
+        canvas.width !== Math.round(width * dpr) ||
+        canvas.height !== Math.round(height * dpr)
+      ) {
         canvas.width = Math.round(width * dpr);
         canvas.height = Math.round(height * dpr);
       }
@@ -80,47 +150,51 @@ function FramelessSineWaveform({
       ctx.clearRect(0, 0, width, height);
       ctx.globalCompositeOperation = "source-over";
 
-      const targetAmp = isPlaying ? 1 : 0;
-      amplitudeRef.current += (targetAmp - amplitudeRef.current) * (isPlaying ? 0.14 : 0.22);
-      if (!isPlaying && amplitudeRef.current < 0.01) {
-        amplitudeRef.current = 0;
+      const targetAmp = isPlaying ? 0.85 : 0;
+      ampRef.current += (targetAmp - ampRef.current) * (isPlaying ? 0.16 : 0.28);
+      if (!isPlaying && ampRef.current < 0.008) {
+        ampRef.current = 0;
       }
 
       if (isPlaying) {
-        phaseRef.current += 0.095;
+        phaseRef.current = (phaseRef.current + Math.PI * 0.16) % (Math.PI * 200);
       }
 
       const midY = height / 2;
-      const maxWaveHeight = height * 0.42;
+      const maxY = height * 0.44;
+      const rgb = isPlaying ? accentRgb : mutedRgb;
 
-      colors.forEach((wave, waveIndex) => {
+      if (ampRef.current === 0) {
+        // Crisp still center line when paused
         ctx.beginPath();
-        ctx.lineWidth = wave.width;
-        ctx.strokeStyle = wave.stroke;
-        ctx.lineCap = "round";
-
-        for (let x = 0; x <= width; x += 2) {
-          const normX = (x / width) * 2 - 1; // -1 to 1
-          // Smooth bell attenuation at left & right edges (Siri iOS7 style)
-          const attenuation = Math.pow(Math.max(0, 1 - normX * normX), 2.1);
-          const angle =
-            normX * Math.PI * wave.freq +
-            phaseRef.current * (1 + waveIndex * 0.22) +
-            waveIndex * 1.1;
-          const y =
-            midY +
-            Math.sin(angle) * maxWaveHeight * wave.amp * amplitudeRef.current * attenuation;
-
-          if (x === 0) {
-            ctx.moveTo(x, y);
-          } else {
-            ctx.lineTo(x, y);
-          }
-        }
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = `rgba(${rgb}, 0.45)`;
+        ctx.moveTo(0, midY);
+        ctx.lineTo(width, midY);
         ctx.stroke();
-      });
+      } else {
+        for (const curve of curves) {
+          ctx.beginPath();
+          ctx.lineWidth = curve.width;
+          ctx.strokeStyle = `rgba(${rgb}, ${curve.opacity})`;
 
-      if (isPlaying || amplitudeRef.current > 0.005) {
+          for (let px = 0; px <= width; px += 2) {
+            const x = (px / width) * 4 - 2; // -2..2
+            const globAtt = Math.pow(K / (K + Math.pow(x, 4)), K);
+            const y =
+              midY +
+              globAtt *
+                ((maxY * ampRef.current) / curve.attenuation) *
+                Math.sin(frequency * x - phaseRef.current);
+
+            if (px === 0) ctx.moveTo(px, y);
+            else ctx.lineTo(px, y);
+          }
+          ctx.stroke();
+        }
+      }
+
+      if (isPlaying || ampRef.current > 0) {
         rafId = window.requestAnimationFrame(draw);
       }
     };
@@ -132,46 +206,41 @@ function FramelessSineWaveform({
   }, [isPlaying, isLight]);
 
   return (
-    <div className="w-full px-6 py-1">
-      <canvas
-        ref={canvasRef}
-        aria-hidden
-        className="block h-10 w-full"
-      />
+    <div className="w-full px-5">
+      <canvas ref={canvasRef} aria-hidden className="block h-[38px] w-full" />
     </div>
   );
 }
 
-function renderLiveLyricText(
-  text: string,
-  charIndex: number,
-  isActive: boolean,
-  isPlaying: boolean,
-  isLight: boolean
-) {
-  if (!isActive || !isPlaying || charIndex <= 0) {
+function LyricLineText({
+  text,
+  highlightWord,
+  wordStart,
+  wordEnd,
+  isLight,
+}: {
+  text: string;
+  highlightWord: boolean;
+  wordStart: number;
+  wordEnd: number;
+  isLight: boolean;
+}) {
+  if (
+    !highlightWord ||
+    wordEnd <= wordStart ||
+    wordStart < 0 ||
+    wordEnd > text.length
+  ) {
     return <span>{text}</span>;
   }
 
-  const clamped = Math.min(text.length, charIndex);
-  const nextSpace = text.indexOf(" ", clamped);
-  const wordEnd = nextSpace === -1 ? text.length : nextSpace;
-
-  const spoken = text.slice(0, clamped);
-  const currentWord = text.slice(clamped, wordEnd);
-  const remaining = text.slice(wordEnd);
-
   return (
     <>
-      <span>{spoken}</span>
-      <span
-        className={`rounded px-0.5 ${
-          isLight ? "bg-indigo-100 text-indigo-700" : "bg-cyan-400/25 text-cyan-200"
-        }`}
-      >
-        {currentWord}
+      <span>{text.slice(0, wordStart)}</span>
+      <span className={isLight ? "text-blue-600" : "text-sky-400"}>
+        {text.slice(wordStart, wordEnd)}
       </span>
-      <span className="opacity-75">{remaining}</span>
+      <span>{text.slice(wordEnd)}</span>
     </>
   );
 }
@@ -185,14 +254,19 @@ export function AudioBriefingPlayer({
   onClose,
   onJumpToDrop,
 }: AudioBriefingPlayerProps) {
-  const { preferences } = usePreferences();
+  const { preferences, updatePreferences } = usePreferences();
   const isLight = preferences.theme === "light";
   const isAmoled = preferences.theme === "amoled";
+  const isSingle = mode === "single";
 
-  const [anchorOverrides, setAnchorOverrides] = useState<Record<string, string>>({});
+  const [anchorOverrides, setAnchorOverrides] = useState<Record<string, string>>(
+    {}
+  );
+  const [isOptimizing, setIsOptimizing] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [activeLineIndex, setActiveLineIndex] = useState(0);
-  const [charIndex, setCharIndex] = useState(0);
+  const [activeSegmentIndex, setActiveSegmentIndex] = useState(0);
+  const [wordStart, setWordStart] = useState(0);
+  const [wordEnd, setWordEnd] = useState(0);
   const [minimized, setMinimized] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(true);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
@@ -209,10 +283,10 @@ export function AudioBriefingPlayer({
 
   const targetDrops = useMemo(() => {
     if (mode === "single") {
-      const target = drops.find((d) => d.id === singleDropId) ?? drops[0];
-      return target ? [target] : [];
+      const match = drops.find((d) => d.id === singleDropId) ?? drops[0];
+      return match ? [match] : [];
     }
-    return drops.slice(0, mode === "top5" ? 5 : 12);
+    return drops.slice(0, mode === "top5" ? 5 : 10);
   }, [drops, mode, singleDropId]);
 
   const targetKey = useMemo(
@@ -225,60 +299,36 @@ export function AudioBriefingPlayer({
     [anchorOverrides, drops, mode, singleDropId]
   );
 
-  const lines = useMemo(
-    () => splitIntoSubtitleLines(script.segments),
+  const lyricLines = useMemo(
+    () => buildMergedLyrics(script.segments),
     [script.segments]
+  );
+
+  const activeLineIdx = useMemo(
+    () => findActiveLineIndex(lyricLines, activeSegmentIndex, wordStart),
+    [activeSegmentIndex, lyricLines, wordStart]
   );
 
   const playbackRate = SPEEDS[rateIndex];
   const lineRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
+  const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
   const intentionalStopRef = useRef(false);
-  const fetchedKeysRef = useRef<Set<string>>(new Set());
-  const linesRef = useRef(lines);
-  linesRef.current = lines;
+  const generationRef = useRef(0);
+  const fetchedCacheRef = useRef<Map<string, Record<string, string>>>(new Map());
+  const segmentsRef = useRef(script.segments);
+  segmentsRef.current = script.segments;
 
-  // Fetch smooth TV News Anchor narration from agent-service via /api/audio-briefing
-  useEffect(() => {
-    if (!open || targetDrops.length === 0) return;
-    if (fetchedKeysRef.current.has(targetKey)) return;
-    fetchedKeysRef.current.add(targetKey);
+  const fallbackTimerRef = useRef<number | null>(null);
+  const boundaryFiredRef = useRef(false);
 
-    let cancelled = false;
-    const loadAnchorScript = async () => {
-      try {
-        const response = await fetch("/api/audio-briefing", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mode,
-            stories: targetDrops.map((drop) => ({
-              drop_id: drop.id,
-              title: drop.title,
-              source_label: drop.source.toUpperCase(),
-              bullets: drop.summary_bullets,
-            })),
-          }),
-        });
-        if (!response.ok || cancelled) return;
-        const data = (await response.json()) as {
-          segments?: Record<string, string>;
-        };
-        if (data.segments && Object.keys(data.segments).length > 0 && !cancelled) {
-          setAnchorOverrides((prev) => ({ ...prev, ...data.segments }));
-        }
-      } catch {
-        // Fallback script already active seamlessly
-      }
-    };
+  const clearFallbackTimer = useCallback(() => {
+    if (fallbackTimerRef.current !== null) {
+      window.clearInterval(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+  }, []);
 
-    void loadAnchorScript();
-    return () => {
-      cancelled = true;
-    };
-  }, [mode, open, targetDrops, targetKey]);
-
-  // Load natural English TTS voices
+  // Load best natural English voice (prefers local/natural neural voices)
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       setSpeechSupported(false);
@@ -293,8 +343,12 @@ export function AudioBriefingPlayer({
       if (!selectedVoiceUri && available.length > 0) {
         const preferred =
           available.find((v) =>
-            /natural|google us english|samantha|aria|jenny|guy|andrew/i.test(v.name)
-          ) || available[0];
+            /natural|aria|jenny|andrew|guy|google us english|samantha/i.test(
+              v.name
+            )
+          ) ||
+          available.find((v) => v.lang === "en-US") ||
+          available[0];
         setSelectedVoiceUri(preferred.voiceURI);
       }
     };
@@ -308,79 +362,123 @@ export function AudioBriefingPlayer({
 
   const stopSpeech = useCallback(() => {
     intentionalStopRef.current = true;
+    clearFallbackTimer();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
     setIsPlaying(false);
-    setCharIndex(0);
-  }, []);
+    setWordStart(0);
+    setWordEnd(0);
+  }, [clearFallbackTimer]);
 
   const resetToTopAndStop = useCallback(() => {
     stopSpeech();
-    setActiveLineIndex(0);
-    lyricsContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    setActiveSegmentIndex(0);
+    lyricsScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, [stopSpeech]);
 
-  const speakFromLine = useCallback(
-    (index: number, overrideRate?: number) => {
-      const currentLines = linesRef.current;
+  // Speak a full story segment continuously (1:1 with mobile — smooth anchor flow, zero sentence pauses!)
+  const speakSegment = useCallback(
+    (
+      segIndex: number,
+      overrideRate?: number,
+      overrideSegments?: AudioTranscriptSegment[]
+    ) => {
+      const activeSegments = overrideSegments ?? segmentsRef.current;
       if (
         typeof window === "undefined" ||
         !("speechSynthesis" in window) ||
-        currentLines.length === 0
+        activeSegments.length === 0
       ) {
         return;
       }
 
-      if (index < 0 || index >= currentLines.length) {
+      if (segIndex < 0 || segIndex >= activeSegments.length) {
         resetToTopAndStop();
         return;
       }
 
       intentionalStopRef.current = true;
+      clearFallbackTimer();
       window.speechSynthesis.cancel();
 
-      const line = currentLines[index];
-      setActiveLineIndex(index);
-      setCharIndex(0);
+      const segment = activeSegments[segIndex];
+      const rate = overrideRate ?? playbackRate;
+      const text = segment.spokenText;
+
+      setActiveSegmentIndex(segIndex);
+      setWordStart(0);
+      setWordEnd(0);
       setIsPlaying(true);
 
-      const prevLine = index > 0 ? currentLines[index - 1] : null;
-      if (
-        line.dropId &&
-        onJumpToDrop &&
-        (!prevLine || prevLine.dropId !== line.dropId)
-      ) {
-        onJumpToDrop(line.dropId);
+      if (segment.dropId && onJumpToDrop) {
+        onJumpToDrop(segment.dropId);
       }
 
-      const utterance = new SpeechSynthesisUtterance(line.text);
-      utterance.rate = overrideRate ?? playbackRate;
-      utterance.pitch = 1.0;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = rate;
+      utterance.pitch = 1.02;
 
       const chosenVoice = voices.find((v) => v.voiceURI === selectedVoiceUri);
       if (chosenVoice) {
         utterance.voice = chosenVoice;
       }
 
+      boundaryFiredRef.current = false;
+      const startedAt = Date.now();
+
       utterance.onboundary = (event) => {
         if (typeof event.charIndex === "number") {
-          setCharIndex(event.charIndex);
+          boundaryFiredRef.current = true;
+          clearFallbackTimer();
+          const start = Math.min(text.length, event.charIndex);
+          const nextSpace = text.indexOf(" ", start);
+          const end =
+            event.charLength && event.charLength > 0
+              ? Math.min(text.length, start + event.charLength)
+              : nextSpace === -1
+              ? text.length
+              : nextSpace;
+          setWordStart(start);
+          setWordEnd(end);
         }
       };
 
+      // Smooth fallback lyric tracker if browser voice does not emit onboundary events
+      fallbackTimerRef.current = window.setInterval(() => {
+        if (boundaryFiredRef.current || intentionalStopRef.current) {
+          clearFallbackTimer();
+          return;
+        }
+        const elapsedSec = (Date.now() - startedAt) / 1000;
+        const approxChar = Math.min(
+          text.length - 1,
+          Math.floor(elapsedSec * 15.2 * rate)
+        );
+        if (approxChar > 0) {
+          const wordBoundary = text.lastIndexOf(" ", approxChar);
+          const start = wordBoundary === -1 ? 0 : wordBoundary + 1;
+          const nextSpace = text.indexOf(" ", start);
+          const end = nextSpace === -1 ? text.length : nextSpace;
+          setWordStart(start);
+          setWordEnd(end);
+        }
+      }, 220);
+
       utterance.onend = () => {
+        clearFallbackTimer();
         if (intentionalStopRef.current) return;
-        const nextIndex = index + 1;
-        if (nextIndex < linesRef.current.length) {
-          speakFromLine(nextIndex, overrideRate ?? playbackRate);
+        const nextIndex = segIndex + 1;
+        if (nextIndex < segmentsRef.current.length) {
+          speakSegment(nextIndex, rate);
         } else {
-          // Completed all stories -> move back to top & stop cleanly
+          // Completed all stories -> move back to top & stop
           resetToTopAndStop();
         }
       };
 
       utterance.onerror = () => {
+        clearFallbackTimer();
         if (!intentionalStopRef.current) {
           setIsPlaying(false);
         }
@@ -389,84 +487,154 @@ export function AudioBriefingPlayer({
       intentionalStopRef.current = false;
       window.speechSynthesis.speak(utterance);
     },
-    [onJumpToDrop, playbackRate, resetToTopAndStop, selectedVoiceUri, voices]
+    [
+      clearFallbackTimer,
+      onJumpToDrop,
+      playbackRate,
+      resetToTopAndStop,
+      selectedVoiceUri,
+      voices,
+    ]
   );
 
-  // Clean up speech synthesis on unmount
+  // Fetch smooth AI TV News Anchor script FIRST, then speak (exact mobile behavior!)
+  const fetchAnchorAndMaybePlay = useCallback(
+    async (shouldPlay: boolean) => {
+      if (targetDrops.length === 0) return;
+
+      const gen = ++generationRef.current;
+      const cached = fetchedCacheRef.current.get(targetKey);
+      if (cached) {
+        setAnchorOverrides((prev) => ({ ...prev, ...cached }));
+        setIsOptimizing(false);
+        if (shouldPlay) {
+          const readyScript = buildAudioBriefingScript(
+            drops,
+            mode,
+            singleDropId,
+            cached
+          );
+          speakSegment(0, undefined, readyScript.segments);
+        }
+        return;
+      }
+
+      setIsOptimizing(true);
+      let overrides: Record<string, string> = {};
+
+      try {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 5500);
+        const response = await fetch("/api/audio-briefing", {
+          method: "POST",
+          signal: controller.signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode,
+            stories: targetDrops.map((drop) => ({
+              drop_id: drop.id,
+              title: drop.title,
+              source_label: drop.source.toUpperCase(),
+              bullets: drop.summary_bullets,
+            })),
+          }),
+        });
+        window.clearTimeout(timeout);
+
+        if (response.ok) {
+          const data = (await response.json()) as {
+            segments?: Record<string, string>;
+          };
+          if (data.segments && Object.keys(data.segments).length > 0) {
+            overrides = data.segments;
+            fetchedCacheRef.current.set(targetKey, overrides);
+          }
+        }
+      } catch {
+        // Gracefully falls back to conversational narrative script
+      }
+
+      if (gen !== generationRef.current) return;
+
+      if (Object.keys(overrides).length > 0) {
+        setAnchorOverrides((prev) => ({ ...prev, ...overrides }));
+      }
+      setIsOptimizing(false);
+
+      if (shouldPlay) {
+        const readyScript = buildAudioBriefingScript(
+          drops,
+          mode,
+          singleDropId,
+          Object.keys(overrides).length > 0 ? overrides : undefined
+        );
+        speakSegment(0, undefined, readyScript.segments);
+      }
+    },
+    [drops, mode, singleDropId, speakSegment, targetDrops, targetKey]
+  );
+
+  // Stop speech when unmounting
   useEffect(() => {
     return () => {
+      clearFallbackTimer();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
     };
-  }, []);
+  }, [clearFallbackTimer]);
 
-  // Auto-play whenever user clicks Top News or story audio button
+  // Triggered whenever user taps Top News or a Short's audio icon
   const lastSignalRef = useRef(0);
   useEffect(() => {
     if (autoPlaySignal > 0 && autoPlaySignal !== lastSignalRef.current) {
       lastSignalRef.current = autoPlaySignal;
+      stopSpeech();
       setMinimized(false);
-      setActiveLineIndex(0);
-      if (linesRef.current.length > 0) {
-        const timer = setTimeout(() => {
-          speakFromLine(0);
-        }, 140);
-        return () => clearTimeout(timer);
-      }
+      setActiveSegmentIndex(0);
+      void fetchAnchorAndMaybePlay(true);
     }
-  }, [autoPlaySignal, speakFromLine]);
+  }, [autoPlaySignal, fetchAnchorAndMaybePlay, stopSpeech]);
 
-  // Smoothly keep active lyric line centered (YouTube Music style)
+  // Auto-scroll active YouTube Music-style lyric line into upper-center focus (matches mobile alignment 0.34)
+  const lastScrolledLineRef = useRef(-1);
   useEffect(() => {
-    if (!minimized && open) {
-      lineRefs.current[activeLineIndex]?.scrollIntoView({
+    if (!minimized && open && activeLineIdx >= 0 && activeLineIdx !== lastScrolledLineRef.current) {
+      lastScrolledLineRef.current = activeLineIdx;
+      lineRefs.current[activeLineIdx]?.scrollIntoView({
         behavior: "smooth",
         block: "center",
       });
     }
-  }, [activeLineIndex, minimized, open]);
+  }, [activeLineIdx, minimized, open]);
 
   const handleTogglePlay = () => {
+    if (isOptimizing) return;
     if (isPlaying) {
       stopSpeech();
     } else {
-      speakFromLine(activeLineIndex);
+      speakSegment(activeSegmentIndex);
     }
   };
 
   const handleCycleSpeed = () => {
     const nextIdx = (rateIndex + 1) % SPEEDS.length;
+    const nextSpeed = SPEEDS[nextIdx];
     setRateIndex(nextIdx);
+    updatePreferences({ audioSpeed: nextSpeed });
     if (isPlaying) {
-      speakFromLine(activeLineIndex, SPEEDS[nextIdx]);
+      speakSegment(activeSegmentIndex, nextSpeed);
     }
   };
 
-  const handleJumpPreviousStory = () => {
-    const current = lines[activeLineIndex];
-    if (!current) return;
-    // If mid-story, go to start of current story; otherwise go to previous story
-    const startOfCurrent = lines.findIndex(
-      (l) => l.storyIndex === current.storyIndex
-    );
-    if (activeLineIndex > startOfCurrent) {
-      speakFromLine(startOfCurrent);
-      return;
-    }
-    const prevStoryIdx = Math.max(0, current.storyIndex - 1);
-    const startOfPrev = lines.findIndex((l) => l.storyIndex === prevStoryIdx);
-    speakFromLine(Math.max(0, startOfPrev));
+  const handlePrevious = () => {
+    const prevIdx = activeSegmentIndex > 0 ? activeSegmentIndex - 1 : 0;
+    speakSegment(prevIdx);
   };
 
-  const handleJumpNextStory = () => {
-    const current = lines[activeLineIndex];
-    if (!current) return;
-    const nextStoryLine = lines.findIndex(
-      (l) => l.storyIndex > current.storyIndex
-    );
-    if (nextStoryLine !== -1) {
-      speakFromLine(nextStoryLine);
+  const handleNext = () => {
+    if (activeSegmentIndex + 1 < script.segments.length) {
+      speakSegment(activeSegmentIndex + 1);
     } else {
       resetToTopAndStop();
     }
@@ -476,281 +644,286 @@ export function AudioBriefingPlayer({
     return null;
   }
 
-  const headerTitle = mode === "single" ? "Audio" : "Top News";
-  const activeLine = lines[activeLineIndex] ?? lines[0];
+  const headerTitle = isSingle ? "Audio" : "Top News";
+  const currentSegment =
+    script.segments[activeSegmentIndex] ?? script.segments[0];
 
-  // Compact sleek mini-player nudge when minimized
+  // Compact sleek mini-player bar (exact match for Flutter AudioMiniPlayerBar)
   if (minimized) {
     return (
       <div
-        className={`fixed bottom-[76px] left-1/2 z-40 w-[calc(100%-24px)] max-w-[416px] -translate-x-1/2 rounded-full border px-2.5 py-2 backdrop-blur-xl transition-colors ${
+        onClick={() => setMinimized(false)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") setMinimized(false);
+        }}
+        className={`fixed bottom-[76px] left-1/2 z-40 flex w-[calc(100%-24px)] max-w-[416px] -translate-x-1/2 cursor-pointer items-center gap-2 rounded-[14px] border py-1.5 pl-3 pr-1.5 transition-colors ${
           isLight
-            ? "border-slate-200/90 bg-white/95 shadow-[0_8px_24px_rgba(15,23,42,0.12)]"
+            ? "border-slate-200 bg-white text-slate-900 shadow-[0_4px_14px_rgba(0,0,0,0.08)]"
             : isAmoled
-            ? "border-white/12 bg-black/95 shadow-[0_8px_28px_rgba(0,0,0,0.85)]"
-            : "border-white/12 bg-[#0F172A]/95 shadow-[0_8px_28px_rgba(2,6,23,0.7)]"
+            ? "border-white/12 bg-[#0B0B0C] text-white shadow-[0_4px_14px_rgba(0,0,0,0.6)]"
+            : "border-white/10 bg-[#111A2E] text-white shadow-[0_4px_14px_rgba(0,0,0,0.35)]"
         }`}
       >
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleTogglePlay}
-            aria-label={isPlaying ? "Pause audio" : "Play audio"}
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
-              isLight
-                ? "bg-slate-900 text-white"
-                : "bg-white text-slate-950"
-            }`}
-          >
-            {isPlaying ? (
-              <Pause className="h-3.5 w-3.5 fill-current" />
-            ) : (
-              <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMinimized(false)}
-            className="min-w-0 flex-1 text-left"
-          >
-            <p
-              className={`truncate text-xs font-bold leading-tight ${
-                isLight ? "text-slate-900" : "text-white"
-              }`}
-            >
-              {headerTitle}
-            </p>
-            <p
-              className={`truncate text-[11px] leading-tight ${
-                isLight ? "text-slate-500" : "text-slate-400"
-              }`}
-            >
-              {activeLine?.text || "Listening..."}
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMinimized(false)}
-            aria-label="Expand player"
-            className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
-              isLight
-                ? "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                : "text-slate-400 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <ChevronUp className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              stopSpeech();
-              onClose();
-            }}
-            aria-label="Close player"
-            className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
-              isLight
-                ? "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                : "text-slate-400 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <Headphones
+          className={`h-4 w-4 shrink-0 ${
+            isLight ? "text-blue-600" : "text-sky-400"
+          }`}
+        />
+        <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">
+          {currentSegment?.title || headerTitle}
+        </span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleTogglePlay();
+          }}
+          aria-label={isPlaying ? "Pause audio" : "Play audio"}
+          className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+            isLight ? "hover:bg-slate-100" : "hover:bg-white/10"
+          }`}
+        >
+          {isPlaying ? (
+            <Pause className="h-4 w-4" />
+          ) : (
+            <Play className="h-4 w-4 translate-x-0.5" />
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            stopSpeech();
+            onClose();
+          }}
+          aria-label="Close mini-player"
+          className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+            isLight
+              ? "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              : "text-slate-400 hover:bg-white/10 hover:text-white"
+          }`}
+        >
+          <X className="h-[15px] w-[15px]" />
+        </button>
       </div>
     );
   }
 
   return (
     <div
-      onClick={() => setMinimized(true)}
-      className={`fixed inset-0 z-50 flex items-end justify-center backdrop-blur-[2px] ${
-        isLight ? "bg-slate-900/35" : "bg-black/65"
+      onClick={() => {
+        if (isPlaying) {
+          setMinimized(true);
+        } else {
+          onClose();
+        }
+      }}
+      className={`fixed inset-0 z-50 flex items-end justify-center ${
+        isLight ? "bg-black/35" : "bg-black/65"
       }`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`flex h-[68dvh] max-h-[540px] w-full max-w-[440px] flex-col rounded-t-[28px] border-t transition-colors ${
+        className={`flex w-full max-w-[440px] flex-col rounded-t-[28px] border-t transition-colors ${
+          isSingle ? "h-[54dvh] max-h-[460px]" : "h-[64dvh] max-h-[540px]"
+        } ${
           isLight
-            ? "border-slate-200 bg-white text-slate-900 shadow-[0_-12px_36px_rgba(15,23,42,0.16)]"
+            ? "border-slate-200 bg-[#F8FAFC] text-slate-900 shadow-[0_-12px_36px_rgba(15,23,42,0.16)]"
             : isAmoled
-            ? "border-white/10 bg-black text-white shadow-[0_-12px_40px_rgba(0,0,0,0.9)]"
+            ? "border-white/12 bg-black text-white shadow-[0_-12px_40px_rgba(0,0,0,0.9)]"
             : "border-white/10 bg-[#0B1120] text-white shadow-[0_-12px_40px_rgba(2,6,23,0.85)]"
         }`}
       >
         {/* Subtle drag handle */}
-        <div className="flex justify-center pt-2.5">
+        <div className="flex justify-center pb-1.5 pt-2.5">
           <span
-            className={`h-1 w-9 rounded-full ${
-              isLight ? "bg-slate-200" : "bg-white/15"
+            className={`h-1 w-[38px] rounded-full ${
+              isLight ? "bg-slate-300" : "bg-white/20"
             }`}
           />
         </div>
 
-        {/* Minimal Clean Header: Headphones + Top News / Audio + Minimize & Close */}
-        <div className="flex items-center justify-between px-5 pb-2 pt-2.5">
+        {/* Minimal Header (Headphones + Top News / Audio + X) */}
+        <div className="flex items-center justify-between pb-1.5 pl-[18px] pr-2.5">
           <div className="flex items-center gap-2">
-            <Headphones
-              className={`h-[18px] w-[18px] stroke-[2] ${
-                isLight ? "text-slate-800" : "text-white"
-              }`}
-            />
-            <h2 className="text-[15px] font-bold tracking-tight">
+            <Headphones className="h-[17px] w-[17px] stroke-[2]" />
+            <h2 className="text-[16px] font-bold tracking-tight">
               {headerTitle}
             </h2>
           </div>
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setMinimized(true)}
-              aria-label="Minimize audio player"
-              className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
-                isLight
-                  ? "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                  : "text-slate-400 hover:bg-white/[0.08] hover:text-white"
-              }`}
-            >
-              <ChevronDown className="h-[18px] w-[18px]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
+          <button
+            type="button"
+            onClick={() => {
+              if (isPlaying) {
+                setMinimized(true);
+              } else {
                 stopSpeech();
                 onClose();
-              }}
-              aria-label="Close audio player"
-              className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
-                isLight
-                  ? "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                  : "text-slate-400 hover:bg-white/[0.08] hover:text-white"
-              }`}
-            >
-              <X className="h-[18px] w-[18px]" />
-            </button>
-          </div>
+              }
+            }}
+            aria-label="Close audio sheet"
+            className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+              isLight
+                ? "text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
+                : "text-slate-400 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            <X className="h-[18px] w-[18px]" />
+          </button>
         </div>
 
-        {/* Frameless Layered Sine Waveform (stops flat when paused, zero box) */}
-        <FramelessSineWaveform isPlaying={isPlaying} isLight={isLight} />
+        {/* Frameless Classic iOS 7 SiriWaveform (no box, flat still line when paused) */}
+        <IOS7SiriWaveform isPlaying={isPlaying} isLight={isLight} />
 
-        {/* Merged YouTube Music-Style Auto-Scrolling Live Lyrics */}
+        {/* ONE MERGED YOUTUBE MUSIC-STYLE LIVE LYRICS FLOW */}
         <div
-          ref={lyricsContainerRef}
-          className="dd-lyrics-mask flex-1 overflow-y-auto px-6 py-10 no-scrollbar"
+          ref={lyricsScrollRef}
+          className="dd-lyrics-mask flex-1 overflow-y-auto px-5 pb-16 pt-5 no-scrollbar"
         >
-          {!speechSupported && (
+          {isOptimizing ? (
+            <div className="flex h-full items-center justify-center">
+              <p
+                className={`text-sm font-medium ${
+                  isLight ? "text-slate-400" : "text-slate-500"
+                }`}
+              >
+                Preparing audio...
+              </p>
+            </div>
+          ) : !speechSupported ? (
             <p
-              className={`mb-4 text-xs ${
+              className={`mb-3 text-xs ${
                 isLight ? "text-amber-700" : "text-amber-300"
               }`}
             >
               Audio playback is unavailable in this browser.
             </p>
-          )}
+          ) : lyricLines.length === 0 ? (
+            <div className="flex h-full items-center justify-center">
+              <p
+                className={`text-sm ${
+                  isLight ? "text-slate-400" : "text-slate-500"
+                }`}
+              >
+                No audio queued.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              {lyricLines.map((line, index) => {
+                const isCurrent = index === activeLineIdx;
+                const isPast = activeLineIdx >= 0 && index < activeLineIdx;
+                const localStart = Math.max(
+                  0,
+                  Math.min(line.text.length, wordStart - line.charStart)
+                );
+                const localEnd = Math.max(
+                  0,
+                  Math.min(line.text.length, wordEnd - line.charStart)
+                );
 
-          <div className="space-y-4 pb-20 pt-6">
-            {lines.map((line, index) => {
-              const isCurrent = index === activeLineIndex;
-              return (
-                <button
-                  key={line.id}
-                  ref={(el) => {
-                    lineRefs.current[index] = el;
-                  }}
-                  type="button"
-                  onClick={() => speakFromLine(index)}
-                  className={`block w-full text-left transition-all duration-300 ${
-                    isCurrent
-                      ? `text-[16.5px] font-bold leading-[1.48] ${
-                          isLight ? "text-slate-900" : "text-white"
-                        }`
-                      : `text-[14.5px] font-medium leading-[1.52] ${
-                          isLight
-                            ? "text-slate-900/30 hover:text-slate-900/65"
-                            : "text-white/30 hover:text-white/65"
-                        }`
-                  }`}
-                >
-                  {renderLiveLyricText(
-                    line.text,
-                    charIndex,
-                    isCurrent,
-                    isPlaying,
-                    isLight
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                return (
+                  <button
+                    key={`${line.segmentIndex}-${line.charStart}`}
+                    ref={(el) => {
+                      lineRefs.current[index] = el;
+                    }}
+                    type="button"
+                    onClick={() => speakSegment(line.segmentIndex)}
+                    className={`block w-full text-left tracking-[-0.015em] transition-all duration-200 ${
+                      isCurrent
+                        ? `text-[16.5px] font-bold leading-[1.48] ${
+                            isLight ? "text-slate-900" : "text-white"
+                          }`
+                        : `text-[14.5px] font-medium leading-[1.48] ${
+                            isLight
+                              ? isPast
+                                ? "text-slate-500/35 hover:text-slate-700"
+                                : "text-slate-500/55 hover:text-slate-700"
+                              : isPast
+                              ? "text-slate-400/35 hover:text-slate-200"
+                              : "text-slate-400/55 hover:text-slate-200"
+                          }`
+                    }`}
+                  >
+                    <LyricLineText
+                      text={line.text}
+                      highlightWord={isCurrent && isPlaying}
+                      wordStart={localStart}
+                      wordEnd={localEnd}
+                      isLight={isLight}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Compact Transport Bar (1x, Prev, 44px Play/Pause, Next) */}
+        {/* Minimal Clean Transport Bar */}
         <div
-          className={`flex items-center justify-between border-t px-5 pb-5 pt-3.5 ${
-            isLight ? "border-slate-100" : "border-white/[0.07]"
+          className={`flex items-center justify-between border-t px-5 pb-4 pt-2.5 ${
+            isLight ? "border-slate-200/80" : "border-white/[0.08]"
           }`}
         >
           <button
             type="button"
             onClick={handleCycleSpeed}
-            className={`w-12 rounded-full py-1 text-left text-xs font-bold tabular-nums transition ${
-              isLight
-                ? "text-slate-600 hover:text-slate-900"
-                : "text-slate-300 hover:text-white"
-            }`}
+            className="w-11 text-left text-[12.5px] font-bold tabular-nums transition hover:opacity-75"
           >
             {playbackRate}x
           </button>
 
-          <div className="flex items-center gap-5">
-            <button
-              type="button"
-              onClick={handleJumpPreviousStory}
-              aria-label="Previous story"
-              className={`flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 ${
-                isLight
-                  ? "text-slate-700 hover:bg-slate-100"
-                  : "text-slate-200 hover:bg-white/10"
-              }`}
-            >
-              <SkipBack className="h-[19px] w-[19px] stroke-[1.9]" />
-            </button>
+          <div className="flex items-center gap-3">
+            {!isSingle && (
+              <button
+                type="button"
+                onClick={handlePrevious}
+                aria-label="Previous story"
+                className={`flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 ${
+                  isLight ? "hover:bg-slate-200/70" : "hover:bg-white/10"
+                }`}
+              >
+                <SkipBack className="h-[18px] w-[18px]" />
+              </button>
+            )}
 
             <button
               type="button"
-              disabled={!speechSupported || lines.length === 0}
+              disabled={!speechSupported || isOptimizing || script.segments.length === 0}
               onClick={handleTogglePlay}
               aria-label={isPlaying ? "Pause" : "Play"}
-              className={`flex h-11 w-11 items-center justify-center rounded-full shadow-sm transition active:scale-95 disabled:opacity-40 ${
+              className={`flex h-11 w-11 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-40 ${
                 isLight
-                  ? "bg-slate-900 text-white hover:bg-slate-800"
-                  : "bg-white text-slate-950 hover:bg-slate-200"
+                  ? "bg-[#0F172A] text-white hover:bg-slate-800"
+                  : "bg-white text-[#0F172A] hover:bg-slate-200"
               }`}
             >
               {isPlaying ? (
-                <Pause className="h-[18px] w-[18px] fill-current" />
+                <Pause className="h-[19px] w-[19px] fill-current" />
               ) : (
-                <Play className="h-[18px] w-[18px] translate-x-0.5 fill-current" />
+                <Play className="h-[19px] w-[19px] translate-x-0.5 fill-current" />
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={handleJumpNextStory}
-              aria-label="Next story"
-              className={`flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 ${
-                isLight
-                  ? "text-slate-700 hover:bg-slate-100"
-                  : "text-slate-200 hover:bg-white/10"
-              }`}
-            >
-              <SkipForward className="h-[19px] w-[19px] stroke-[1.9]" />
-            </button>
+            {!isSingle && (
+              <button
+                type="button"
+                onClick={handleNext}
+                aria-label="Next story"
+                className={`flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 ${
+                  isLight ? "hover:bg-slate-200/70" : "hover:bg-white/10"
+                }`}
+              >
+                <SkipForward className="h-[18px] w-[18px]" />
+              </button>
+            )}
           </div>
 
-          <div className="w-12" />
+          <div className="w-11" />
         </div>
       </div>
     </div>
