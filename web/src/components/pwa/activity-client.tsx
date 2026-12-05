@@ -85,11 +85,11 @@ export function ActivityClient({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1
-          className={`text-[22px] font-bold tracking-tight ${
+          className={`text-[21px] font-bold tracking-tight ${
             isLight ? "text-slate-900" : "text-white"
           }`}
         >
-          Group Activity
+          Activity
         </h1>
         <span
           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold ${
@@ -123,14 +123,14 @@ export function ActivityClient({
                   isLight ? "text-blue-600" : "text-cyan-400"
                 }`}
               />
-              Morning Drop Alerts
+              Drop Alerts
             </h2>
             <p
               className={`mt-1 text-xs leading-relaxed ${
-                isLight ? "text-slate-600" : "text-slate-300"
+                isLight ? "text-slate-500" : "text-slate-400"
               }`}
             >
-              Get a single crisp Web Push ping when the 9:00 AM IST drops land.
+              Get notified when new tech stories drop.
             </p>
           </div>
           <button

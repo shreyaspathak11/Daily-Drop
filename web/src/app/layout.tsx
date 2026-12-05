@@ -1,20 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { PwaRegistrar } from "@/components/pwa/pwa-registrar";
 import { PreferencesProvider } from "@/components/settings/preferences-provider";
 import "@/app/globals.css";
 
-const inter = Inter({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-plus-jakarta",
   display: "swap",
 });
 
@@ -26,7 +21,7 @@ const canonicalAppUrl =
 
 const APP_TITLE = "Daily Drop — 60-Second AI & Tech News Shorts";
 const APP_DESCRIPTION =
-  "Swipe through today's top AI, engineering & startup breakthroughs in 3 plain-English takeaways, listen to Top 5 News Audio, and contribute stories live.";
+  "Swipe through today's top AI, engineering & startup breakthroughs in plain English, listen to Top News Audio, and contribute stories live.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(canonicalAppUrl),
@@ -94,7 +89,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="light"
-      className={`${inter.variable} ${jetbrainsMono.variable}`}
+      className={plusJakartaSans.variable}
     >
       <body className="min-h-dvh bg-[#F1F5F9] font-sans text-slate-900 antialiased selection:bg-blue-500/20 selection:text-blue-900">
         <AuthProvider>

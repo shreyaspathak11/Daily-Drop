@@ -18,33 +18,82 @@ export interface AudioBriefingScript {
   segments: AudioTranscriptSegment[];
 }
 
+export interface SubtitleLine {
+  id: string;
+  dropId: string | null;
+  storyIndex: number;
+  text: string;
+}
+
+const ANCHOR_TRANSITIONS = [
+  "Welcome to Daily Drop. Leading today's tech briefing, ",
+  "Moving over to our next story, ",
+  "Meanwhile, across the tech world, ",
+  "Also catching attention right now, ",
+  "And wrapping up today's briefing, ",
+];
+
 function estimateSpeechSeconds(text: string): number {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
-  // ~155 words/min conversational news pace
   return Math.max(3, Math.round((words / 155) * 60));
 }
 
-function summarizeForSpeech(drop: DropWithMeta): string {
-  const cleanBullets = drop.summary_bullets
-    .map((b) =>
-      b
-        .trim()
-        .replace(
-          /^(what happened|results?|key results?|impact|why it matters)\s*:\s*/i,
-          ""
-        )
-        .replace(/\s+/g, " ")
+function cleanSpokenSentence(raw: string): string {
+  return raw
+    .trim()
+    .replace(
+      /^(what happened|results?|key results?|impact|why it matters)\s*:\s*/i,
+      ""
     )
+    .replace(/[*_`#]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function summarizeForAnchor(drop: DropWithMeta): string {
+  const cleanBullets = drop.summary_bullets
+    .map(cleanSpokenSentence)
     .filter(Boolean)
     .map((b) => (/[.!?]$/.test(b) ? b : `${b}.`));
 
   return cleanBullets.slice(0, 3).join(" ");
 }
 
+export function splitIntoSubtitleLines(
+  segments: AudioTranscriptSegment[]
+): SubtitleLine[] {
+  const lines: SubtitleLine[] = [];
+
+  segments.forEach((segment, storyIndex) => {
+    const cleaned = segment.spokenText.replace(/\s+/g, " ").trim();
+    if (!cleaned) return;
+
+    // Split on sentence boundaries while keeping abbreviations intact where possible
+    const rawSentences = cleaned
+      .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const sentences = rawSentences.length > 0 ? rawSentences : [cleaned];
+
+    sentences.forEach((sentence, lineIdx) => {
+      lines.push({
+        id: `${segment.id}-line-${lineIdx}`,
+        dropId: segment.dropId,
+        storyIndex,
+        text: sentence,
+      });
+    });
+  });
+
+  return lines;
+}
+
 export function buildAudioBriefingScript(
   drops: DropWithMeta[],
   mode: AudioBriefingMode = "top5",
-  singleDropId?: string
+  singleDropId?: string,
+  anchorOverrides?: Record<string, string>
 ): AudioBriefingScript {
   if (mode === "single") {
     const target =
@@ -53,111 +102,72 @@ export function buildAudioBriefingScript(
     if (!target) {
       return {
         mode,
-        headline: "Story Audio",
+        headline: "Audio",
         totalSeconds: 0,
         segments: [],
       };
     }
 
-    const spokenBody = summarizeForSpeech(target);
-    const introText = `${target.title}.`;
+    const aiText = anchorOverrides?.[target.id]?.trim();
+    const headline = cleanSpokenSentence(target.title).replace(/\.$/, "");
+    const body = summarizeForAnchor(target);
+    const spokenText =
+      aiText || `${headline}. ${body}`.replace(/\s+/g, " ").trim();
+
     const segments: AudioTranscriptSegment[] = [
       {
-        id: `single-title-${target.id}`,
-        badge: "HEADLINE",
+        id: `single-${target.id}`,
+        badge: "AUDIO",
         dropId: target.id,
         title: target.title,
-        spokenText: introText,
-        estimatedSeconds: estimateSpeechSeconds(introText),
-      },
-      {
-        id: `single-body-${target.id}`,
-        badge: "SUMMARY",
-        dropId: target.id,
-        title: "Key Takeaways",
-        spokenText: spokenBody,
-        estimatedSeconds: estimateSpeechSeconds(spokenBody),
+        spokenText,
+        estimatedSeconds: estimateSpeechSeconds(spokenText),
       },
     ];
 
-    if (target.squad_note) {
-      const noteText = `Squad note: ${target.squad_note}`;
-      segments.push({
-        id: `single-note-${target.id}`,
-        badge: "NOTE",
-        dropId: target.id,
-        title: "Squad Note",
-        spokenText: noteText,
-        estimatedSeconds: estimateSpeechSeconds(noteText),
-      });
-    }
-
     return {
       mode,
-      headline: target.title,
+      headline: "Audio",
       totalSeconds: segments.reduce((sum, s) => sum + s.estimatedSeconds, 0),
       segments,
     };
   }
 
-  const selected = mode === "top5" ? drops.slice(0, 5) : drops;
-  const count = selected.length;
-  const segments: AudioTranscriptSegment[] = [];
-
-  if (count === 0) {
+  const selected = mode === "top5" ? drops.slice(0, 5) : drops.slice(0, 12);
+  if (selected.length === 0) {
     return {
       mode,
-      headline: mode === "top5" ? "Top 5 News Briefing" : "Full Feed Audio",
+      headline: "Top News",
       totalSeconds: 0,
       segments: [],
     };
   }
 
-  const introSpoken =
-    mode === "top5"
-      ? `Welcome to Daily Drop. The top ${count} tech and AI news stories of the day are:`
-      : `Welcome to Daily Drop Full Feed Audio. Here are all ${count} stories in today's feed:`;
+  const segments: AudioTranscriptSegment[] = selected.map((drop, idx) => {
+    const aiText = anchorOverrides?.[drop.id]?.trim();
+    const headline = cleanSpokenSentence(drop.title).replace(/\.$/, "");
+    const body = summarizeForAnchor(drop);
+    const lead = ANCHOR_TRANSITIONS[Math.min(idx, ANCHOR_TRANSITIONS.length - 1)];
+    const outro =
+      idx === selected.length - 1 && selected.length > 1
+        ? " That's your Daily Drop."
+        : "";
+    const spokenText =
+      aiText || `${lead}${headline}. ${body}${outro}`.replace(/\s+/g, " ").trim();
 
-  segments.push({
-    id: "briefing-intro",
-    badge: "INTRO",
-    dropId: null,
-    title: mode === "top5" ? `Top ${count} News of the Day` : `Full Feed (${count} Stories)`,
-    spokenText: introSpoken,
-    estimatedSeconds: estimateSpeechSeconds(introSpoken),
-  });
-
-  selected.forEach((drop, idx) => {
-    const num = idx + 1;
-    const summaryText = summarizeForSpeech(drop);
-    const spokenText = `Number ${num}. ${drop.title}. ${summaryText}`;
-    segments.push({
+    return {
       id: `story-${drop.id}`,
-      badge: `#${num}`,
+      badge: "TOP NEWS",
       dropId: drop.id,
       title: drop.title,
       spokenText,
       estimatedSeconds: estimateSpeechSeconds(spokenText),
-    });
-  });
-
-  const outroSpoken =
-    "That's your Daily Drop audio briefing. Tap any story to open the full article or join the Squad Chat.";
-  segments.push({
-    id: "briefing-outro",
-    badge: "OUTRO",
-    dropId: null,
-    title: "Briefing Complete",
-    spokenText: outroSpoken,
-    estimatedSeconds: estimateSpeechSeconds(outroSpoken),
+    };
   });
 
   return {
     mode,
-    headline:
-      mode === "top5"
-        ? `Top ${count} News Audio`
-        : `Full Feed Audio (${count} Stories)`,
+    headline: "Top News",
     totalSeconds: segments.reduce((sum, s) => sum + s.estimatedSeconds, 0),
     segments,
   };
@@ -168,4 +178,3 @@ export function formatDuration(seconds: number): string {
   const secs = seconds % 60;
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
-

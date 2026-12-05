@@ -2,223 +2,132 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  CheckCircle2,
-  FileText,
-  Headphones,
-  Link2,
-  MessageSquare,
-  Send,
-  Sparkles,
-  Zap,
-} from "lucide-react";
+import { ArrowRight, Headphones, Plus } from "lucide-react";
 
 import { usePreferences } from "@/components/settings/preferences-provider";
 
 interface SlideItem {
-  id: string;
-  badge: string;
+  id: "shorts" | "audio" | "contribute" | "community";
   title: string;
-  description: string;
-  darkAccent: string;
-  lightAccent: string;
+  subtitle: string;
 }
 
 const SLIDES: SlideItem[] = [
   {
     id: "shorts",
-    badge: "ONE STORY PER SCREEN",
-    title: "Swipe Through Today's AI & Tech Shorts",
-    description:
-      "Live breakthroughs from top sources distilled into crisp takeaways, open the full story anytime.",
-    darkAccent: "from-cyan-500/30 via-[#0D162B] to-violet-600/30",
-    lightAccent: "from-sky-100 via-white to-violet-100",
+    title: "AI & Tech in 60 Seconds",
+    subtitle: "Crisp stories distilled for busy builders.",
   },
   {
     id: "audio",
-    badge: "HANDS-FREE BRIEFING",
-    title: "Top 5 News Audio & Live Transcript",
-    description:
-      "Tap once to hear the top 5 stories of the day or stream the full feed in audio while following along with a live word-highlighted transcript.",
-    darkAccent: "from-violet-500/35 via-[#0D162B] to-rose-500/25",
-    lightAccent: "from-violet-100 via-white to-rose-100",
+    title: "Top News Audio",
+    subtitle: "Hands-free briefings with live subtitles.",
   },
   {
     id: "contribute",
-    badge: "COMMUNITY POWERED",
-    title: "Contribute to Today's News",
-    description:
-      "Spotted an exciting AI tool, paper, or tech story? Submit the link right from the app, once verified, it gets published as a Short for everyone.",
-    darkAccent: "from-amber-500/25 via-[#0D162B] to-cyan-500/30",
-    lightAccent: "from-amber-100 via-white to-sky-100",
+    title: "Drop a Story",
+    subtitle: "Share great tech links with everyone.",
   },
   {
-    id: "squad",
-    badge: "REAL-TIME DISCUSSION",
+    id: "community",
     title: "React & Discuss Live",
-    description:
-      "Sign in to react on shorts, join community chats, and share your insights.",
-    darkAccent: "from-emerald-500/30 via-[#0D162B] to-cyan-500/30",
-    lightAccent: "from-emerald-100 via-white to-sky-100",
+    subtitle: "Join real-time Squad Chat on every story.",
   },
 ];
 
-function SlideVisual({
+function AnimatedSlideStage({
   slideId,
   isLight,
 }: {
-  slideId: string;
+  slideId: SlideItem["id"];
   isLight: boolean;
 }) {
-  const cardClass = isLight
-    ? "border-slate-200 bg-white text-slate-900 shadow-[0_14px_32px_rgba(15,23,42,0.1)]"
-    : "border-white/12 bg-[#111B30] text-white shadow-[0_18px_40px_rgba(2,6,23,0.7)]";
-
   if (slideId === "shorts") {
     return (
-      <div
-        className={`mx-auto w-full max-w-[285px] rounded-2xl border p-3.5 ${cardClass}`}
-      >
+      <div className="relative flex h-56 w-56 items-center justify-center">
         <div
-          className={`flex h-24 items-end justify-between rounded-xl p-3 ${
-            isLight
-              ? "bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600"
-              : "bg-gradient-to-br from-cyan-500/30 via-[#182747] to-violet-600/35"
+          className={`absolute h-44 w-44 rounded-full blur-2xl ${
+            isLight ? "bg-indigo-200/70" : "bg-indigo-500/20"
           }`}
-        >
-          <span className="rounded-full border border-white/25 bg-black/45 px-2.5 py-0.5 font-mono text-[10px] font-bold text-white">
-            HACKERNEWS · LIVE
-          </span>
-          <span className="rounded-full bg-black/50 px-2 py-0.5 font-mono text-[10px] text-white">
-            1 / 5
-          </span>
-        </div>
-        <div className="mt-3 space-y-2 text-left">
-          <p
-            className={`text-sm font-bold leading-snug ${
-              isLight ? "text-slate-900" : "text-white"
-            }`}
+        />
+        <div className="relative flex h-32 w-32 items-center justify-center">
+          <svg
+            viewBox="0 0 36 48"
+            aria-hidden
+            className="animate-dd-drop relative z-10 h-16 w-12 drop-shadow-[0_10px_24px_rgba(79,70,229,0.45)]"
           >
-            Open-Weights Reasoning Models Hit Sub-20ms Inference
-          </p>
-          <div
-            className={`space-y-1.5 text-[11px] ${
-              isLight ? "text-slate-600" : "text-slate-300"
+            <defs>
+              <linearGradient id="obDropGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#6366F1" />
+                <stop offset="55%" stopColor="#3B82F6" />
+                <stop offset="100%" stopColor="#38BDF8" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M18 3 C18 3 5 20.5 5 30.5 C5 38 10.8 44 18 44 C25.2 44 31 38 31 30.5 C31 20.5 18 3 18 3 Z"
+              fill="url(#obDropGrad)"
+            />
+            <ellipse
+              cx="13.5"
+              cy="28"
+              rx="2.6"
+              ry="5"
+              transform="rotate(-18 13.5 28)"
+              fill="rgba(255,255,255,0.45)"
+            />
+          </svg>
+          <span
+            aria-hidden
+            className={`animate-dd-ripple absolute bottom-2 h-6 w-16 rounded-full border-2 ${
+              isLight ? "border-indigo-500/60" : "border-cyan-400/70"
             }`}
-          >
-            <p className="flex items-center gap-1.5">
-              <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                  isLight ? "bg-blue-500" : "bg-cyan-400"
-                }`}
-              />
-              3x lower GPU memory with quantized KV cache.
-            </p>
-            <p className="flex items-center gap-1.5">
-              <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                  isLight ? "bg-blue-500" : "bg-cyan-400"
-                }`}
-              />
-              Drop-in OpenAI-compatible local endpoint.
-            </p>
-          </div>
-          <div
-            className={`flex items-center justify-between border-t pt-2 text-[10px] font-semibold ${
-              isLight
-                ? "border-slate-200 text-blue-600"
-                : "border-white/[0.07] text-cyan-300"
+          />
+          <span
+            aria-hidden
+            className={`animate-dd-ripple-delayed absolute bottom-2 h-6 w-16 rounded-full border ${
+              isLight ? "border-sky-500/45" : "border-violet-400/55"
             }`}
-          >
-            <span>Read full story ↗</span>
-            <span
-              className={`rounded-full border px-2 py-0.5 ${
-                isLight
-                  ? "border-blue-200 bg-blue-50 text-blue-700"
-                  : "border-cyan-400/30 bg-cyan-500/15 text-cyan-200"
-              }`}
-            >
-              Squad Chat
-            </span>
-          </div>
+          />
         </div>
       </div>
     );
   }
 
   if (slideId === "audio") {
+    const bars = [
+      { h: "h-7", delay: "0ms", color: "bg-indigo-500" },
+      { h: "h-12", delay: "120ms", color: "bg-blue-500" },
+      { h: "h-16", delay: "240ms", color: "bg-sky-400" },
+      { h: "h-11", delay: "360ms", color: "bg-violet-500" },
+      { h: "h-14", delay: "480ms", color: "bg-indigo-500" },
+      { h: "h-9", delay: "600ms", color: "bg-cyan-400" },
+      { h: "h-6", delay: "720ms", color: "bg-blue-500" },
+    ];
     return (
-      <div
-        className={`mx-auto w-full max-w-[285px] rounded-2xl border p-4 ${cardClass}`}
-      >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-tr from-violet-500 to-cyan-400 text-slate-950">
-              <Headphones className="h-4 w-4" />
-            </span>
-            <div className="text-left">
-              <p
-                className={`text-xs font-bold ${
-                  isLight ? "text-slate-900" : "text-white"
-                }`}
-              >
-                Top 5 News Audio
-              </p>
-              <p
-                className={`font-mono text-[10px] ${
-                  isLight ? "text-blue-600" : "text-cyan-300"
-                }`}
-              >
-                1.25x • Live Transcript
-              </p>
-            </div>
-          </div>
-          <div className="flex items-end gap-0.5">
-            <span className="h-3 w-1 animate-pulse rounded-full bg-cyan-500" />
-            <span className="h-5 w-1 animate-pulse rounded-full bg-violet-500" />
-            <span className="h-4 w-1 animate-pulse rounded-full bg-blue-500" />
-            <span className="h-6 w-1 animate-pulse rounded-full bg-rose-500" />
-          </div>
+      <div className="relative flex h-56 w-full max-w-[280px] flex-col items-center justify-center">
+        <div
+          className={`absolute h-40 w-40 rounded-full blur-2xl ${
+            isLight ? "bg-sky-200/70" : "bg-cyan-500/20"
+          }`}
+        />
+        <div className="relative z-10 flex h-20 items-center justify-center gap-2">
+          {bars.map((bar, idx) => (
+            <span
+              key={idx}
+              style={{ animationDelay: bar.delay }}
+              className={`animate-dd-wave w-2 origin-center rounded-full ${bar.h} ${bar.color}`}
+            />
+          ))}
         </div>
-
-        <div className="mt-3.5 space-y-2 text-left font-mono text-[11px]">
-          <div
-            className={`rounded-xl border p-2.5 ${
-              isLight
-                ? "border-blue-200 bg-blue-50 text-slate-800"
-                : "border-cyan-400/40 bg-cyan-500/12 text-cyan-100"
-            }`}
-          >
-            <span
-              className={`mr-1.5 rounded px-1.5 py-0.5 text-[9px] font-bold ${
-                isLight
-                  ? "bg-blue-600 text-white"
-                  : "bg-cyan-400 text-slate-950"
-              }`}
-            >
-              #1
-            </span>
-            The top 5 news of the day are: 1. New open-weights model ships...
-          </div>
-          <div
-            className={`rounded-xl border p-2 ${
-              isLight
-                ? "border-slate-200 bg-slate-50 text-slate-500"
-                : "border-white/[0.06] bg-white/[0.03] text-slate-400"
-            }`}
-          >
-            <span
-              className={`mr-1.5 rounded px-1.5 py-0.5 text-[9px] font-bold ${
-                isLight
-                  ? "bg-slate-200 text-slate-700"
-                  : "bg-white/10 text-cyan-300"
-              }`}
-            >
-              #2
-            </span>
-            GitHub trending Rust rewrite engine crosses 13k stars...
-          </div>
+        <div
+          className={`relative z-10 mt-5 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold shadow-sm ${
+            isLight
+              ? "border-slate-200 bg-white text-slate-800"
+              : "border-white/12 bg-white/[0.06] text-slate-100"
+          }`}
+        >
+          <Headphones className="h-3.5 w-3.5 text-indigo-500" />
+          <span>Top News · Live</span>
         </div>
       </div>
     );
@@ -226,189 +135,62 @@ function SlideVisual({
 
   if (slideId === "contribute") {
     return (
-      <div
-        className={`mx-auto w-full max-w-[285px] rounded-2xl border p-4 text-left ${cardClass}`}
-      >
-        <div
-          className={`flex items-center justify-between border-b pb-2.5 ${
-            isLight ? "border-slate-200" : "border-white/[0.07]"
+      <div className="relative flex h-56 w-56 items-center justify-center">
+        <span
+          aria-hidden
+          className={`animate-dd-radar absolute h-28 w-28 rounded-full border-2 ${
+            isLight ? "border-indigo-400/50" : "border-cyan-400/50"
           }`}
-        >
-          <span
-            className={`flex items-center gap-1.5 text-xs font-bold ${
-              isLight ? "text-slate-900" : "text-white"
-            }`}
-          >
-            <Send
-              className={`h-3.5 w-3.5 ${
-                isLight ? "text-blue-600" : "text-cyan-400"
-              }`}
-            />
-            Drop a Story
-          </span>
-          <span
-            className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-bold ${
-              isLight
-                ? "bg-amber-100 text-amber-800"
-                : "bg-amber-500/15 text-amber-300"
-            }`}
-          >
-            YOU CAN CONTRIBUTE
-          </span>
-        </div>
-
-        <div className="mt-3 space-y-2.5">
-          <div
-            className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 font-mono text-[11px] ${
-              isLight
-                ? "border-slate-200 bg-slate-50 text-slate-700"
-                : "border-white/10 bg-white/[0.04] text-slate-200"
-            }`}
-          >
-            <Link2
-              className={`h-3.5 w-3.5 shrink-0 ${
-                isLight ? "text-blue-600" : "text-cyan-400"
-              }`}
-            />
-            <span className="truncate">github.com/open-ai-agent-kit</span>
-          </div>
-
-          <div
-            className={`rounded-xl p-2.5 text-[11px] leading-snug ${
-              isLight
-                ? "bg-slate-100 text-slate-600"
-                : "bg-white/[0.04] text-slate-300"
-            }`}
-          >
-            &ldquo;Super fast local coding agent — just hit 12k stars
-            today!&rdquo;
-          </div>
-
-          <div
-            className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-[11px] font-semibold ${
-              isLight
-                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                : "border-emerald-400/25 bg-emerald-500/10 text-emerald-300"
-            }`}
-          >
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Verified &amp; published to feed
-            </span>
-            <span className="font-mono text-[9px] font-bold">#1</span>
-          </div>
+        />
+        <span
+          aria-hidden
+          style={{ animationDelay: "700ms" }}
+          className={`animate-dd-radar absolute h-28 w-28 rounded-full border ${
+            isLight ? "border-sky-400/40" : "border-violet-400/40"
+          }`}
+        />
+        <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-tr from-[#6366F1] via-[#3B82F6] to-[#38BDF8] text-white shadow-[0_14px_34px_rgba(79,70,229,0.4)]">
+          <Plus className="h-9 w-9 stroke-[2.6]" />
         </div>
       </div>
     );
   }
 
   return (
-    <div
-      className={`mx-auto w-full max-w-[285px] rounded-2xl border p-4 ${cardClass}`}
-    >
+    <div className="relative flex h-56 w-full max-w-[270px] flex-col items-center justify-center gap-3">
       <div
-        className={`flex items-center justify-between border-b pb-2.5 ${
-          isLight ? "border-slate-200" : "border-white/[0.07]"
+        className={`animate-dd-float self-start rounded-2xl rounded-bl-sm border px-4 py-2.5 text-left text-xs font-medium shadow-sm ${
+          isLight
+            ? "border-slate-200 bg-white text-slate-800"
+            : "border-white/12 bg-white/[0.07] text-slate-100"
         }`}
       >
-        <span
-          className={`flex items-center gap-1.5 text-xs font-bold ${
-            isLight ? "text-slate-900" : "text-white"
-          }`}
-        >
-          <MessageSquare
-            className={`h-3.5 w-3.5 ${
-              isLight ? "text-blue-600" : "text-cyan-400"
-            }`}
-          />
-          Squad Chat
-        </span>
-        <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-emerald-500">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          LIVE
-        </span>
+        Shipping this in our weekend build!
       </div>
-
-      <div className="mt-3 space-y-2.5 text-left text-xs">
-        <div
-          className={`rounded-xl p-2.5 ${
-            isLight
-              ? "bg-slate-100 text-slate-700"
-              : "bg-white/[0.04] text-slate-200"
-          }`}
-        >
-          <span
-            className={`font-semibold ${
-              isLight ? "text-slate-900" : "text-white"
-            }`}
-          >
-            Alex:
-          </span>{" "}
-          Shipping this in our weekend build!
-        </div>
-        <div
-          className={`rounded-xl p-2.5 ${
-            isLight
-              ? "bg-slate-100 text-slate-700"
-              : "bg-white/[0.04] text-slate-200"
-          }`}
-        >
-          <span
-            className={`font-semibold ${
-              isLight ? "text-slate-900" : "text-white"
-            }`}
-          >
-            Priya:
-          </span>{" "}
-          <span
-            className={`font-semibold ${
-              isLight ? "text-blue-600" : "text-cyan-400"
-            }`}
-          >
-            @Alex
-          </span>{" "}
-          check the latency benchmark in bullet 2.
-        </div>
+      <div
+        style={{ animationDelay: "450ms" }}
+        className="animate-dd-float self-end rounded-2xl rounded-br-sm bg-gradient-to-r from-[#6366F1] to-[#3B82F6] px-4 py-2.5 text-left text-xs font-medium text-white shadow-sm"
+      >
+        That benchmark is wild
       </div>
-
-      <div className="mt-3 flex items-center justify-between pt-1">
-        <div className="flex gap-1.5 text-xs">
+      <div className="mt-1 flex items-center gap-2.5">
+        {[
+          { emoji: "🔥", delay: "0ms" },
+          { emoji: "🚀", delay: "280ms" },
+          { emoji: "🤯", delay: "560ms" },
+        ].map((item) => (
           <span
-            className={`rounded-full border px-2.5 py-0.5 ${
+            key={item.emoji}
+            style={{ animationDelay: item.delay }}
+            className={`animate-dd-pop flex h-10 w-10 items-center justify-center rounded-full border text-base shadow-sm ${
               isLight
-                ? "border-blue-200 bg-blue-50 text-slate-800"
-                : "border-cyan-400/40 bg-cyan-500/15 text-white"
+                ? "border-slate-200 bg-white"
+                : "border-white/12 bg-white/[0.06]"
             }`}
           >
-            🔥 14
+            {item.emoji}
           </span>
-          <span
-            className={`rounded-full border px-2.5 py-0.5 ${
-              isLight
-                ? "border-slate-200 bg-slate-50 text-slate-700"
-                : "border-white/10 bg-white/[0.04] text-slate-200"
-            }`}
-          >
-            🚀 9
-          </span>
-          <span
-            className={`rounded-full border px-2.5 py-0.5 ${
-              isLight
-                ? "border-slate-200 bg-slate-50 text-slate-700"
-                : "border-white/10 bg-white/[0.04] text-slate-200"
-            }`}
-          >
-            🤯 6
-          </span>
-        </div>
-        <span
-          className={`inline-flex items-center gap-1 font-mono text-[10px] font-semibold ${
-            isLight ? "text-blue-600" : "text-cyan-300"
-          }`}
-        >
-          <FileText className="h-3 w-3" />
-          Voice
-        </span>
+        ))}
       </div>
     </div>
   );
@@ -421,8 +203,15 @@ export function OnboardingClient() {
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const isLight = preferences.theme === "light";
+  const isAmoled = preferences.theme === "amoled";
   const currentSlide = SLIDES[step];
   const isLastSlide = step === SLIDES.length - 1;
+
+  const surfaceClass = isLight
+    ? "bg-[#F8FAFC] text-slate-900"
+    : isAmoled
+    ? "bg-black text-white"
+    : "bg-[#090F1E] text-white";
 
   const completeOnboardingAndGoToAuth = useCallback(() => {
     document.cookie = "dd_onboarded=1; path=/; max-age=31536000; samesite=lax";
@@ -443,11 +232,8 @@ export function OnboardingClient() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "ArrowRight") {
-        goNextSlide();
-      } else if (event.key === "ArrowLeft") {
-        goPrevSlide();
-      }
+      if (event.key === "ArrowRight") goNextSlide();
+      else if (event.key === "ArrowLeft") goPrevSlide();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -464,15 +250,10 @@ export function OnboardingClient() {
 
     const deltaX = clientX - start.x;
     const deltaY = clientY - start.y;
-    if (Math.abs(deltaX) < 45 || Math.abs(deltaX) <= Math.abs(deltaY)) {
-      return;
-    }
+    if (Math.abs(deltaX) < 45 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
 
-    if (deltaX < 0) {
-      goNextSlide();
-    } else {
-      goPrevSlide();
-    }
+    if (deltaX < 0) goNextSlide();
+    else goPrevSlide();
   };
 
   return (
@@ -486,107 +267,71 @@ export function OnboardingClient() {
         if (touch) handleSwipeEnd(touch.clientX, touch.clientY);
       }}
       onPointerDown={(e) => {
-        if (e.pointerType === "mouse") {
-          handleSwipeStart(e.clientX, e.clientY);
-        }
+        if (e.pointerType === "mouse") handleSwipeStart(e.clientX, e.clientY);
       }}
       onPointerUp={(e) => {
-        if (e.pointerType === "mouse") {
-          handleSwipeEnd(e.clientX, e.clientY);
-        }
+        if (e.pointerType === "mouse") handleSwipeEnd(e.clientX, e.clientY);
       }}
-      className="flex min-h-[calc(100dvh-2rem)] touch-pan-y select-none flex-col justify-between py-2"
+      className={`flex min-h-dvh touch-pan-y select-none flex-col justify-between px-6 pb-8 pt-5 ${surfaceClass}`}
     >
-      {/* Top Bar */}
+      {/* Clean Top Bar with Circular Logo */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <img
             src="/logo.png"
             alt="Daily Drop"
-            className="h-7 w-7 rounded-lg border border-white/10 shadow-sm"
+            className="h-7 w-7 rounded-full border border-white/15 object-cover shadow-sm"
           />
-          <span className="brand-gradient-text text-lg font-extrabold tracking-tight">
-            DAILY DROP
-          </span>
+          <span className="text-[16px] font-bold tracking-tight">Daily Drop</span>
         </div>
 
         <button
           type="button"
           onClick={completeOnboardingAndGoToAuth}
-          className={`rounded-full border px-3.5 py-1 text-xs font-semibold transition ${
+          className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
             isLight
-              ? "border-slate-300 bg-white text-slate-700 shadow-sm hover:border-blue-400 hover:text-slate-900"
-              : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-cyan-400/40 hover:text-white"
+              ? "text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
+              : "text-slate-400 hover:bg-white/10 hover:text-white"
           }`}
         >
           Skip
         </button>
       </div>
 
-      {/* Center Hero Visual + Copy */}
+      {/* Animated Center Stage & Concise Copy */}
       <div
         key={currentSlide.id}
         className="animate-dd-fade-up my-auto flex flex-col items-center py-6 text-center"
       >
-        <div
-          className={`relative flex w-full items-center justify-center rounded-3xl border bg-gradient-to-br px-4 py-7 ${
-            isLight
-              ? `border-slate-200 ${currentSlide.lightAccent}`
-              : `border-white/[0.08] ${currentSlide.darkAccent}`
-          }`}
-        >
-          <SlideVisual slideId={currentSlide.id} isLight={isLight} />
-        </div>
+        <AnimatedSlideStage slideId={currentSlide.id} isLight={isLight} />
 
-        <div
-          className={`mt-7 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-bold tracking-widest ${
-            isLight
-              ? "border-blue-200 bg-blue-50 text-blue-700"
-              : "border-cyan-400/25 bg-cyan-500/10 text-cyan-300"
-          }`}
-        >
-          {step === 0 ? (
-            <Zap className="h-3 w-3" />
-          ) : (
-            <Sparkles className="h-3 w-3" />
-          )}
-          {currentSlide.badge}
-        </div>
-
-        <h1
-          className={`mt-3 text-[26px] font-extrabold leading-tight tracking-tight ${
-            isLight ? "text-slate-900" : "text-white"
-          }`}
-        >
+        <h1 className="mt-6 text-[26px] font-extrabold leading-tight tracking-tight">
           {currentSlide.title}
         </h1>
-
         <p
-          className={`mt-3 max-w-[340px] text-[14.5px] leading-relaxed ${
-            isLight ? "text-slate-600" : "text-slate-300"
+          className={`mt-2 max-w-[300px] text-sm leading-relaxed ${
+            isLight ? "text-slate-500" : "text-slate-400"
           }`}
         >
-          {currentSlide.description}
+          {currentSlide.subtitle}
         </p>
       </div>
 
-      {/* Bottom Dots & CTA */}
-      <div className="space-y-5 pb-3">
+      {/* Bottom Indicators & Primary CTA */}
+      <div className="space-y-5">
         <div className="flex items-center justify-center gap-2">
           {SLIDES.map((slide, idx) => (
             <button
               key={slide.id}
               type="button"
-              aria-label={`Go to slide ${idx + 1}`}
+              aria-label={`Slide ${idx + 1}`}
               onClick={() => setStep(idx)}
               className={`h-2 rounded-full transition-all ${
                 idx === step
-                  ? isLight
-                    ? "w-8 bg-gradient-to-r from-blue-600 to-violet-600"
-                    : "w-8 bg-gradient-to-r from-violet-400 to-cyan-400"
+                  ? "w-7 bg-gradient-to-r from-[#6366F1] to-[#3B82F6]"
                   : isLight
-                    ? "w-2 bg-slate-300 hover:bg-slate-400"
-                    : "w-2 bg-white/20 hover:bg-white/40"
+                  ? "w-2 bg-slate-300"
+                  : "w-2 bg-white/20"
               }`}
             />
           ))}
@@ -595,14 +340,10 @@ export function OnboardingClient() {
         <button
           type="button"
           onClick={goNextSlide}
-          className={`flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-extrabold tracking-wide transition hover:brightness-110 active:scale-[0.99] ${
-            isLight
-              ? "bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_10px_24px_rgba(37,99,235,0.28)]"
-              : "cta-gradient text-slate-950 shadow-glow"
-          }`}
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6366F1] via-[#4F46E5] to-[#3B82F6] py-3.5 text-sm font-bold text-white shadow-[0_10px_28px_rgba(79,70,229,0.28)] transition hover:brightness-105 active:scale-[0.98]"
         >
-          <span>{isLastSlide ? "Continue to Sign In" : "Next"}</span>
-          <ArrowRight className="h-4 w-4 stroke-[2.6]" />
+          <span>{isLastSlide ? "Get Started" : "Next"}</span>
+          <ArrowRight className="h-4 w-4 stroke-[2.5]" />
         </button>
       </div>
     </div>

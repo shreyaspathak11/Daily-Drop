@@ -113,13 +113,13 @@ export function SubmitDropClient() {
       >
         <div className="w-8" />
         <h1
-          className={`flex items-center gap-2 font-mono text-sm font-bold tracking-wider ${
-            isLight ? "text-slate-900" : "text-cyan-200"
+          className={`flex items-center gap-2 text-[17px] font-bold tracking-tight ${
+            isLight ? "text-slate-900" : "text-white"
           }`}
         >
-          <span>DROP A LINK</span>
+          <span>Drop a Link</span>
           <Link2
-            className={`h-4 w-4 ${isLight ? "text-blue-600" : "text-cyan-400"}`}
+            className={`h-4 w-4 ${isLight ? "text-indigo-600" : "text-cyan-400"}`}
           />
         </h1>
         <Link
@@ -368,17 +368,15 @@ export function SubmitDropClient() {
             <button
               type="submit"
               disabled={submitting}
-              className="cta-submit-gradient flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-extrabold tracking-wide text-white shadow-[0_8px_28px_rgba(147,51,234,0.35)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6366F1] via-[#4F46E5] to-[#3B82F6] px-6 py-3.5 text-sm font-bold text-white shadow-[0_10px_28px_rgba(79,70,229,0.28)] transition hover:brightness-105 active:scale-[0.98] disabled:opacity-50"
             >
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  SUMMARIZING &amp; QUEUING...
+                  Submitting...
                 </>
-              ) : notifyInstantly ? (
-                "SEND URGENT DROP TO QUEUE"
               ) : (
-                "SUBMIT STORY FOR REVIEW"
+                "Drop Story"
               )}
             </button>
           </div>

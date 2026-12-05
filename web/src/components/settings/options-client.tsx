@@ -132,7 +132,7 @@ export function OptionsClient({ configuredProviders }: OptionsClientProps) {
       if (navigator.share) {
         await navigator.share({
           title: "Daily Drop — Tech & AI Shorts",
-          text: "Curated daily AI & engineering news shorts with Top 5 Audio briefings.",
+          text: "Curated daily AI & engineering news shorts with Top News Audio.",
           url: shareUrl,
         });
       } else {
@@ -181,7 +181,7 @@ export function OptionsClient({ configuredProviders }: OptionsClientProps) {
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
-        <h1 className="text-[17px] font-semibold tracking-tight">Options</h1>
+        <h1 className="text-[17px] font-bold tracking-tight">Settings</h1>
       </header>
 
       {/* Blue Gradient Banner ("Save Your Preferences" — inspired by Inshorts Options) */}
@@ -291,7 +291,7 @@ export function OptionsClient({ configuredProviders }: OptionsClientProps) {
             <div>
               <p className="text-[14.5px] font-medium">Notifications</p>
               <p className={`text-xs ${subTextColor}`}>
-                {notifHint || "Enable 9:00 AM IST Daily Drop alerts"}
+                {notifHint || "Alerts when fresh drops land"}
               </p>
             </div>
           </div>
@@ -429,9 +429,9 @@ export function OptionsClient({ configuredProviders }: OptionsClientProps) {
           <div className="flex items-center gap-4">
             <Play className={`h-5 w-5 ${subTextColor}`} />
             <div>
-              <p className="text-[14.5px] font-medium">Audio Briefing Speed</p>
+              <p className="text-[14.5px] font-medium">Audio Speed</p>
               <p className={`text-xs ${subTextColor}`}>
-                Top 5 Audio &amp; Full Feed narration pace
+                Top News narration pace
               </p>
             </div>
           </div>
@@ -547,15 +547,18 @@ export function OptionsClient({ configuredProviders }: OptionsClientProps) {
             Replay Onboarding
           </Link>
 
-          <a
-            href="mailto:shreyaspathak.ofc@gmail.com?subject=Daily%20Drop%20Feedback"
-            className={`flex w-full items-center gap-4 px-5 py-3.5 text-[14.5px] font-medium transition ${
+          <Link
+            href="/feedback"
+            className={`flex w-full items-center justify-between px-5 py-3.5 text-[14.5px] font-medium transition ${
               isLight ? "hover:bg-slate-50" : "hover:bg-white/[0.03]"
             }`}
           >
-            <Mail className={`h-4 w-4 ${subTextColor}`} />
-            Feedback
-          </a>
+            <span className="flex items-center gap-4">
+              <Mail className={`h-4 w-4 ${subTextColor}`} />
+              Send Feedback
+            </span>
+            <ChevronRight className={`h-4 w-4 ${subTextColor}`} />
+          </Link>
         </div>
       </div>
 

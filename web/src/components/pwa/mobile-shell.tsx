@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutGrid,
-  LogIn,
+  Newspaper,
   Plus,
   Settings,
   ShieldCheck,
@@ -47,32 +46,30 @@ export function MobileShell({
     : "bg-[#070C17] text-slate-100";
 
   const frameBg = isLight
-    ? "border-slate-300 bg-[#F1F5F9]"
+    ? "border-slate-300/80 bg-[#F8FAFC]"
     : isAmoled
     ? "border-white/[0.08] bg-black"
     : "border-white/[0.05] bg-[#090F1E]";
 
   const headerBg = isLight
-    ? "border-slate-200 bg-white/95"
+    ? "border-slate-200/80 bg-white/95"
     : isAmoled
     ? "border-white/[0.08] bg-black/95"
     : "border-white/[0.06] bg-[#090F1E]/95";
 
   const navBg = isLight
-    ? "border-slate-200 bg-white/95"
+    ? "border-slate-200/90 bg-white/95"
     : isAmoled
     ? "border-white/[0.08] bg-black/95"
     : "border-white/[0.08] bg-[#0B1224]/95";
 
+  const isFeedActive = pathname === "/";
+  const isDropActive = pathname === "/submit";
+  const isActivityActive = pathname === "/activity";
+
   return (
     <div className={`relative min-h-dvh transition-colors ${outerBg}`}>
       <AppSplashScreen />
-      {!isLight && !isAmoled && (
-        <div
-          aria-hidden
-          className="pointer-events-none fixed inset-x-0 top-0 h-48 bg-[radial-gradient(ellipse_at_top,rgba(56,189,248,0.12),rgba(139,92,246,0.06)_45%,transparent_75%)]"
-        />
-      )}
 
       <div
         className={`relative mx-auto flex min-h-dvh w-full max-w-[440px] flex-col border-x transition-colors ${frameBg}`}
@@ -81,14 +78,18 @@ export function MobileShell({
           <header
             className={`sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between border-b px-4 backdrop-blur-md transition-colors ${headerBg}`}
           >
-            <Link href="/" className="flex items-center gap-2">
+            <Link href="/" className="flex items-center gap-2.5">
               <img
                 src="/logo.png"
                 alt="Daily Drop"
-                className="h-7 w-7 rounded-lg border border-white/10 shadow-sm"
+                className="h-7 w-7 rounded-full border border-white/15 object-cover shadow-sm"
               />
-              <span className="brand-gradient-text text-[17px] font-extrabold tracking-tight">
-                DAILY DROP
+              <span
+                className={`text-[17px] font-bold tracking-tight ${
+                  isLight ? "text-slate-900" : "text-white"
+                }`}
+              >
+                Daily Drop
               </span>
             </Link>
 
@@ -98,67 +99,55 @@ export function MobileShell({
                 <Link
                   href="/admin"
                   title="Admin Control Center"
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold transition ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
                     isLight
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                      : "border-emerald-400/35 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                      : "border-emerald-400/30 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25"
                   }`}
                 >
-                  <ShieldCheck className="h-3 w-3" />
-                  ADMIN
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Admin
                 </Link>
               )}
 
-              {userDisplayName ? (
+              {userDisplayName && (
                 <Link
                   href="/login"
-                  className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 text-xs font-medium transition ${
-                    isLight
-                      ? "border-slate-200 bg-slate-100 text-slate-800 hover:border-blue-400"
-                      : "border-white/12 bg-white/[0.05] text-slate-200 hover:border-cyan-400/40 hover:text-white"
-                  }`}
+                  aria-label="Account"
+                  className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-slate-200/80 dark:border-white/10"
                 >
                   {userAvatarUrl ? (
                     <img
                       src={userAvatarUrl}
                       alt={userDisplayName}
-                      className="h-5 w-5 rounded-full object-cover"
+                      className="h-full w-full object-cover"
                     />
                   ) : (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-cyan-500/25 text-[10px] font-bold text-cyan-500">
+                    <span
+                      className={`flex h-full w-full items-center justify-center text-xs font-bold ${
+                        isLight
+                          ? "bg-indigo-50 text-indigo-600"
+                          : "bg-cyan-500/20 text-cyan-300"
+                      }`}
+                    >
                       {userDisplayName.slice(0, 1).toUpperCase()}
                     </span>
                   )}
-                  <span className="max-w-[76px] truncate">
-                    {userDisplayName.split(" ")[0]}
-                  </span>
-                </Link>
-              ) : (
-                <Link
-                  href="/login"
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
-                    isLight
-                      ? "border-blue-500/30 bg-blue-50 text-blue-600 hover:bg-blue-100"
-                      : "border-cyan-400/35 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25"
-                  }`}
-                >
-                  <LogIn className="h-3.5 w-3.5" />
-                  Sign In
                 </Link>
               )}
 
               <Link
                 href="/settings"
                 prefetch
-                aria-label="Open Settings and Options"
-                title="Options & Settings"
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition ${
+                aria-label="Settings"
+                title="Settings"
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
                   isLight
-                    ? "border-slate-200 bg-slate-100 text-slate-700 hover:border-blue-400 hover:text-blue-600"
-                    : "border-white/12 bg-white/[0.05] text-slate-200 hover:border-cyan-400/50 hover:text-cyan-300"
+                    ? "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
-                <Settings className="h-4 w-4" />
+                <Settings className="h-[19px] w-[19px] stroke-[1.9]" />
               </Link>
             </div>
           </header>
@@ -177,61 +166,97 @@ export function MobileShell({
         {!hideBottomNav && (
           <nav
             aria-label="Primary Navigation"
-            className={`fixed bottom-0 left-1/2 z-30 flex h-[66px] w-full max-w-[440px] -translate-x-1/2 items-center justify-around border-t px-6 backdrop-blur-xl transition-colors ${navBg}`}
+            className={`fixed bottom-0 left-1/2 z-30 grid h-[68px] w-full max-w-[440px] -translate-x-1/2 grid-cols-3 items-center border-t px-3 backdrop-blur-xl transition-colors ${navBg}`}
           >
             <Link
               href="/"
-              className={`flex flex-col items-center gap-0.5 text-[11px] font-medium transition ${
-                pathname === "/"
-                  ? isLight
-                    ? "text-blue-600"
-                    : "text-cyan-400"
-                  : isLight
-                  ? "text-slate-500 hover:text-slate-800"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
+              className="group flex flex-col items-center justify-center gap-1"
             >
-              <LayoutGrid className="h-5 w-5" />
-              <span>Feed</span>
+              <span
+                className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${
+                  isFeedActive
+                    ? isLight
+                      ? "bg-indigo-500/12 text-indigo-600"
+                      : "bg-cyan-400/15 text-cyan-300"
+                    : isLight
+                    ? "text-slate-500 group-hover:text-slate-800"
+                    : "text-slate-400 group-hover:text-slate-200"
+                }`}
+              >
+                <Newspaper className="h-[19px] w-[19px] stroke-[2]" />
+              </span>
+              <span
+                className={`text-[11px] leading-none transition-colors ${
+                  isFeedActive
+                    ? isLight
+                      ? "font-bold text-indigo-600"
+                      : "font-bold text-cyan-300"
+                    : isLight
+                    ? "font-medium text-slate-500"
+                    : "font-medium text-slate-400"
+                }`}
+              >
+                Feed
+              </span>
             </Link>
 
             <Link
               href="/submit"
-              aria-label="Submit a link"
-              className="flex flex-col items-center gap-0.5"
+              aria-label="Drop a link"
+              className="group flex flex-col items-center justify-center gap-1"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-tr from-violet-500 via-cyan-400 to-sky-300 text-slate-950 shadow-[0_0_18px_rgba(56,189,248,0.4)] transition active:scale-95">
-                <Plus className="h-5 w-5 stroke-[2.8]" />
-              </span>
               <span
-                className={`text-[10px] font-semibold ${
-                  pathname === "/submit"
-                    ? isLight
-                      ? "text-blue-600"
-                      : "text-cyan-300"
-                    : isLight
-                    ? "text-slate-600"
-                    : "text-slate-300"
+                className={`flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-tr from-[#6366F1] via-[#3B82F6] to-[#38BDF8] text-white shadow-[0_4px_14px_rgba(79,70,229,0.35)] transition active:scale-95 ${
+                  isDropActive ? "ring-2 ring-indigo-400/50 ring-offset-2 ring-offset-transparent" : ""
                 }`}
               >
-                Submit
+                <Plus className="h-4 w-4 stroke-[2.8]" />
+              </span>
+              <span
+                className={`text-[11px] leading-none transition-colors ${
+                  isDropActive
+                    ? isLight
+                      ? "font-bold text-indigo-600"
+                      : "font-bold text-cyan-300"
+                    : isLight
+                    ? "font-medium text-slate-500"
+                    : "font-medium text-slate-400"
+                }`}
+              >
+                Drop
               </span>
             </Link>
 
             <Link
               href="/activity"
-              className={`flex flex-col items-center gap-0.5 text-[11px] font-medium transition ${
-                pathname === "/activity"
-                  ? isLight
-                    ? "text-blue-600"
-                    : "text-cyan-400"
-                  : isLight
-                  ? "text-slate-500 hover:text-slate-800"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
+              className="group flex flex-col items-center justify-center gap-1"
             >
-              <Users className="h-5 w-5" />
-              <span>Activity</span>
+              <span
+                className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${
+                  isActivityActive
+                    ? isLight
+                      ? "bg-indigo-500/12 text-indigo-600"
+                      : "bg-cyan-400/15 text-cyan-300"
+                    : isLight
+                    ? "text-slate-500 group-hover:text-slate-800"
+                    : "text-slate-400 group-hover:text-slate-200"
+                }`}
+              >
+                <Users className="h-[19px] w-[19px] stroke-[2]" />
+              </span>
+              <span
+                className={`text-[11px] leading-none transition-colors ${
+                  isActivityActive
+                    ? isLight
+                      ? "font-bold text-indigo-600"
+                      : "font-bold text-cyan-300"
+                    : isLight
+                    ? "font-medium text-slate-500"
+                    : "font-medium text-slate-400"
+                }`}
+              >
+                Activity
+              </span>
             </Link>
           </nav>
         )}

@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   Headphones,
   RefreshCw,
-  Volume2,
+  Settings,
 } from "lucide-react";
 
 import { AudioBriefingPlayer } from "@/components/pwa/audio-briefing-player";
@@ -18,7 +18,7 @@ import { ShortsNewsCard } from "@/components/pwa/shorts-news-card";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import type { AudioBriefingMode } from "@/lib/audio-briefing";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import type { DropSource, DropWithMeta, ReactionEmoji } from "@/types/database";
+import type { DropWithMeta, ReactionEmoji } from "@/types/database";
 
 interface FeedClientProps {
   initialDrops: DropWithMeta[];
@@ -32,30 +32,66 @@ interface DropsPageResponse {
   nextOffset: number;
 }
 
-type CategoryTab = "all" | DropSource;
+const PAGE_SIZE = 10;
+const SEEN_STORAGE_KEY = "dd_seen_drop_ids";
+const MAX_SEEN_IDS = 200;
 
-const PAGE_SIZE = 5;
-
-const CATEGORY_TABS: Array<{ id: CategoryTab; label: string }> = [
-  { id: "all", label: "My Feed" },
-  { id: "anthropic", label: "Anthropic" },
-  { id: "reddit", label: "Reddit" },
-  { id: "rss", label: "AI News" },
-  { id: "hackernews", label: "HackerNews" },
-  { id: "github", label: "GitHub" },
-  { id: "arxiv", label: "arXiv" },
-  { id: "friend", label: "Community" },
-];
-
-function buildDropsUrl(category: CategoryTab, offset: number, limit = PAGE_SIZE): string {
-  const params = new URLSearchParams({
-    limit: String(limit),
-    offset: String(offset),
-  });
-  if (category !== "all") {
-    params.set("source", category);
+function readSeenIds(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(SEEN_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
   }
-  return `/api/drops?${params.toString()}`;
+}
+
+function saveSeenIds(ids: string[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      SEEN_STORAGE_KEY,
+      JSON.stringify(ids.slice(-MAX_SEEN_IDS))
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function getDropTimestamp(drop: DropWithMeta): number {
+  const raw = drop.published_at ?? drop.created_at;
+  const parsed = Date.parse(raw);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function rankDropsForSession(
+  items: DropWithMeta[],
+  seenSet: Set<string>,
+  rotateIfAllSeen: boolean
+): DropWithMeta[] {
+  const sortedNewest = [...items].sort(
+    (a, b) => getDropTimestamp(b) - getDropTimestamp(a)
+  );
+  const unseen = sortedNewest.filter((item) => !seenSet.has(item.id));
+  const seen = sortedNewest.filter((item) => seenSet.has(item.id));
+
+  if (unseen.length > 0) {
+    return [...unseen, ...seen];
+  }
+
+  if (rotateIfAllSeen && seen.length > 2) {
+    // Keep stories fresh on revisit by rotating within the newest pool
+    const recentPoolSize = Math.min(10, seen.length);
+    const recentPool = seen.slice(0, recentPoolSize);
+    const rest = seen.slice(recentPoolSize);
+    const shift = 1 + Math.floor(Math.random() * (recentPool.length - 1));
+    const rotated = [...recentPool.slice(shift), ...recentPool.slice(0, shift)];
+    return [...rotated, ...rest];
+  }
+
+  return sortedNewest;
 }
 
 export function FeedClient({
@@ -72,12 +108,9 @@ export function FeedClient({
   const [drops, setDrops] = useState<DropWithMeta[]>(initialDrops);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [switchingCategory, setSwitchingCategory] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<CategoryTab>("all");
-  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
-  // Audio Briefing + Live Transcript state
+  // Audio Briefing + Live Lyrics state
   const [audioOpen, setAudioOpen] = useState(false);
   const [audioMode, setAudioMode] = useState<AudioBriefingMode>("top5");
   const [singleDropId, setSingleDropId] = useState<string | undefined>(undefined);
@@ -86,14 +119,56 @@ export function FeedClient({
   const deckRef = useRef<HTMLDivElement | null>(null);
   const nextOffsetRef = useRef<number>(initialDrops.length);
   const loadingMoreRef = useRef<boolean>(false);
-  const activeCategoryRef = useRef<CategoryTab>("all");
+  const seenIdsRef = useRef<string[]>([]);
 
-  const fetchFirstPage = useCallback(async (category: CategoryTab, scrollTop = false) => {
-    const response = await fetch(buildDropsUrl(category, 0), { cache: "no-store" });
+  // Apply unseen-first newest ranking on client mount so every open surfaces fresh news
+  useEffect(() => {
+    const storedSeen = readSeenIds();
+    seenIdsRef.current = storedSeen;
+    const seenSet = new Set(storedSeen);
+    setDrops((prev) => rankDropsForSession(prev, seenSet, true));
+  }, []);
+
+  // Mark stories as seen as the user reads/swipes past them
+  useEffect(() => {
+    const deck = deckRef.current;
+    if (!deck || drops.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        let changed = false;
+        const currentSeen = new Set(seenIdsRef.current);
+        for (const entry of entries) {
+          if (!entry.isIntersecting || entry.intersectionRatio < 0.6) continue;
+          const id = entry.target.getAttribute("data-drop-id");
+          if (id && !currentSeen.has(id)) {
+            currentSeen.add(id);
+            changed = true;
+          }
+        }
+        if (changed) {
+          const updated = Array.from(currentSeen).slice(-MAX_SEEN_IDS);
+          seenIdsRef.current = updated;
+          saveSeenIds(updated);
+        }
+      },
+      { root: deck, threshold: [0.6] }
+    );
+
+    const cards = deck.querySelectorAll("[data-drop-id]");
+    cards.forEach((node) => observer.observe(node));
+
+    return () => observer.disconnect();
+  }, [drops]);
+
+  const fetchLatest = useCallback(async (scrollTop = false, rotate = false) => {
+    const response = await fetch(`/api/drops?limit=20&offset=0`, {
+      cache: "no-store",
+    });
     if (!response.ok) return;
     const data = (await response.json()) as DropsPageResponse;
-    if (activeCategoryRef.current !== category) return;
-    setDrops(data.drops);
+    const seenSet = new Set(seenIdsRef.current);
+    setDrops(rankDropsForSession(data.drops, seenSet, rotate));
     setHasMore(data.hasMore);
     nextOffsetRef.current = data.nextOffset;
     if (scrollTop) {
@@ -103,20 +178,21 @@ export function FeedClient({
 
   const loadMoreDrops = useCallback(async () => {
     if (loadingMoreRef.current || !hasMore) return;
-    const category = activeCategoryRef.current;
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
-      const response = await fetch(buildDropsUrl(category, nextOffsetRef.current), {
-        cache: "no-store",
-      });
+      const response = await fetch(
+        `/api/drops?limit=${PAGE_SIZE}&offset=${nextOffsetRef.current}`,
+        { cache: "no-store" }
+      );
       if (!response.ok) return;
       const data = (await response.json()) as DropsPageResponse;
-      if (activeCategoryRef.current !== category) return;
 
       setDrops((prev) => {
-        const seen = new Set(prev.map((item) => item.id));
-        const uniqueNext = data.drops.filter((item) => !seen.has(item.id));
+        const existing = new Set(prev.map((item) => item.id));
+        const uniqueNext = data.drops
+          .filter((item) => !existing.has(item.id))
+          .sort((a, b) => getDropTimestamp(b) - getDropTimestamp(a));
         return [...prev, ...uniqueNext];
       });
       setHasMore(data.hasMore);
@@ -127,7 +203,6 @@ export function FeedClient({
     }
   }, [hasMore]);
 
-  // Instagram-style on-demand fetch: preload the next batch as soon as user gets within 2 cards of the end
   const handleDeckScroll = useCallback(() => {
     const el = deckRef.current;
     if (!el || !hasMore || loadingMoreRef.current) return;
@@ -138,22 +213,30 @@ export function FeedClient({
     }
   }, [hasMore, loadMoreDrops]);
 
-  // Realtime sync: when a new story is published or reactions update, refresh the currently loaded window
+  // Realtime sync for new drops and reactions
   useEffect(() => {
     if (demoMode) return;
     const supabase = createBrowserSupabaseClient();
     if (!supabase) return;
 
-    const refreshCurrentWindow = async () => {
-      const count = Math.max(PAGE_SIZE, nextOffsetRef.current);
-      const category = activeCategoryRef.current;
-      const response = await fetch(buildDropsUrl(category, 0, Math.min(20, count)), {
+    const refreshWindow = async () => {
+      const count = Math.min(30, Math.max(20, nextOffsetRef.current));
+      const response = await fetch(`/api/drops?limit=${count}&offset=0`, {
         cache: "no-store",
       });
       if (!response.ok) return;
       const data = (await response.json()) as DropsPageResponse;
-      if (activeCategoryRef.current !== category) return;
-      setDrops(data.drops);
+      setDrops((prev) => {
+        const byId = new Map(data.drops.map((d) => [d.id, d]));
+        const updatedExisting = prev
+          .map((item) => byId.get(item.id))
+          .filter((item): item is DropWithMeta => Boolean(item));
+        const existingIds = new Set(updatedExisting.map((item) => item.id));
+        const brandNew = data.drops
+          .filter((item) => !existingIds.has(item.id))
+          .sort((a, b) => getDropTimestamp(b) - getDropTimestamp(a));
+        return [...brandNew, ...updatedExisting];
+      });
       setHasMore(data.hasMore);
       nextOffsetRef.current = data.nextOffset;
     };
@@ -163,12 +246,12 @@ export function FeedClient({
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "drops" },
-        () => void refreshCurrentWindow()
+        () => void refreshWindow()
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "reactions" },
-        () => void refreshCurrentWindow()
+        () => void refreshWindow()
       )
       .subscribe();
 
@@ -177,28 +260,11 @@ export function FeedClient({
     };
   }, [demoMode]);
 
-  const handleSelectCategory = async (category: CategoryTab) => {
-    if (category === activeCategory) {
-      deckRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-    activeCategoryRef.current = category;
-    setActiveCategory(category);
-    setSwitchingCategory(true);
-    try {
-      await fetchFirstPage(category, true);
-    } finally {
-      setSwitchingCategory(false);
-    }
-  };
-
   const handleToggleReaction = async (dropId: string, emoji: ReactionEmoji) => {
     if (sessionStatus !== "loading" && !session?.user) {
       router.push("/login?next=/");
       return;
     }
-
-    setAuthNotice(null);
 
     setDrops((prev) =>
       prev.map((drop) => {
@@ -242,9 +308,10 @@ export function FeedClient({
   };
 
   const handleRefreshLatest = async () => {
+    if (refreshing) return;
     setRefreshing(true);
     try {
-      await fetchFirstPage(activeCategoryRef.current, true);
+      await fetchLatest(true, true);
     } finally {
       setRefreshing(false);
     }
@@ -269,161 +336,84 @@ export function FeedClient({
   };
 
   return (
-    <div className="flex h-[calc(100dvh-122px)] flex-col overflow-hidden">
-      {/* Clean Sticky Audio & Category Filter Strip */}
-      <div
-        className={`relative shrink-0 border-b transition-colors ${
-          isLight
-            ? "border-slate-200 bg-white"
-            : isAmoled
-            ? "border-white/[0.08] bg-black"
-            : "border-white/[0.06] bg-[#090F1E]"
-        }`}
-      >
-        <div className="flex items-center gap-1.5 overflow-x-auto px-3 py-2 pr-8 no-scrollbar">
-          <button
-            type="button"
-            onClick={() => openAudioBriefing("top5", undefined, true)}
-            className="cta-gradient inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold text-slate-950 shadow-glow transition hover:brightness-110 active:scale-95"
-          >
-            <Headphones className="h-3.5 w-3.5" />
-            Top 5 Audio
-          </button>
+    <div className="relative flex h-[calc(100dvh-68px)] flex-col overflow-hidden">
+      {/* Instagram-style transparent overlay top bar */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-14 items-center justify-between px-4">
+        <button
+          type="button"
+          onClick={() => openAudioBriefing("top5", undefined, true)}
+          aria-label="Listen to Top News"
+          title="Top News Audio"
+          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur-md transition hover:bg-black/50 active:scale-95"
+        >
+          <Headphones className="h-[18px] w-[18px] stroke-[2]" />
+        </button>
 
-          <button
-            type="button"
-            onClick={() => openAudioBriefing("full", undefined, true)}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition ${
-              isLight
-                ? "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
-                : "border-cyan-400/35 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25"
-            }`}
-          >
-            <Volume2 className="h-3.5 w-3.5" />
-            Full Feed
-          </button>
+        <button
+          type="button"
+          onClick={() => void handleRefreshLatest()}
+          aria-label="Refresh Daily Drop feed"
+          className="pointer-events-auto flex items-center gap-1.5 rounded-full px-3 py-1 text-[17px] font-extrabold tracking-tight text-white drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] transition active:scale-95"
+        >
+          <span>Daily Drop</span>
+          {refreshing && (
+            <RefreshCw className="h-3.5 w-3.5 animate-spin opacity-90" />
+          )}
+        </button>
 
+        <Link
+          href="/settings"
+          prefetch
+          aria-label="Settings"
+          title="Settings"
+          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur-md transition hover:bg-black/50 active:scale-95"
+        >
+          <Settings className="h-[18px] w-[18px] stroke-[2]" />
+        </Link>
+      </header>
+
+      {/* Full-bleed snap-scroll Shorts deck */}
+      {drops.length === 0 ? (
+        <div
+          className={`flex flex-1 flex-col items-center justify-center px-6 text-center ${
+            isLight
+              ? "bg-white text-slate-900"
+              : isAmoled
+              ? "bg-black text-slate-100"
+              : "bg-[#0B1120] text-slate-100"
+          }`}
+        >
+          <p className="text-sm font-semibold">No stories right now.</p>
           <button
             type="button"
             disabled={refreshing}
             onClick={() => void handleRefreshLatest()}
-            title="Check for newest stories"
-            aria-label="Refresh latest news"
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition ${
-              isLight
-                ? "border-slate-200 bg-slate-50 text-slate-600 hover:border-blue-300 hover:text-blue-600"
-                : "border-white/12 bg-white/[0.05] text-slate-300 hover:border-cyan-400/40 hover:text-cyan-200"
-            }`}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
             />
+            Refresh
           </button>
-
-          <div
-            className={`mx-0.5 h-4 w-[1px] shrink-0 ${
-              isLight ? "bg-slate-200" : "bg-white/10"
-            }`}
-          />
-
-          {CATEGORY_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => void handleSelectCategory(tab.id)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
-                activeCategory === tab.id
-                  ? "bg-sky-500 text-white shadow-sm"
-                  : isLight
-                  ? "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-        {/* Right fade mask so scrolling tabs look polished */}
-        <div
-          aria-hidden
-          className={`pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l to-transparent ${
-            isLight
-              ? "from-white"
-              : isAmoled
-              ? "from-black"
-              : "from-[#090F1E]"
-          }`}
-        />
-      </div>
-
-      {authNotice && (
-        <div className="flex shrink-0 items-center justify-between border-b border-cyan-400/25 bg-cyan-500/10 px-3.5 py-2 text-xs text-cyan-100">
-          <span>{authNotice}</span>
-          <Link
-            href="/login"
-            className="ml-2 shrink-0 rounded-full bg-cyan-400 px-3 py-0.5 font-semibold text-slate-950"
-          >
-            Sign In
-          </Link>
-        </div>
-      )}
-
-      {/* Vertical Full-Screen Snap-Scroll Shorts Deck with Instagram-style On-Demand Fetching */}
-      {switchingCategory ? (
-        <div className="flex flex-1 flex-col items-center justify-center px-6">
-          <DropLoader label="Loading stories..." />
-        </div>
-      ) : drops.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-          <p
-            className={`text-sm font-semibold ${
-              isLight ? "text-slate-800" : "text-slate-200"
-            }`}
-          >
-            No published stories in this category yet.
-          </p>
-          <p
-            className={`mt-1 text-xs ${
-              isLight ? "text-slate-500" : "text-slate-400"
-            }`}
-          >
-            Switch back to My Feed or check back soon for new drops.
-          </p>
-          {activeCategory !== "all" && (
-            <button
-              type="button"
-              onClick={() => void handleSelectCategory("all")}
-              className={`mt-4 rounded-full px-4 py-1.5 text-xs font-bold ${
-                isLight
-                  ? "bg-blue-600 text-white"
-                  : "bg-cyan-400 text-slate-950"
-              }`}
-            >
-              Back to My Feed
-            </button>
-          )}
         </div>
       ) : (
         <div
           ref={deckRef}
           onScroll={handleDeckScroll}
-          className="flex-1 snap-y snap-mandatory overflow-y-scroll scroll-smooth"
+          className="flex-1 snap-y snap-mandatory overflow-y-scroll scroll-smooth no-scrollbar"
         >
-          {drops.map((drop, index) => (
+          {drops.map((drop) => (
             <ShortsNewsCard
               key={drop.id}
               drop={drop}
-              showSwipeHint={index === 0 && (drops.length > 1 || hasMore)}
               onToggleReaction={handleToggleReaction}
               onListenStory={(id) => openAudioBriefing("single", id, true)}
-              onOpenTranscript={(id) => openAudioBriefing("single", id, false)}
             />
           ))}
 
-          {/* On-demand infinite scroll loader / snap-aligned end-of-feed card */}
           {loadingMore ? (
             <div className="flex h-32 snap-start items-center justify-center py-4">
-              <DropLoader compact label="Dropping more stories..." />
+              <DropLoader compact label="Loading more..." />
             </div>
           ) : !hasMore ? (
             <div
@@ -435,31 +425,26 @@ export function FeedClient({
                   : "bg-[#0B1120] text-slate-100"
               }`}
             >
-              <div className="flex w-full max-w-[320px] flex-col items-center">
+              <div className="flex w-full max-w-[300px] flex-col items-center">
                 <div
-                  className={`flex h-14 w-14 items-center justify-center rounded-full ${
+                  className={`flex h-12 w-12 items-center justify-center rounded-full ${
                     isLight
                       ? "bg-emerald-50 text-emerald-600"
                       : "bg-emerald-500/15 text-emerald-400"
                   }`}
                 >
-                  <CheckCircle2 className="h-7 w-7" />
+                  <CheckCircle2 className="h-6 w-6" />
                 </div>
 
-                <h3
-                  className={`mt-5 text-xl font-bold tracking-tight ${
-                    isLight ? "text-slate-900" : "text-white"
-                  }`}
-                >
-                  No more stories for you today
+                <h3 className="mt-4 text-lg font-bold tracking-tight">
+                  You&apos;re all caught up
                 </h3>
-
                 <p
-                  className={`mt-2 text-xs leading-relaxed ${
+                  className={`mt-1.5 text-xs leading-relaxed ${
                     isLight ? "text-slate-500" : "text-slate-400"
                   }`}
                 >
-                  You&apos;ve reached the end of today&apos;s drops. Want to jump back to the top?
+                  Check back soon for fresh drops.
                 </p>
 
                 <button
@@ -467,30 +452,30 @@ export function FeedClient({
                   onClick={() =>
                     deckRef.current?.scrollTo({ top: 0, behavior: "smooth" })
                   }
-                  className={`mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3.5 text-xs font-extrabold tracking-wide transition hover:brightness-110 active:scale-[0.99] ${
+                  className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-xs font-bold transition active:scale-[0.98] ${
                     isLight
-                      ? "bg-blue-600 text-white shadow-sm"
-                      : "cta-gradient text-slate-950 shadow-glow"
+                      ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                      : "bg-white text-slate-950 hover:bg-slate-200"
                   }`}
                 >
-                  <ArrowUp className="h-4 w-4 stroke-[2.6]" />
-                  Go to Top
+                  <ArrowUp className="h-4 w-4 stroke-[2.4]" />
+                  Back to top
                 </button>
 
                 <button
                   type="button"
                   disabled={refreshing}
                   onClick={() => void handleRefreshLatest()}
-                  className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-semibold transition ${
+                  className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition ${
                     isLight
                       ? "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
                       : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-200"
                   }`}
                 >
                   <RefreshCw
-                    className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`}
+                    className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
                   />
-                  Check for new drops
+                  Refresh
                 </button>
               </div>
             </div>
@@ -498,19 +483,14 @@ export function FeedClient({
         </div>
       )}
 
-      {/* Top 5 / Full Feed / Single Story Audio Briefing + Live Synchronized Transcript */}
       <AudioBriefingPlayer
         drops={drops}
         open={audioOpen}
         mode={audioMode}
         singleDropId={singleDropId}
         autoPlaySignal={autoPlaySignal}
-        onModeChange={(nextMode) => setAudioMode(nextMode)}
         onClose={() => setAudioOpen(false)}
-        onJumpToDrop={(dropId) => {
-          void handleSelectCategory("all");
-          scrollToDrop(dropId);
-        }}
+        onJumpToDrop={(dropId) => scrollToDrop(dropId)}
       />
     </div>
   );

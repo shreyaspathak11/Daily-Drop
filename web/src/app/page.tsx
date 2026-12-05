@@ -44,12 +44,13 @@ export default async function HomeFeedPage({
 
   const localMode = isLocalStoreMode();
   const initialPage = await getPublishedDropsPage(profile?.id ?? null, {
-    limit: 5,
+    limit: 20,
     offset: 0,
   });
 
   return (
     <MobileShell
+      hideHeader
       fullBleed
       userDisplayName={profile?.display_name ?? null}
       userAvatarUrl={profile?.avatar_url ?? null}

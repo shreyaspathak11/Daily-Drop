@@ -62,34 +62,36 @@ export function AppSplashScreen() {
         className="pointer-events-none absolute h-72 w-72 rounded-full bg-gradient-to-tr from-cyan-500/25 via-violet-500/20 to-rose-500/20 blur-3xl"
       />
 
-      {/* Animated Logo Mark with Expanding Pulse Ring */}
+      {/* Circular Animated Logo Mark with Expanding Pulse Ring */}
       <div className="relative flex items-center justify-center">
         <span
           aria-hidden
-          className="animate-dd-ring absolute h-24 w-24 rounded-[28px] border-2 border-cyan-400/50"
+          className="animate-dd-ring absolute h-24 w-24 rounded-full border-2 border-indigo-400/50"
         />
         <img
           src="/logo.png"
           alt="Daily Drop"
-          className="animate-dd-logo relative z-10 h-24 w-24 rounded-[26px] border border-white/15 shadow-[0_16px_44px_rgba(56,189,248,0.3)]"
+          className="animate-dd-logo relative z-10 h-24 w-24 rounded-full border border-white/20 object-cover shadow-[0_16px_44px_rgba(79,70,229,0.3)]"
         />
       </div>
 
       {/* Staggered Kinetic Wordmark */}
       <h1
         style={{ animationDelay: "180ms" }}
-        className="animate-dd-fade-up brand-gradient-text mt-6 text-3xl font-black tracking-tight"
+        className={`animate-dd-fade-up mt-6 text-2xl font-extrabold tracking-tight ${
+          isLight ? "text-slate-900" : "text-white"
+        }`}
       >
-        DAILY DROP
+        Daily Drop
       </h1>
 
       <p
-        style={{ animationDelay: "320ms" }}
-        className={`animate-dd-fade-up mt-1.5 font-mono text-xs tracking-widest ${
+        style={{ animationDelay: "300ms" }}
+        className={`animate-dd-fade-up mt-1 text-xs font-medium ${
           isLight ? "text-slate-500" : "text-slate-400"
         }`}
       >
-        AI &amp; TECH SHORTS · PLAIN ENGLISH
+        AI &amp; tech in 60 seconds
       </p>
 
       {/* Smooth Animated Progress Bar */}

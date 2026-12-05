@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export default function OnboardingPage() {
   return (
-    <MobileShell hideHeader hideBottomNav>
+    <MobileShell hideHeader hideBottomNav fullBleed>
       <OnboardingClient />
     </MobileShell>
   );

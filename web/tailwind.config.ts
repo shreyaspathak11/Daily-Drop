@@ -13,8 +13,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
-        mono: ["var(--font-jetbrains-mono)", "ui-monospace", "monospace"],
+        sans: ["var(--font-plus-jakarta)", "system-ui", "sans-serif"],
+        mono: ["var(--font-plus-jakarta)", "system-ui", "sans-serif"],
       },
       boxShadow: {
         glow: "0 0 24px rgba(56, 189, 248, 0.22)",

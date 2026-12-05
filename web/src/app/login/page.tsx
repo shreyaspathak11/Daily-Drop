@@ -16,7 +16,7 @@ export default async function LoginPage({
   const configuredProviders = getConfiguredOAuthProviders();
 
   return (
-    <MobileShell hideHeader hideBottomNav>
+    <MobileShell hideHeader hideBottomNav fullBleed>
       <LoginClient
         profile={profile}
         isAdmin={Boolean(profile && isAdminEmail(profile.email))}

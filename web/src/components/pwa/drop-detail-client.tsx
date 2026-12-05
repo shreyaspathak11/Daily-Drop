@@ -252,27 +252,26 @@ export function DropDetailClient({
           {drop.title}
         </h2>
 
-        <ul
-          className={`mt-3 space-y-2 text-[13.5px] leading-relaxed ${
-            isLight ? "text-slate-700" : "text-slate-300"
+        <p
+          className={`mt-3 text-[14.5px] leading-[1.65] ${
+            isLight ? "text-slate-600" : "text-slate-300"
           }`}
         >
-          {drop.summary_bullets.map((bullet, idx) => (
-            <li key={idx} className="flex items-start gap-2">
-              <span
-                className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${
-                  isLight ? "bg-blue-500" : "bg-cyan-400"
-                }`}
-              />
-              <span>
-                {bullet.replace(
+          {drop.summary_bullets
+            .slice(0, 3)
+            .map((bullet) =>
+              bullet
+                .trim()
+                .replace(
                   /^(what happened|results?|key results?|impact|why it matters)\s*:\s*/i,
                   ""
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
+                )
+                .trim()
+            )
+            .filter(Boolean)
+            .map((s) => (/[.!?]$/.test(s) ? s : `${s}.`))
+            .join(" ")}
+        </p>
 
         {drop.squad_note && (
           <p
@@ -521,7 +520,6 @@ export function DropDetailClient({
         mode="single"
         singleDropId={drop.id}
         autoPlaySignal={autoPlaySignal}
-        onModeChange={() => undefined}
         onClose={() => setAudioOpen(false)}
       />
     </div>
