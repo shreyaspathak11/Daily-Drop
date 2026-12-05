@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -22,6 +25,114 @@ class OptionsScreen extends ConsumerWidget {
     final uri = Uri.tryParse(url);
     if (uri != null) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Future<void> _confirmDeleteAccount(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final supabase = ref.read(supabaseClientProvider);
+    final session = supabase.auth.currentSession;
+    if (session == null) {
+      await _openUrl('${EnvConfig.webAppUrl}/delete-account');
+      return;
+    }
+
+    final palette = context.palette;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: palette.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(
+          'Delete Account?',
+          style: GoogleFonts.plusJakartaSans(
+            fontWeight: FontWeight.w800,
+            color: palette.textPrimary,
+          ),
+        ),
+        content: Text(
+          'This permanently deletes your Daily Drop profile, comments, reactions, and login credentials. This action cannot be undone.',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13.5,
+            height: 1.5,
+            color: palette.textSecondary,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.w600,
+                color: palette.textMuted,
+              ),
+            ),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE11D48),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              'Delete Forever',
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      final response = await http
+          .delete(
+            Uri.parse('${EnvConfig.webAppUrl}/api/account/delete'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ${session.accessToken}',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        await supabase.auth.signOut();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Your Daily Drop account has been deleted.'),
+            ),
+          );
+          context.go('/');
+        }
+        return;
+      }
+
+      String message = 'Could not delete account right now.';
+      try {
+        final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+        if (decoded['error'] is String) {
+          message = decoded['error'] as String;
+        }
+      } catch (_) {}
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Network error while deleting account. Try again.'),
+          ),
+        );
+      }
     }
   }
 
@@ -424,6 +535,34 @@ class OptionsScreen extends ConsumerWidget {
                     ),
                   ),
 
+                  const SizedBox(height: 22),
+
+                  // PRIVACY & LEGAL
+                  _SectionLabel(label: 'PRIVACY & LEGAL'),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: palette.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: palette.border),
+                    ),
+                    child: Column(
+                      children: [
+                        _ActionTile(
+                          icon: LucideIcons.shield,
+                          title: 'Privacy Policy',
+                          onTap: () => _openUrl('${EnvConfig.webAppUrl}/privacy'),
+                        ),
+                        Divider(height: 1, color: palette.border),
+                        _ActionTile(
+                          icon: LucideIcons.trash2,
+                          title: 'Delete Account',
+                          isDestructive: true,
+                          onTap: () => _confirmDeleteAccount(context, ref),
+                        ),
+                      ],
+                    ),
+                  ),
+
                   const SizedBox(height: 28),
 
                   // CREATOR FOOTER WITH CLICKABLE LINKEDIN
@@ -553,30 +692,37 @@ class _ActionTile extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.onTap,
+    this.isDestructive = false,
   });
 
   final IconData icon;
   final String title;
   final VoidCallback onTap;
+  final bool isDestructive;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    const destructiveColor = Color(0xFFE11D48);
     return ListTile(
       onTap: onTap,
-      leading: Icon(icon, size: 18, color: palette.textSecondary),
+      leading: Icon(
+        icon,
+        size: 18,
+        color: isDestructive ? destructiveColor : palette.textSecondary,
+      ),
       title: Text(
         title,
         style: GoogleFonts.plusJakartaSans(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: palette.textPrimary,
+          color: isDestructive ? destructiveColor : palette.textPrimary,
         ),
       ),
       trailing: Icon(
         LucideIcons.chevronRight,
         size: 16,
-        color: palette.textMuted,
+        color: isDestructive ? destructiveColor : palette.textMuted,
       ),
     );
   }

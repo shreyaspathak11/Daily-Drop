@@ -12,9 +12,11 @@ import {
   MessageSquare,
   Moon,
   Share2,
+  Shield,
   ShieldCheck,
   Sparkles,
   Sun,
+  Trash2,
   User,
 } from "lucide-react";
 
@@ -480,6 +482,38 @@ export function OptionsClient(_props: OptionsClientProps) {
                 Send Feedback
               </span>
               <ChevronRight className={`h-4 w-4 ${subTextColor}`} />
+            </Link>
+          </div>
+        </section>
+
+        {/* PRIVACY & LEGAL */}
+        <section>
+          <SectionLabel label="PRIVACY & LEGAL" isLight={isLight} />
+          <div className={`overflow-hidden rounded-[20px] border ${cardBg}`}>
+            <Link
+              href="/privacy"
+              className={`flex items-center justify-between border-b px-4 py-3.5 transition ${dividerColor} ${
+                isLight ? "hover:bg-slate-50" : "hover:bg-white/[0.03]"
+              }`}
+            >
+              <span className="flex items-center gap-3.5 text-sm font-semibold">
+                <Shield className={`h-[18px] w-[18px] ${subTextColor}`} />
+                Privacy Policy
+              </span>
+              <ChevronRight className={`h-4 w-4 ${subTextColor}`} />
+            </Link>
+
+            <Link
+              href="/delete-account"
+              className={`flex items-center justify-between px-4 py-3.5 transition ${
+                isLight ? "hover:bg-rose-50/70" : "hover:bg-rose-500/10"
+              }`}
+            >
+              <span className="flex items-center gap-3.5 text-sm font-semibold text-rose-500">
+                <Trash2 className="h-[18px] w-[18px]" />
+                Delete Account
+              </span>
+              <ChevronRight className="h-4 w-4 text-rose-400" />
             </Link>
           </div>
         </section>

@@ -24,3 +24,11 @@ __pycache__/
 Thumbs.db
 *.log
 
+# Android release signing secrets & build artifacts (NEVER commit)
+*.jks
+*.keystore
+key.properties
+*.aab
+*.apk
+
+
