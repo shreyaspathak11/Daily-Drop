@@ -344,9 +344,9 @@ export function FeedClient({
           onClick={() => openAudioBriefing("top5", undefined, true)}
           aria-label="Listen to Top News"
           title="Top News Audio"
-          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur-md transition hover:bg-black/50 active:scale-95"
+          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-[#6366F1] via-[#38BDF8] to-[#EC4899] text-white shadow-[0_4px_16px_rgba(99,102,241,0.45)] ring-1 ring-white/35 transition hover:brightness-110 active:scale-95"
         >
-          <Headphones className="h-[18px] w-[18px] stroke-[2]" />
+          <Headphones className="h-[18px] w-[18px] stroke-[2.2]" />
         </button>
 
         <button

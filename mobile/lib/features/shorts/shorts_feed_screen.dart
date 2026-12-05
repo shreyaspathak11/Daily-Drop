@@ -273,26 +273,46 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            // Left Audio Briefing Icon
+                            // Left Colorful Audio Briefing Icon
                             Align(
                               alignment: Alignment.centerLeft,
-                              child: IconButton(
-                                onPressed: () {
+                              child: GestureDetector(
+                                onTap: () {
                                   MotionCurves.tapTick();
                                   _openAudioSheet(AudioBriefingMode.top5);
                                 },
-                                icon: Icon(
-                                  LucideIcons.headphones,
-                                  size: 21,
-                                  color: headerInkColor,
-                                  shadows: hasStoryUnderHeader
-                                      ? const [
-                                          Shadow(
-                                            color: Color(0x77000000),
-                                            blurRadius: 10,
-                                          ),
-                                        ]
-                                      : null,
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: const LinearGradient(
+                                      begin: Alignment.bottomLeft,
+                                      end: Alignment.topRight,
+                                      colors: [
+                                        Color(0xFF6366F1),
+                                        Color(0xFF38BDF8),
+                                        Color(0xFFEC4899),
+                                      ],
+                                    ),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.38),
+                                      width: 1,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF6366F1)
+                                            .withValues(alpha: 0.42),
+                                        blurRadius: 14,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Icon(
+                                    LucideIcons.headphones,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
                             ),
