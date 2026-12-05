@@ -14,12 +14,17 @@ BREAKING_TECH_FEEDS: tuple[tuple[str, str], ...] = (
     ("Wired AI", "https://www.wired.com/feed/tag/ai/latest/rss"),
     ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/technology-lab"),
     (
+        "India AI News",
+        "https://news.google.com/rss/search?q=(India+AI+OR+IndiaAI+OR+Sarvam+AI+OR+Krutrim+OR+BharatGen+OR+%22Indian+AI%22)+when:2d&hl=en-IN&gl=IN&ceid=IN:en",
+    ),
+    (
         "Global AI News",
         "https://news.google.com/rss/search?q=(AI+OR+OpenAI+OR+Anthropic+OR+Nvidia+OR+DeepMind+OR+LLM)+when:1d&hl=en-US&gl=US&ceid=US:en",
     ),
 )
 
 SEARCH_QUERY = "latest AI software engineering developer tools model releases news today"
+INDIA_SEARCH_QUERY = "latest India AI startups IndiaAI Mission Sarvam Krutrim BharatGen tech news today"
 
 
 def _clean_text(text: str) -> str:
@@ -66,7 +71,7 @@ def parse_web_news_results(
                 url=url,
                 source="rss",
                 raw_content=f"[{provider_label}] {snippet[:2600] or title}",
-                score_hint=210,
+                score_hint=220 if "India" in provider_label else 210,
                 author=provider_label,
                 og_image_url=str(image).strip() if isinstance(image, str) and image.startswith("http") else None,
             )
@@ -86,9 +91,10 @@ async def _fetch_parallel(client: httpx.AsyncClient, api_key: str, limit: int) -
             "parallel-beta": "search-extract-2025-10-10",
         },
         json={
-            "objective": "Find today's most important AI, LLM, chip, and software engineering news stories",
+            "objective": "Find today's most important global and Indian AI, LLM, chip, and software engineering news stories",
             "search_queries": [
                 "AI news OpenAI Anthropic Google DeepMind Nvidia today",
+                "India AI news IndiaAI Mission Sarvam AI Krutrim Indian AI startups today",
                 "software engineering developer tools release today",
             ],
             "max_results": limit,
@@ -102,21 +108,41 @@ async def _fetch_parallel(client: httpx.AsyncClient, api_key: str, limit: int) -
 
 
 async def _fetch_tavily(client: httpx.AsyncClient, api_key: str, limit: int) -> list[CandidateStory]:
-    resp = await client.post(
-        "https://api.tavily.com/search",
-        json={
-            "api_key": api_key,
-            "query": SEARCH_QUERY,
-            "topic": "news",
-            "days": 2,
-            "max_results": limit,
-            "include_images": False,
-        },
-        timeout=15.0,
+    global_limit = max(2, limit - 2)
+    india_limit = max(2, limit - global_limit)
+
+    async def query_tavily(query: str, label: str, max_results: int) -> list[CandidateStory]:
+        resp = await client.post(
+            "https://api.tavily.com/search",
+            json={
+                "api_key": api_key,
+                "query": query,
+                "topic": "news",
+                "days": 2,
+                "max_results": max_results,
+                "include_images": False,
+            },
+            timeout=15.0,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        return parse_web_news_results(data.get("results") or [], label, limit=max_results)
+
+    global_res, india_res = await asyncio.gather(
+        query_tavily(SEARCH_QUERY, "Tavily News", global_limit),
+        query_tavily(INDIA_SEARCH_QUERY, "Tavily India AI", india_limit),
+        return_exceptions=True,
     )
-    resp.raise_for_status()
-    data = resp.json()
-    return parse_web_news_results(data.get("results") or [], "Tavily News", limit=limit)
+    combined: list[CandidateStory] = []
+    seen: set[str] = set()
+    for bucket in (india_res, global_res):
+        if isinstance(bucket, list):
+            for story in bucket:
+                key = story.url.rstrip("/")
+                if key not in seen:
+                    seen.add(key)
+                    combined.append(story)
+    return combined[:limit]
 
 
 async def _fetch_brave(client: httpx.AsyncClient, api_key: str, limit: int) -> list[CandidateStory]:
@@ -126,7 +152,7 @@ async def _fetch_brave(client: httpx.AsyncClient, api_key: str, limit: int) -> l
             "Accept": "application/json",
             "X-Subscription-Token": api_key,
         },
-        params={"q": "AI OR OpenAI OR Anthropic OR Nvidia OR developer tools", "freshness": "pd", "count": limit},
+        params={"q": "AI OR IndiaAI OR OpenAI OR Anthropic OR Nvidia OR developer tools", "freshness": "pd", "count": limit},
         timeout=15.0,
     )
     resp.raise_for_status()
@@ -224,7 +250,7 @@ async def _enrich_story(client: httpx.AsyncClient, story: CandidateStory) -> Can
     return story
 
 
-async def fetch_web_news_stories(settings: Settings, limit: int = 5) -> list[CandidateStory]:
+async def fetch_web_news_stories(settings: Settings, limit: int = 6) -> list[CandidateStory]:
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         stories: list[CandidateStory] = []
 
@@ -257,4 +283,3 @@ async def fetch_web_news_stories(settings: Settings, limit: int = 5) -> list[Can
 
         enriched = await asyncio.gather(*[_enrich_story(client, s) for s in stories[:limit]])
         return list(enriched)
-

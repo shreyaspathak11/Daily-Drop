@@ -136,9 +136,9 @@ async def _run_single_fetcher(
         if agent_name == "anthropic":
             return agent_name, await fetch_anthropic_news(limit=limit), None
         if agent_name == "tech_feeds":
-            return agent_name, await fetch_tech_feed_stories(limit=max(limit, 6)), None
+            return agent_name, await fetch_tech_feed_stories(limit=max(limit, 8)), None
         if agent_name == "web_news":
-            return agent_name, await fetch_web_news_stories(settings=settings, limit=limit), None
+            return agent_name, await fetch_web_news_stories(settings=settings, limit=max(limit, 6)), None
         return agent_name, [], f"Unknown agent '{agent_name}'"
     except Exception as exc:
         return agent_name, [], str(exc)

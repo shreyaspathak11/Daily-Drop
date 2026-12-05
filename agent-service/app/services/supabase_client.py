@@ -146,7 +146,7 @@ class SupabaseStore:
                 f"{self.base_url}/drops",
                 headers=self.headers,
                 params={
-                    "select": "id,source,ai_priority_score,created_at",
+                    "select": "id,source,title,url,tags,ai_priority_score,created_at",
                     "status": "eq.draft",
                     "source": "neq.friend",
                     "order": "created_at.desc,ai_priority_score.desc",
@@ -179,6 +179,45 @@ class SupabaseStore:
             if top_paper and top_paper.get("id"):
                 picked_ids.append(str(top_paper["id"]))
                 source_counts["arxiv"] = 1
+
+            # Guarantee at least 1 fresh Indian AI/tech story is featured whenever available
+            india_keywords = (
+                "india",
+                "indiaai",
+                "sarvam",
+                "krutrim",
+                "bharatgen",
+                "bengaluru",
+                "bangalore",
+                "meity",
+                "analyticsindiamag",
+                "inc42",
+                "medianama",
+                "economictimes",
+            )
+
+            def _is_india_story(row: dict) -> bool:
+                haystack = " ".join(
+                    [
+                        str(row.get("title", "")),
+                        str(row.get("url", "")),
+                        " ".join(str(t) for t in (row.get("tags") or [])),
+                    ]
+                ).lower()
+                return any(kw in haystack for kw in india_keywords)
+
+            top_india = next(
+                (
+                    row
+                    for row in candidates
+                    if str(row.get("id", "")) not in picked_ids and _is_india_story(row)
+                ),
+                None,
+            )
+            if top_india and top_india.get("id"):
+                picked_ids.append(str(top_india["id"]))
+                src = str(top_india.get("source", "rss"))
+                source_counts[src] = source_counts.get(src, 0) + 1
 
             for row in candidates:
                 row_id = str(row["id"])

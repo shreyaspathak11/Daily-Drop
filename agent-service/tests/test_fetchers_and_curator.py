@@ -262,6 +262,35 @@ def test_parse_anthropic_and_tech_rss_feeds() -> None:
     assert rss_items[0].og_image_url == "https://www.anthropic.com/images/rust-api.png"
 
 
+def test_parse_indian_ai_rss_filters_non_ai_noise() -> None:
+    sample_xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0">
+      <channel>
+        <item>
+          <title>D2C Snack Brand Reports FY26 Revenue Growth</title>
+          <link>https://inc42.com/buzz/snack-brand-fy26</link>
+          <description>Consumer snack maker expands retail footprint across tier-2 cities.</description>
+        </item>
+        <item>
+          <title>Sarvam AI Launches Open-Weights Indic LLM Under IndiaAI Mission</title>
+          <link>https://inc42.com/buzz/sarvam-ai-indic-llm</link>
+          <description>Bengaluru-based Sarvam AI unveiled a sovereign foundation model trained on Indian languages.</description>
+        </item>
+      </channel>
+    </rss>"""
+
+    items = parse_tech_rss_feed(
+        sample_xml,
+        publisher_name="Inc42 India AI",
+        limit=3,
+        require_ai_match=True,
+        region_hint="India AI",
+    )
+    assert len(items) == 1
+    assert "Sarvam AI" in items[0].title
+    assert "[India AI · Inc42 India AI]" in items[0].raw_content
+
+
 def test_parse_web_news_results_handles_parallel_and_currents() -> None:
     items = [
         {
