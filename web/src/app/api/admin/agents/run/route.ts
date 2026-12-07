@@ -29,8 +29,15 @@ export async function POST(request: NextRequest) {
     clearTimeout(timeout);
 
     if (!response.ok) {
+      const errorBody = await response.text().catch(() => "");
+      console.error(
+        `[admin/agents/run] agent-service failed status=${response.status} body=${errorBody.slice(0, 500)}`
+      );
       return NextResponse.json(
-        { error: "Agent service returned an error during live crawl." },
+        {
+          error: "Agent service returned an error during live crawl.",
+          upstreamStatus: response.status,
+        },
         { status: 502 }
       );
     }
@@ -42,7 +49,8 @@ export async function POST(request: NextRequest) {
       remoteResult,
       message: `Live '${agent}' fetch completed and saved to Supabase.`,
     });
-  } catch {
+  } catch (error) {
+    console.error("[admin/agents/run] Failed to reach agent-service:", error);
     return NextResponse.json(
       {
         error:
