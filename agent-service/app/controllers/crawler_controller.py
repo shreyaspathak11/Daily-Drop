@@ -21,6 +21,7 @@ from app.services.crawlers.hackernews_crawler_service import HackerNewsCrawlerSe
 from app.services.crawlers.reddit_crawler_service import RedditCrawlerService
 from app.services.crawlers.tech_feeds_crawler_service import TechFeedsCrawlerService
 from app.services.crawlers.web_news_crawler_service import WebNewsCrawlerService
+from app.services.editorial_filter_service import EditorialFilterService
 from app.services.groq_curator_service import GroqCuratorService
 from app.services.supabase_storage_service import SupabaseStorageService
 from app.utils.text_cleaning import has_boilerplate_summary
@@ -38,11 +39,13 @@ class CrawlerController:
         storage: SupabaseStorageService | None = None,
         curator: GroqCuratorService | None = None,
         scraper: ArticleScraperService | None = None,
+        editorial_filter: EditorialFilterService | None = None,
     ) -> None:
         self.settings = settings
         self.storage = storage or SupabaseStorageService(settings)
         self.curator = curator or GroqCuratorService(settings)
         self.scraper = scraper or ArticleScraperService()
+        self.editorial_filter = editorial_filter or EditorialFilterService(settings)
 
     def _make_log(self, message: str, level: str = "info") -> AgentLogEntry:
         timestamp = datetime.now(UTC).strftime("%H:%M:%S")
@@ -167,6 +170,7 @@ class CrawlerController:
 
         db_urls = await self.storage.get_existing_urls()
         known_urls = db_urls.union({normalize_url(u) for u in payload.existing_urls})
+        recent_titles = await self.storage.get_recent_drop_titles()
 
         fetched_groups = await asyncio.gather(
             *[self._run_channel(target, limit) for target in targets]
@@ -205,14 +209,35 @@ class CrawlerController:
             for item in fresh:
                 known_urls.add(normalize_url(item.url))
 
-            fetch_msg = f"Agent '{target}' crawled {len(stories)} live items ({len(fresh)} new after dedup)."
+            fetch_msg = f"Agent '{target}' crawled {len(stories)} live items ({len(fresh)} new after URL dedup)."
             logger.info(fetch_msg)
             agent_logs.append(self._make_log(fetch_msg, level="info"))
             combined_logs.append(self._make_log(fetch_msg, level="info"))
 
+            filtered_stories, filter_summary = await self.editorial_filter.filter_candidates(
+                fresh,
+                recent_titles=recent_titles,
+            )
+            agent_tokens += filter_summary.tokens_used
+            total_tokens += filter_summary.tokens_used
+
+            if filter_summary.rejected_count > 0:
+                filter_msg = (
+                    f"Editorial filter for '{target}': kept {filter_summary.kept_count}/{filter_summary.total_evaluated} "
+                    f"(dropped {filter_summary.duplicate_count} duplicate, "
+                    f"{filter_summary.unnecessary_count} unnecessary, "
+                    f"{filter_summary.mixed_info_count} mixed-info)."
+                )
+                logger.info(filter_msg)
+                agent_logs.append(self._make_log(filter_msg, level="info"))
+                combined_logs.append(self._make_log(filter_msg, level="info"))
+
+            for kept_story in filtered_stories:
+                recent_titles.append(kept_story.title)
+
             sem = asyncio.Semaphore(2)
             processed = await asyncio.gather(
-                *[self._curate_and_store(story, sem) for story in fresh]
+                *[self._curate_and_store(story, sem) for story in filtered_stories]
             )
 
             saved_count = 0

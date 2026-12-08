@@ -9,6 +9,7 @@ from app.config.settings import get_settings
 from app.routes.audio_routes import router as audio_router
 from app.routes.crawler_routes import router as crawler_router
 from app.routes.curation_routes import router as curation_router
+from app.routes.editorial_routes import router as editorial_router
 from app.routes.health_routes import router as health_router
 from app.routes.publish_routes import router as publish_router
 
@@ -20,6 +21,10 @@ OPENAPI_TAGS = [
     {
         "name": "News Crawler",
         "description": "Live multi-channel AI, paper, and Indian tech news crawling.",
+    },
+    {
+        "name": "Editorial Filter",
+        "description": "AI gatekeeper that removes repetitive, unnecessary, and mixed-info news.",
     },
     {
         "name": "AI Curation & Rewrite",
@@ -79,6 +84,7 @@ async def log_requests(request: Request, call_next):
 
 app.include_router(health_router)
 app.include_router(crawler_router)
+app.include_router(editorial_router)
 app.include_router(curation_router)
 app.include_router(publish_router)
 app.include_router(audio_router)

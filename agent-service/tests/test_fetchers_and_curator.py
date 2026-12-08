@@ -175,6 +175,7 @@ def test_health_openapi_and_admin_key_protection() -> None:
     for expected in (
         "/health",
         "/agents/fetch-live",
+        "/agents/filter-drafts",
         "/agents/summarize-url",
         "/agents/rewrite-drop",
         "/drops/publish-scheduled",
@@ -242,6 +243,9 @@ def test_fetch_live_endpoint_returns_curated_drops(monkeypatch: pytest.MonkeyPat
         async def get_existing_urls(self) -> set[str]:
             return set()
 
+        async def get_recent_drop_titles(self, **_kwargs) -> list[str]:
+            return []
+
         async def insert_drop(self, payload: dict) -> dict:
             return payload
 
@@ -251,6 +255,15 @@ def test_fetch_live_endpoint_returns_curated_drops(monkeypatch: pytest.MonkeyPat
         async def update_agent_run(self, *args, **kwargs) -> None:
             return None
 
+    class PassThroughEditorialFilter:
+        async def filter_candidates(self, candidates, recent_titles=None, **_kwargs):
+            from app.models.editorial import EditorialFilterSummary
+
+            return candidates, EditorialFilterSummary(
+                total_evaluated=len(candidates),
+                kept_count=len(candidates),
+            )
+
     monkeypatch.setattr(
         "app.services.crawlers.hackernews_crawler_service.HackerNewsCrawlerService.fetch",
         fake_hn_fetch,
@@ -258,6 +271,10 @@ def test_fetch_live_endpoint_returns_curated_drops(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(
         "app.controllers.crawler_controller.GroqCuratorService",
         lambda _settings: FakeGroqCuratorService(),
+    )
+    monkeypatch.setattr(
+        "app.controllers.crawler_controller.EditorialFilterService",
+        lambda _settings: PassThroughEditorialFilter(),
     )
     monkeypatch.setattr(
         "app.controllers.crawler_controller.SupabaseStorageService",
@@ -387,6 +404,9 @@ async def test_publish_controller_triggers_autopilot_when_idle() -> None:
 
         async def auto_publish_top_drafts(self, limit: int = 5) -> list[dict]:
             return [{"id": "auto-1"}, {"id": "auto-2"}]
+
+        async def get_pending_drafts(self, limit: int = 30) -> list[dict]:
+            return []
 
     class DummyAudioController(AudioController):
         async def get_or_generate_top_briefing(self, *, force: bool = False) -> TopBriefingResponse:

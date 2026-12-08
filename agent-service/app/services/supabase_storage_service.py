@@ -7,11 +7,14 @@ from app.config.constants import (
     AUDIO_STORAGE_BUCKET,
     DEFAULT_ANCHOR_VOICE,
     DEFAULT_BRIEFING_TYPE,
+    EDITORIAL_PUBLISH_DEDUP_HOURS,
+    EDITORIAL_RECENT_LOOKBACK_HOURS,
 )
 from app.config.settings import Settings
 from app.models.common import AgentName, AgentStatus
 from app.models.crawler import AgentLogEntry
 from app.utils.content_filters import is_india_ai_story
+from app.utils.story_similarity import is_similar_headline
 from app.utils.url_utils import normalize_url
 
 
@@ -44,6 +47,65 @@ class SupabaseStorageService:
             response.raise_for_status()
             rows = response.json()
         return {normalize_url(row["url"]) for row in rows if row.get("url")}
+
+    async def get_recent_drop_titles(
+        self,
+        *,
+        hours: int = EDITORIAL_RECENT_LOOKBACK_HOURS,
+        limit: int = 60,
+        statuses: tuple[str, ...] = ("draft", "scheduled", "published"),
+    ) -> list[str]:
+        if not self.enabled:
+            return []
+        cutoff = (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
+        status_filter = f"in.({','.join(statuses)})"
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.get(
+                f"{self.base_url}/drops",
+                headers=self.headers,
+                params={
+                    "select": "title",
+                    "status": status_filter,
+                    "created_at": f"gte.{cutoff}",
+                    "order": "created_at.desc",
+                    "limit": str(limit),
+                },
+            )
+            response.raise_for_status()
+            rows = response.json()
+        return [str(row["title"]).strip() for row in rows if row.get("title")]
+
+    async def get_pending_drafts(self, limit: int = 30) -> list[dict]:
+        if not self.enabled:
+            return []
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.get(
+                f"{self.base_url}/drops",
+                headers=self.headers,
+                params={
+                    "select": "id,title,url,source,summary_bullets,ai_priority_score,created_at",
+                    "status": "eq.draft",
+                    "source": "neq.friend",
+                    "order": "created_at.desc",
+                    "limit": str(limit),
+                },
+            )
+            response.raise_for_status()
+            return response.json()
+
+    async def reject_drops(self, drop_ids: list[str]) -> int:
+        if not self.enabled or not drop_ids:
+            return 0
+        headers = {**self.headers, "Prefer": "return=representation"}
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.patch(
+                f"{self.base_url}/drops",
+                headers=headers,
+                params={"id": f"in.({','.join(drop_ids)})"},
+                json={"status": "rejected"},
+            )
+            response.raise_for_status()
+            return len(response.json())
 
     async def insert_drop(self, payload: dict) -> dict | None:
         if not self.enabled:
@@ -175,41 +237,67 @@ class SupabaseStorageService:
                 reverse=True,
             )
 
+            recent_published_titles = await self.get_recent_drop_titles(
+                hours=EDITORIAL_PUBLISH_DEDUP_HOURS,
+                limit=50,
+                statuses=("published", "scheduled"),
+            )
             picked_ids: list[str] = []
+            picked_titles: list[str] = list(recent_published_titles)
             source_counts: dict[str, int] = {}
 
-            top_paper = next((r for r in candidates if str(r.get("source", "")) == "arxiv"), None)
+            def _is_unique_topic(row: dict) -> bool:
+                title = str(row.get("title", "")).strip()
+                if not title:
+                    return False
+                return not any(is_similar_headline(title, seen) for seen in picked_titles)
+
+            top_paper = next(
+                (
+                    r
+                    for r in candidates
+                    if str(r.get("source", "")) == "arxiv" and _is_unique_topic(r)
+                ),
+                None,
+            )
             if top_paper and top_paper.get("id"):
                 picked_ids.append(str(top_paper["id"]))
+                picked_titles.append(str(top_paper.get("title", "")))
                 source_counts["arxiv"] = 1
 
             top_india = next(
                 (
                     r
                     for r in candidates
-                    if str(r.get("id", "")) not in picked_ids and is_india_ai_story(r)
+                    if str(r.get("id", "")) not in picked_ids
+                    and is_india_ai_story(r)
+                    and _is_unique_topic(r)
                 ),
                 None,
             )
             if top_india and top_india.get("id"):
                 picked_ids.append(str(top_india["id"]))
+                picked_titles.append(str(top_india.get("title", "")))
                 src = str(top_india.get("source", "rss"))
                 source_counts[src] = source_counts.get(src, 0) + 1
 
             for row in candidates:
                 row_id = str(row["id"])
-                if row_id in picked_ids:
+                if row_id in picked_ids or not _is_unique_topic(row):
                     continue
                 src = str(row.get("source", "rss"))
                 if source_counts.get(src, 0) >= 2:
                     continue
                 picked_ids.append(row_id)
+                picked_titles.append(str(row.get("title", "")))
                 source_counts[src] = source_counts.get(src, 0) + 1
                 if len(picked_ids) >= limit:
                     break
 
             if not picked_ids:
-                picked_ids = [str(row["id"]) for row in candidates[:limit]]
+                picked_ids = [str(row["id"]) for row in candidates if _is_unique_topic(row)][:limit]
+            if not picked_ids:
+                return []
 
             now_iso = datetime.now(UTC).isoformat()
             headers = {**self.headers, "Prefer": "return=representation"}

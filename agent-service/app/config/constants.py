@@ -211,3 +211,46 @@ SKIP_IMAGE_SUBSTRINGS: tuple[str, ...] = (
     "badge",
     ".svg",
 )
+
+# Editorial Filter Agent Settings
+EDITORIAL_RECENT_LOOKBACK_HOURS = 72
+EDITORIAL_PUBLISH_DEDUP_HOURS = 48
+EDITORIAL_TITLE_SIMILARITY_THRESHOLD = 0.58
+EDITORIAL_SOURCE_PRIORITY: dict[str, int] = {
+    "anthropic": 6,
+    "arxiv": 5,
+    "github": 4,
+    "rss": 3,
+    "hackernews": 2,
+    "reddit": 1,
+    "friend": 3,
+}
+MIXED_INFO_TITLE_PATTERNS: tuple[str, ...] = (
+    "weekly roundup",
+    "daily roundup",
+    "news roundup",
+    "tech roundup",
+    "ai roundup",
+    "this week in ",
+    "things you missed",
+    "morning briefing",
+    "daily digest",
+    "weekly digest",
+    "newsletter",
+    "podcast episode",
+    "link dump",
+    "icymi",
+)
+UNNECESSARY_TITLE_PATTERNS: tuple[str, ...] = (
+    "sponsored",
+    "webinar",
+    "register now",
+    "hiring ",
+    "we're hiring",
+    "black friday",
+    "cyber monday",
+    "best deals",
+    "discount code",
+    "promo code",
+    "gift guide",
+)
