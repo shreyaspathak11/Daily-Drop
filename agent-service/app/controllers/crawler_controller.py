@@ -235,7 +235,7 @@ class CrawlerController:
             for kept_story in filtered_stories:
                 recent_titles.append(kept_story.title)
 
-            sem = asyncio.Semaphore(2)
+            sem = asyncio.Semaphore(4)
             processed = await asyncio.gather(
                 *[self._curate_and_store(story, sem) for story in filtered_stories]
             )
