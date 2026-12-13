@@ -61,6 +61,16 @@ def test_editorial_prompt_exists() -> None:
 def test_deterministic_editorial_rules_catch_roundups_and_promos() -> None:
     assert detect_deterministic_rejection("Weekly Roundup: Everything in AI") is not None
     assert detect_deterministic_rejection("Top 10 AI coding assistants to try in 2026") is not None
+    assert (
+        detect_deterministic_rejection("These are the top 10 AI news stories this week") is not None
+    )
+    assert (
+        detect_deterministic_rejection(
+            "AI recap for builders",
+            "Here are the top 10 AI news highlights you missed today.",
+        )
+        is not None
+    )
     assert detect_deterministic_rejection("Register Now: Free Enterprise AI Webinar") is not None
     assert (
         detect_deterministic_rejection(

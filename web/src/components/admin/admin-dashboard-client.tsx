@@ -35,6 +35,10 @@ import {
 import { ActivityChart } from "@/components/admin/activity-chart";
 import { groupDropsByDay } from "@/components/admin/admin-date-grouping";
 import {
+  EditorialFilterReviewModal,
+  type EditorialDecisionPreview,
+} from "@/components/admin/editorial-filter-review-modal";
+import {
   formatAdminDate,
   formatRelativeTime,
   getCountdownToNextIstDrop,
@@ -136,7 +140,17 @@ export function AdminDashboardClient({
     initialData.unpostedDrops.length > 0 ? "unposted" : "drafts"
   );
   const [sourceFilter, setSourceFilter] = useState<string>("all");
+  const [postedFilter, setPostedFilter] = useState<"all" | "server" | "user">(
+    "all"
+  );
   const [showConsole, setShowConsole] = useState(false);
+
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [reviewDecisions, setReviewDecisions] = useState<
+    EditorialDecisionPreview[]
+  >([]);
+  const [reviewTotalEvaluated, setReviewTotalEvaluated] = useState(0);
+  const [applyingFilterIds, setApplyingFilterIds] = useState(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(
     initialData.unpostedDrops[0]?.id ??
@@ -227,9 +241,19 @@ export function AdminDashboardClient({
     [queueItems]
   );
 
+  const filteredPostedDrops = useMemo(() => {
+    if (postedFilter === "server") {
+      return data.publishedDrops.filter((d) => d.source !== "friend");
+    }
+    if (postedFilter === "user") {
+      return data.publishedDrops.filter((d) => d.source === "friend");
+    }
+    return data.publishedDrops;
+  }, [data.publishedDrops, postedFilter]);
+
   const groupedPosted = useMemo(
-    () => groupDropsByDay(data.publishedDrops, "published_at"),
-    [data.publishedDrops]
+    () => groupDropsByDay(filteredPostedDrops, "published_at"),
+    [filteredPostedDrops]
   );
 
   const activeItem: DropWithMeta | null = useMemo(() => {
@@ -425,33 +449,85 @@ export function AdminDashboardClient({
   const handleRunEditorialFilter = async () => {
     setFilteringDrafts(true);
     try {
+      // Dry-run first so the admin sees every flagged post and reason before applying!
       const response = await fetch("/api/admin/agents/filter-drafts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ limit: 50, dry_run: false }),
+        body: JSON.stringify({ limit: 50, dry_run: true }),
       });
       const body = (await response.json().catch(() => ({}))) as {
         summary?: {
+          total_evaluated: number;
           rejected_count: number;
-          duplicate_count: number;
-          unnecessary_count: number;
-          mixed_info_count: number;
+          decisions: Array<{
+            id: string;
+            keep: boolean;
+            rejection_type: "none" | "duplicate" | "unnecessary" | "mixed_info";
+            reason: string;
+          }>;
         };
         error?: string;
       };
       if (response.ok && body.summary) {
-        await refreshOverview();
-        const s = body.summary;
-        showToast(
-          s.rejected_count > 0
-            ? `AI Filter removed ${s.rejected_count} stories (${s.duplicate_count} duplicate, ${s.unnecessary_count} noise, ${s.mixed_info_count} mixed/unreadable).`
-            : "AI Filter checked your queue — all stories are unique and readable!"
-        );
+        const lookup = new Map<string, DropWithMeta>();
+        for (const d of [
+          ...data.unpostedDrops,
+          ...data.drafts,
+          ...data.friendSubmissions,
+        ]) {
+          lookup.set(d.id, d);
+        }
+        const enriched: EditorialDecisionPreview[] = (
+          body.summary.decisions || []
+        ).map((decision) => ({
+          ...decision,
+          drop: lookup.get(decision.id),
+        }));
+        setReviewDecisions(enriched);
+        setReviewTotalEvaluated(body.summary.total_evaluated);
+        setReviewModalOpen(true);
       } else {
         showToast(body.error || "AI Editorial Filter failed.");
       }
     } finally {
       setFilteringDrafts(false);
+    }
+  };
+
+  const handleConfirmEditorialFilter = async (
+    selectedIds: string[],
+    suggestions: Record<string, string>
+  ) => {
+    setApplyingFilterIds(true);
+    try {
+      const response = await fetch("/api/admin/drops/cleanup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "selected_ids",
+          dropIds: selectedIds,
+        }),
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        removedCount?: number;
+        error?: string;
+      };
+      if (response.ok) {
+        const notedCount = Object.values(suggestions).filter((s) =>
+          s.trim()
+        ).length;
+        setReviewModalOpen(false);
+        await refreshOverview();
+        showToast(
+          `Filtered out ${body.removedCount ?? selectedIds.length} stories (archived in DB, never deleted)${
+            notedCount > 0 ? ` · noted ${notedCount} admin suggestion(s)` : ""
+          }.`
+        );
+      } else {
+        showToast(body.error || "Could not apply editorial filter.");
+      }
+    } finally {
+      setApplyingFilterIds(false);
     }
   };
 
@@ -721,7 +797,7 @@ export function AdminDashboardClient({
                     }`}
                   >
                     <Inbox className="h-3.5 w-3.5" />
-                    Tips ({data.friendSubmissions.length})
+                    User Posts ({data.friendSubmissions.length})
                   </button>
                 </div>
               </div>
@@ -1172,19 +1248,43 @@ export function AdminDashboardClient({
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-3.5">
                 <div>
                   <h2 className="text-base font-bold text-white">
-                    Posted Stories ({data.publishedDrops.length})
+                    Posted Stories ({filteredPostedDrops.length})
                   </h2>
                   <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
                     <Lock className="h-3 w-3 text-emerald-400" />
-                    Posted stories are permanent and protected from deletion.
+                    Never deleted from DB — admin can move a post back to Draft anytime.
                   </p>
                 </div>
-                <Link
-                  href="/"
-                  className="rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-200"
-                >
-                  Preview Feed ↗
-                </Link>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex rounded-full border border-white/10 bg-[#0D1528] p-0.5 text-[11px]">
+                    {(
+                      [
+                        { key: "all", label: "All" },
+                        { key: "server", label: "Server Fetched" },
+                        { key: "user", label: "User Posts" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setPostedFilter(opt.key)}
+                        className={`rounded-full px-2.5 py-1 font-semibold transition ${
+                          postedFilter === opt.key
+                            ? "bg-emerald-400 text-slate-950"
+                            : "text-slate-300 hover:text-white"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <Link
+                    href="/"
+                    className="rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-200"
+                  >
+                    Preview ↗
+                  </Link>
+                </div>
               </div>
 
               <div className="mt-4 max-h-[600px] space-y-4 overflow-y-auto pr-1">
@@ -1220,11 +1320,21 @@ export function AdminDashboardClient({
                               #{rankIdx + 1}
                             </span>
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-white">
-                                {drop.title}
-                              </p>
+                              <div className="flex items-center gap-1.5">
+                                {drop.source === "friend" && (
+                                  <span className="shrink-0 rounded bg-violet-500/20 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-violet-300">
+                                    USER POST
+                                  </span>
+                                )}
+                                <p className="truncate text-sm font-semibold text-white">
+                                  {drop.title}
+                                </p>
+                              </div>
                               <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                                {drop.source} · {drop.view_count} views ·{" "}
+                                {drop.source === "friend"
+                                  ? drop.submitter?.display_name || "User"
+                                  : drop.source}{" "}
+                                · {drop.view_count} views ·{" "}
                                 {drop.comment_count} comments ·{" "}
                                 {formatRelativeTime(
                                   drop.published_at ?? drop.created_at
@@ -1268,6 +1378,22 @@ export function AdminDashboardClient({
                                 Top
                               </button>
                             )}
+                            <button
+                              type="button"
+                              disabled={busyId === drop.id}
+                              onClick={() =>
+                                void handleSetDropStatus(
+                                  drop,
+                                  "draft",
+                                  `Moved "${drop.title}" back to Draft (preserved in DB).`
+                                )
+                              }
+                              title="Move back to Draft (never deletes from DB)"
+                              className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20 disabled:opacity-50"
+                            >
+                              <Archive className="h-3 w-3" />
+                              To Draft
+                            </button>
                           </div>
                         </div>
                       );
@@ -1574,6 +1700,18 @@ export function AdminDashboardClient({
           </section>
         )}
       </main>
+
+      <EditorialFilterReviewModal
+        key={reviewDecisions.map((d) => d.id).join(",")}
+        open={reviewModalOpen}
+        decisions={reviewDecisions}
+        totalEvaluated={reviewTotalEvaluated}
+        applying={applyingFilterIds}
+        rewritingId={rewritingId}
+        onClose={() => setReviewModalOpen(false)}
+        onRewriteInstead={handleAiRewrite}
+        onConfirmRemove={handleConfirmEditorialFilter}
+      />
     </div>
   );
 }

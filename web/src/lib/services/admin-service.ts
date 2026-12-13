@@ -289,13 +289,15 @@ export async function updateDropAdmin(
   const supabase = createServiceSupabaseClient();
   if (!supabase) return { drop: null };
 
-  // Hard guard: NEVER allow deleting or unpublishing a posted story from the main screen.
-  if (patch.status && patch.status !== "published") {
+  // Hard guard: NEVER allow deleting/rejecting a posted story from the database.
+  // Admin IS allowed to move a posted story back to "draft" (preserving it in Supabase).
+  if (patch.status === "rejected") {
     const existing = await getDropByIdAdmin(dropId);
     if (existing?.status === "published") {
       return {
         drop: null,
-        error: "Posted stories are permanent and cannot be deleted or unpublished.",
+        error:
+          "Posted stories cannot be deleted. Move it to Draft instead to keep it safely in the database.",
       };
     }
   }
@@ -303,6 +305,8 @@ export async function updateDropAdmin(
   const updatePayload: Record<string, unknown> = { ...patch };
   if (patch.status === "published") {
     updatePayload.published_at = new Date().toISOString();
+  } else if (patch.status === "draft") {
+    updatePayload.published_at = null;
   }
 
   const { data } = await supabase
@@ -316,13 +320,26 @@ export async function updateDropAdmin(
 }
 
 export async function cleanupOldDraftDrops(options: {
-  mode: "older_than_latest_fetch" | "older_than_48h" | "all_drafts";
+  mode: "older_than_latest_fetch" | "older_than_48h" | "all_drafts" | "selected_ids";
   cutoffIso?: string | null;
+  dropIds?: string[];
 }): Promise<number> {
   const supabase = createServiceSupabaseClient();
   if (!supabase) return 0;
 
-  // Always strictly restrict to status = 'draft' and non-friend so posted stories are NEVER touched.
+  // Always strictly restrict to status = 'draft' so posted stories are NEVER touched or deleted.
+  if (options.mode === "selected_ids") {
+    const ids = (options.dropIds ?? []).filter(Boolean);
+    if (ids.length === 0) return 0;
+    const { data } = await supabase
+      .from("drops")
+      .update({ status: "rejected" })
+      .eq("status", "draft")
+      .in("id", ids)
+      .select("id");
+    return Array.isArray(data) ? data.length : 0;
+  }
+
   let query = supabase
     .from("drops")
     .update({ status: "rejected" })

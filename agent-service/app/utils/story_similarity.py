@@ -52,7 +52,13 @@ _STOPWORDS: frozenset[str] = frozenset(
 
 _NON_WORD_RE = re.compile(r"[^a-z0-9]+")
 _LISTICLE_RE = re.compile(
-    r"^(?:top\s+\d+|best\s+\d+|\d+\s+(?:best|top|ai|tech|things|ways|reasons|tools|updates))\b",
+    r"(?:\b(?:top|best)\s+\d+\s+(?:ai|tech|llm|machine learning|developer|coding|startup|news|stories|tools|models|updates|breakthroughs|things|ways|reasons)\b"
+    r"|\b\d+\s+(?:best|top|biggest|major|must[- ]know|key)\s+(?:ai|tech|stories|news|tools|updates|things|ways|reasons)\b"
+    r"|\b(?:these|here)\s+are\s+(?:the\s+)?(?:top|best)\s+\d+\b)",
+    flags=re.IGNORECASE,
+)
+_BODY_LISTICLE_RE = re.compile(
+    r"\b(?:these|here)\s+are\s+(?:the\s+)?(?:top|best)\s+\d+\s+(?:ai|tech|news|stories|tools)\b",
     flags=re.IGNORECASE,
 )
 _PUBLISHER_SUFFIX_RE = re.compile(r"\s+[-|–—]\s+[^-|–—]{2,40}$")
@@ -100,7 +106,10 @@ def detect_deterministic_rejection(title: str, content: str = "") -> tuple[str, 
         return ("unnecessary", "Empty headline")
 
     if _LISTICLE_RE.search(normalized_title):
-        return ("mixed_info", "Listicle / multi-item roundup headline")
+        return ("mixed_info", "Listicle / 'Top N' roundup headline")
+
+    if content and _BODY_LISTICLE_RE.search(content[:400]):
+        return ("mixed_info", "Body opens with a 'Top N' multi-story roundup")
 
     for pattern in MIXED_INFO_TITLE_PATTERNS:
         if pattern in normalized_title:
