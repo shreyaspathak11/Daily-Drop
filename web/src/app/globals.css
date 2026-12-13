@@ -170,56 +170,181 @@ html[data-theme="amoled"] body {
   animation: ddProgressFill 1.35s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
-@keyframes ddDropFall {
+/* Water Drop & Concentric Ripple Loader (inspired by abehjat/oXMENv) */
+@keyframes ddWaterDrop {
   0% {
     opacity: 0;
-    transform: translateY(-28px) scaleX(0.85) scaleY(1.15);
+    transform: translateY(-30px) rotate(45deg) scale(0.55);
+    border-radius: 0 50% 50% 50%;
   }
-  18% {
+  16% {
     opacity: 1;
-    transform: translateY(-18px) scaleX(0.9) scaleY(1.12);
+    transform: translateY(-20px) rotate(45deg) scale(0.95);
+    border-radius: 0 50% 50% 50%;
   }
-  62% {
+  58% {
     opacity: 1;
-    transform: translateY(14px) scaleX(0.88) scaleY(1.18);
+    transform: translateY(15px) rotate(45deg) scale(0.86, 1.18);
+    border-radius: 0 50% 50% 50%;
   }
-  74% {
+  68% {
     opacity: 0.9;
-    transform: translateY(18px) scaleX(1.32) scaleY(0.62);
+    transform: translateY(20px) rotate(45deg) scale(1.25, 0.52);
   }
-  84%,
+  78%,
   100% {
     opacity: 0;
-    transform: translateY(20px) scaleX(1.5) scaleY(0.2);
+    transform: translateY(22px) rotate(45deg) scale(1.4, 0.12);
   }
 }
 
-@keyframes ddSplashRipple {
+@keyframes ddSurfaceRipple {
   0%,
-  64% {
+  58% {
     opacity: 0;
-    transform: scale(0.25);
+    transform: scale(0.12, 0.08);
+    border-width: 3px;
   }
-  72% {
-    opacity: 0.85;
-    transform: scale(0.6);
+  66% {
+    opacity: 0.95;
+    transform: scale(0.42, 0.24);
+    border-width: 2.5px;
   }
   100% {
     opacity: 0;
-    transform: scale(1.9);
+    transform: scale(1.95, 0.72);
+    border-width: 0.75px;
+  }
+}
+
+@keyframes ddSplashBeadLeft {
+  0%,
+  60% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-14px, -13px) scale(1);
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translate(-22px, 2px) scale(0.35);
+  }
+}
+
+@keyframes ddSplashBeadRight {
+  0%,
+  60% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(14px, -13px) scale(1);
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translate(22px, 2px) scale(0.35);
+  }
+}
+
+/* Fluid Drop-to-Reveal Startup Splash (inspired by jaronwhite/zrmozE) */
+@keyframes ddFluidIntroDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-96px) scale(0.55, 1.35);
+  }
+  28% {
+    opacity: 1;
+    transform: translateY(-4px) scale(0.82, 1.25);
+  }
+  44% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.26, 0.76);
+  }
+  58% {
+    opacity: 0;
+    transform: translateY(0) scale(1.6, 0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(0) scale(1.6, 0.4);
+  }
+}
+
+@keyframes ddFluidSplashWave {
+  0%,
+  30% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  44% {
+    opacity: 0.85;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.85);
+  }
+}
+
+@keyframes ddFluidLogoBloom {
+  0%,
+  36% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
 .animate-dd-drop {
-  animation: ddDropFall 1.35s cubic-bezier(0.55, 0.06, 0.68, 0.19) infinite;
+  animation: ddWaterDrop 1.45s cubic-bezier(0.55, 0.06, 0.68, 0.19) infinite;
 }
 
 .animate-dd-ripple {
-  animation: ddSplashRipple 1.35s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  animation: ddSurfaceRipple 1.45s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
 .animate-dd-ripple-delayed {
-  animation: ddSplashRipple 1.35s cubic-bezier(0.16, 1, 0.3, 1) 0.16s infinite;
+  animation: ddSurfaceRipple 1.45s cubic-bezier(0.16, 1, 0.3, 1) 0.16s infinite;
+}
+
+.animate-dd-ripple-third {
+  animation: ddSurfaceRipple 1.45s cubic-bezier(0.16, 1, 0.3, 1) 0.32s infinite;
+}
+
+.animate-dd-bead-left {
+  animation: ddSplashBeadLeft 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-dd-bead-right {
+  animation: ddSplashBeadRight 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-dd-fluid-drop {
+  animation: ddFluidIntroDrop 0.9s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+}
+
+.animate-dd-fluid-wave {
+  animation: ddFluidSplashWave 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-dd-fluid-wave-2 {
+  animation: ddFluidSplashWave 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.12s forwards;
+}
+
+.animate-dd-fluid-logo {
+  animation: ddFluidLogoBloom 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .dd-dot-matrix-light {

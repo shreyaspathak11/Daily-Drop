@@ -14,7 +14,7 @@ import type {
 
 export async function getPublishedDrops(
   currentUserId: string | null = null,
-  limit = 5,
+  limit = 8,
   offset = 0,
   source?: DropSource
 ): Promise<DropWithMeta[]> {
@@ -38,11 +38,24 @@ export async function getPublishedDrops(
   if (dropList.length === 0) return [];
 
   const dropIds = dropList.map((d) => d.id);
-  const [{ data: reactions }, { data: comments }, { data: profiles }] =
+  const submitterIds = Array.from(
+    new Set(
+      dropList
+        .map((d) => d.submitted_by)
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+
+  const [{ data: reactions }, { data: comments }, profilesResult] =
     await Promise.all([
       supabase.from("reactions").select("*").in("drop_id", dropIds),
       supabase.from("comments").select("id, drop_id").in("drop_id", dropIds),
-      supabase.from("profiles").select("*"),
+      submitterIds.length > 0
+        ? supabase
+            .from("profiles")
+            .select("id, display_name, avatar_url")
+            .in("id", submitterIds)
+        : Promise.resolve({ data: [] as Profile[] }),
     ]);
 
   const commentCounts = new Map<string, number>();
@@ -53,7 +66,7 @@ export async function getPublishedDrops(
   return dropList.map((drop) =>
     hydrateDrop(
       drop,
-      (profiles as Profile[] | null) ?? [],
+      (profilesResult.data as Profile[] | null) ?? [],
       (reactions as Reaction[] | null) ?? [],
       commentCounts,
       currentUserId
@@ -65,7 +78,7 @@ export async function getPublishedDropsPage(
   currentUserId: string | null = null,
   options: { limit?: number; offset?: number; source?: DropSource } = {}
 ): Promise<{ drops: DropWithMeta[]; hasMore: boolean; nextOffset: number }> {
-  const limit = Math.max(1, Math.min(20, options.limit ?? 5));
+  const limit = Math.max(1, Math.min(20, options.limit ?? 8));
   const offset = Math.max(0, options.offset ?? 0);
   const rows = await getPublishedDrops(
     currentUserId,
@@ -98,20 +111,35 @@ export async function getDropDetail(
 
   if (!drop) return null;
 
-  await supabase.rpc("increment_drop_view", { target_drop_id: dropId });
+  // Fire view increment in parallel with reactions/comments instead of blocking sequentially
+  const [, { data: reactions }, { data: comments }] = await Promise.all([
+    supabase.rpc("increment_drop_view", { target_drop_id: dropId }),
+    supabase.from("reactions").select("*").eq("drop_id", dropId),
+    supabase
+      .from("comments")
+      .select("*")
+      .eq("drop_id", dropId)
+      .order("created_at", { ascending: true }),
+  ]);
 
-  const [{ data: reactions }, { data: comments }, { data: profiles }] =
-    await Promise.all([
-      supabase.from("reactions").select("*").eq("drop_id", dropId),
-      supabase
-        .from("comments")
-        .select("*")
-        .eq("drop_id", dropId)
-        .order("created_at", { ascending: true }),
-      supabase.from("profiles").select("*"),
-    ]);
+  const neededProfileIds = Array.from(
+    new Set(
+      [
+        (drop as Drop).submitted_by,
+        ...((comments ?? []).map((c) => c.user_id) as string[]),
+      ].filter((id): id is string => Boolean(id))
+    )
+  );
 
-  const profileList = (profiles as Profile[] | null) ?? [];
+  const profilesResult =
+    neededProfileIds.length > 0
+      ? await supabase
+          .from("profiles")
+          .select("id, display_name, avatar_url")
+          .in("id", neededProfileIds)
+      : { data: [] as Profile[] };
+
+  const profileList = (profilesResult.data as Profile[] | null) ?? [];
   const hydratedComments: CommentWithProfile[] = (comments ?? []).map((c) => {
     const profile = profileList.find((p) => p.id === c.user_id) ?? {
       id: c.user_id,

@@ -24,7 +24,7 @@ from app.services.crawlers.web_news_crawler_service import WebNewsCrawlerService
 from app.services.editorial_filter_service import EditorialFilterService
 from app.services.groq_curator_service import GroqCuratorService
 from app.services.supabase_storage_service import SupabaseStorageService
-from app.utils.text_cleaning import has_boilerplate_summary
+from app.utils.readability_validator import validate_human_readability
 from app.utils.url_utils import deduplicate_candidates, normalize_url
 
 logger = logging.getLogger("daily_drop.controller.crawler")
@@ -121,14 +121,17 @@ class CrawlerController:
                     return None, 0, f"Skipped '{story.title[:48]}': insufficient article body"
 
                 llm_result = await self.curator.curate_story(enriched)
-                if has_boilerplate_summary(llm_result.output.summary_bullets):
+                ai_headline = (llm_result.output.headline or enriched.title)[:200]
+                is_readable, readability_issue = validate_human_readability(
+                    ai_headline,
+                    llm_result.output.summary_bullets,
+                )
+                if not is_readable:
                     return (
                         None,
                         llm_result.tokens_used,
-                        f"Skipped '{story.title[:48]}': low-quality boilerplate summary",
+                        f"Skipped '{story.title[:48]}': readability check failed ({readability_issue})",
                     )
-
-                ai_headline = (llm_result.output.headline or enriched.title)[:200]
                 record = CuratedDropRecord(
                     title=ai_headline,
                     url=normalize_url(enriched.url),

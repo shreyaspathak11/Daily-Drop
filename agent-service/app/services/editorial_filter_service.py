@@ -13,6 +13,7 @@ from app.config.settings import Settings
 from app.models.crawler import CandidateStory
 from app.models.editorial import EditorialDecision, EditorialFilterSummary, RejectionType
 from app.services.prompt_loader_service import PromptLoaderService
+from app.utils.readability_validator import validate_human_readability
 from app.utils.story_similarity import (
     detect_deterministic_rejection,
     is_similar_headline,
@@ -179,6 +180,26 @@ class EditorialFilterService:
                     )
                 )
                 continue
+
+            if story.raw_content.strip():
+                sentences = [
+                    part.strip() for part in story.raw_content.split(" | ") if part.strip()
+                ]
+                if len(sentences) >= 2:
+                    readable, readability_reason = validate_human_readability(
+                        story.title,
+                        sentences,
+                    )
+                    if not readable:
+                        decisions.append(
+                            EditorialDecision(
+                                id=item_id,
+                                keep=False,
+                                rejection_type="mixed_info",
+                                reason=f"Failed readability check: {readability_reason}",
+                            )
+                        )
+                        continue
 
             dup_match = next(
                 (

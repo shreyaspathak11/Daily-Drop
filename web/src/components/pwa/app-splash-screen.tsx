@@ -6,6 +6,10 @@ import { usePreferences } from "@/components/settings/preferences-provider";
 
 const SPLASH_SESSION_KEY = "daily-drop-splash-played";
 
+/**
+ * Fast, fluid drop-to-logo startup splash inspired by jaronwhite/zrmozE.
+ * Plays once per session and dismisses quickly (~900ms) so the PWA never feels hung.
+ */
 export function AppSplashScreen() {
   const { preferences } = usePreferences();
   const [visible, setVisible] = useState(false);
@@ -22,8 +26,8 @@ export function AppSplashScreen() {
     }
 
     setVisible(true);
-    const fadeTimer = setTimeout(() => setFadingOut(true), 1350);
-    const hideTimer = setTimeout(() => setVisible(false), 1780);
+    const fadeTimer = setTimeout(() => setFadingOut(true), 780);
+    const hideTimer = setTimeout(() => setVisible(false), 1080);
 
     return () => {
       clearTimeout(fadeTimer);
@@ -41,12 +45,12 @@ export function AppSplashScreen() {
   return (
     <div
       role="status"
-      aria-label="Loading Daily Drop"
+      aria-label="Starting Daily Drop"
       onClick={() => {
         setFadingOut(true);
-        setTimeout(() => setVisible(false), 260);
+        setTimeout(() => setVisible(false), 200);
       }}
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 transition-all duration-500 ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 transition-all duration-300 ${
         fadingOut ? "pointer-events-none scale-105 opacity-0" : "opacity-100"
       } ${
         isLight
@@ -56,29 +60,40 @@ export function AppSplashScreen() {
           : "bg-gradient-to-b from-[#070C17] via-[#0B1120] to-[#0D162B] text-white"
       }`}
     >
-      {/* Ambient neon glow */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute h-72 w-72 rounded-full bg-gradient-to-tr from-cyan-500/25 via-violet-500/20 to-rose-500/20 blur-3xl"
-      />
-
-      {/* Circular Animated Logo Mark with Expanding Pulse Ring */}
-      <div className="relative flex items-center justify-center">
+      {/* Fluid Drop Impact -> Expanding Splash Waves -> Brand Emblem Bloom */}
+      <div className="relative flex h-32 w-32 items-center justify-center">
+        {/* Expanding fluid splash rings */}
         <span
           aria-hidden
-          className="animate-dd-ring absolute h-24 w-24 rounded-full border-2 border-indigo-400/50"
+          className={`animate-dd-fluid-wave absolute h-20 w-20 rounded-full border-2 ${
+            isLight ? "border-sky-500/70" : "border-cyan-400/75"
+          }`}
         />
+        <span
+          aria-hidden
+          className={`animate-dd-fluid-wave-2 absolute h-20 w-20 rounded-full border ${
+            isLight ? "border-indigo-500/50" : "border-violet-400/60"
+          }`}
+        />
+
+        {/* Initial falling fluid drop */}
+        <span
+          aria-hidden
+          className="animate-dd-fluid-drop absolute z-20 h-7 w-7 bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600 shadow-[0_8px_24px_rgba(56,189,248,0.5)]"
+          style={{ borderRadius: "0 50% 50% 50%", transform: "rotate(45deg)" }}
+        />
+
+        {/* Brand emblem blooming out of the splash */}
         <img
           src="/logo.png"
           alt="Daily Drop"
-          className="animate-dd-logo relative z-10 h-24 w-24 rounded-full border border-white/20 object-cover shadow-[0_16px_44px_rgba(79,70,229,0.3)]"
+          className="animate-dd-fluid-logo relative z-10 h-20 w-20 rounded-full border border-white/25 object-cover shadow-[0_14px_40px_rgba(79,70,229,0.34)]"
         />
       </div>
 
-      {/* Staggered Kinetic Wordmark */}
       <h1
-        style={{ animationDelay: "180ms" }}
-        className={`animate-dd-fade-up mt-6 text-2xl font-extrabold tracking-tight ${
+        style={{ animationDelay: "260ms" }}
+        className={`animate-dd-fade-up mt-4 text-2xl font-extrabold tracking-tight ${
           isLight ? "text-slate-900" : "text-white"
         }`}
       >
@@ -86,24 +101,13 @@ export function AppSplashScreen() {
       </h1>
 
       <p
-        style={{ animationDelay: "300ms" }}
+        style={{ animationDelay: "340ms" }}
         className={`animate-dd-fade-up mt-1 text-xs font-medium ${
           isLight ? "text-slate-500" : "text-slate-400"
         }`}
       >
         AI &amp; tech in 60 seconds
       </p>
-
-      {/* Smooth Animated Progress Bar */}
-      <div
-        style={{ animationDelay: "420ms" }}
-        className={`animate-dd-fade-up mt-8 h-1 w-40 overflow-hidden rounded-full ${
-          isLight ? "bg-slate-200" : "bg-white/10"
-        }`}
-      >
-        <div className="animate-dd-progress h-full w-full rounded-full bg-gradient-to-r from-cyan-400 via-violet-500 to-rose-400" />
-      </div>
     </div>
   );
 }
-

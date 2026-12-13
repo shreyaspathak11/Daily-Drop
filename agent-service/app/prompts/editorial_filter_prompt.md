@@ -12,6 +12,7 @@ Your job is to filter incoming candidate news items BEFORE they are curated and 
 3. "mixed_info" — Confusing, mashed-up, or multi-topic articles that cannot be summarized as ONE clean 60-second story:
    - Roundups, newsletters, digests, or "Top N / 5 things / This Week in AI" listicles packing multiple unrelated stories together.
    - Articles whose title and body talk about unrelated topics, or vague unverified rumor soup mixing conflicting claims without a clear primary event.
+   - Cryptic, garbled, jargon-heavy, or incomplete fragments that a regular tech reader cannot clearly understand in plain English.
 
 Be decisive and selective, but do NOT reject genuinely distinct, concrete, high-signal AI, software engineering, open-source, research paper, or Indian AI news stories.
 

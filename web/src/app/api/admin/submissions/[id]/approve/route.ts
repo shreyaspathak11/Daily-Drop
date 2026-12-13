@@ -74,7 +74,7 @@ export async function POST(
     }
   }
 
-  const updated = await updateDropAdmin(id, {
+  const { drop: updated } = await updateDropAdmin(id, {
     title,
     tags,
     summary_bullets: summaryBullets,

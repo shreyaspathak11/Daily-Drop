@@ -4,64 +4,82 @@ import { usePreferences } from "@/components/settings/preferences-provider";
 
 interface DropLoaderProps {
   label?: string;
+  sublabel?: string;
   compact?: boolean;
 }
 
-export function DropLoader({ label, compact = false }: DropLoaderProps) {
+/**
+ * Pure CSS water-drop & multi-ring surface ripple loader inspired by abehjat/oXMENv.
+ */
+export function DropLoader({
+  label,
+  sublabel,
+  compact = false,
+}: DropLoaderProps) {
   const { preferences } = usePreferences();
   const isLight = preferences.theme === "light";
 
-  const stageHeight = compact ? "h-12 w-12" : "h-20 w-20";
-  const dropSize = compact ? "h-5 w-5" : "h-8 w-8";
-  const rippleSize = compact ? "h-3 w-7" : "h-4 w-11";
+  const stageSize = compact ? "h-12 w-16" : "h-24 w-28";
+  const dropSize = compact ? "h-4 w-4" : "h-6 w-6";
+  const rippleSize = compact ? "h-4 w-8" : "h-7 w-14";
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="flex flex-col items-center justify-center gap-2.5 text-center"
+      className="flex flex-col items-center justify-center gap-2 text-center"
     >
       <div
-        className={`relative flex items-center justify-center ${stageHeight}`}
+        className={`relative flex items-center justify-center ${stageSize}`}
       >
-        {/* Falling liquid droplet */}
-        <svg
-          viewBox="0 0 36 48"
-          aria-hidden
-          className={`animate-dd-drop relative z-10 drop-shadow-[0_4px_12px_rgba(56,189,248,0.45)] ${dropSize}`}
-        >
-          <defs>
-            <linearGradient id="ddDropGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor={isLight ? "#2563EB" : "#38BDF8"} />
-              <stop offset="55%" stopColor={isLight ? "#4F46E5" : "#60A5FA"} />
-              <stop offset="100%" stopColor="#8B5CF6" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M18 3 C18 3 5 20.5 5 30.5 C5 38 10.8 44 18 44 C25.2 44 31 38 31 30.5 C31 20.5 18 3 18 3 Z"
-            fill="url(#ddDropGrad)"
-          />
-          <ellipse
-            cx="13.5"
-            cy="28"
-            rx="2.6"
-            ry="5"
-            transform="rotate(-18 13.5 28)"
-            fill="rgba(255,255,255,0.45)"
-          />
-        </svg>
-
-        {/* Concentric splash ripples on impact */}
+        {/* Falling teardrop with glossy highlight */}
         <span
           aria-hidden
-          className={`animate-dd-ripple absolute bottom-1.5 rounded-full border-2 ${rippleSize} ${
-            isLight ? "border-blue-500/70" : "border-cyan-400/80"
+          className={`animate-dd-drop relative z-20 block shadow-[0_6px_18px_rgba(56,189,248,0.45)] ${dropSize} ${
+            isLight
+              ? "bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-600"
+              : "bg-gradient-to-br from-cyan-300 via-sky-400 to-indigo-500"
+          }`}
+          style={{ borderRadius: "0 50% 50% 50%" }}
+        >
+          <span className="absolute left-1/3 top-1/3 h-1.5 w-1.5 rounded-full bg-white/60" />
+        </span>
+
+        {/* Micro splash beads on impact */}
+        {!compact && (
+          <>
+            <span
+              aria-hidden
+              className={`animate-dd-bead-left absolute bottom-4 z-10 h-1.5 w-1.5 rounded-full ${
+                isLight ? "bg-sky-500" : "bg-cyan-300"
+              }`}
+            />
+            <span
+              aria-hidden
+              className={`animate-dd-bead-right absolute bottom-4 z-10 h-1.5 w-1.5 rounded-full ${
+                isLight ? "bg-indigo-500" : "bg-violet-300"
+              }`}
+            />
+          </>
+        )}
+
+        {/* Three concentric expanding surface ripples */}
+        <span
+          aria-hidden
+          className={`animate-dd-ripple absolute bottom-1 rounded-full border-solid ${rippleSize} ${
+            isLight ? "border-sky-500/80" : "border-cyan-400/90"
           }`}
         />
         <span
           aria-hidden
-          className={`animate-dd-ripple-delayed absolute bottom-1.5 rounded-full border ${rippleSize} ${
-            isLight ? "border-violet-500/50" : "border-violet-400/60"
+          className={`animate-dd-ripple-delayed absolute bottom-1 rounded-full border-solid ${rippleSize} ${
+            isLight ? "border-indigo-500/65" : "border-indigo-400/75"
+          }`}
+        />
+        <span
+          aria-hidden
+          className={`animate-dd-ripple-third absolute bottom-1 rounded-full border-solid ${rippleSize} ${
+            isLight ? "border-violet-400/45" : "border-sky-300/45"
           }`}
         />
       </div>
@@ -70,12 +88,21 @@ export function DropLoader({ label, compact = false }: DropLoaderProps) {
         <p
           className={`font-semibold tracking-tight ${
             compact ? "text-xs" : "text-sm"
-          } ${isLight ? "text-slate-600" : "text-slate-200"}`}
+          } ${isLight ? "text-slate-700" : "text-slate-100"}`}
         >
           {label}
+        </p>
+      )}
+
+      {sublabel && !compact && (
+        <p
+          className={`max-w-[240px] text-[11.5px] leading-relaxed ${
+            isLight ? "text-slate-500" : "text-slate-400"
+          }`}
+        >
+          {sublabel}
         </p>
       )}
     </div>
   );
 }
-

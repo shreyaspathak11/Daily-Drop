@@ -352,9 +352,19 @@ export function FeedClient({
   const visibleDrops = isSignedIn ? drops : drops.slice(0, FREE_GUEST_LIMIT);
 
   return (
-    <div className="relative flex h-[calc(100dvh-68px)] flex-col overflow-hidden">
-      {/* Instagram-style transparent overlay top bar */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-14 items-center justify-between px-4">
+    <div
+      className="relative flex flex-col overflow-hidden"
+      style={{
+        height: "calc(100dvh - 68px - env(safe-area-inset-bottom, 0px))",
+      }}
+    >
+      {/* Safe-area-aware transparent overlay top bar (clears iPhone Dynamic Island / Notch) */}
+      <header
+        className="pointer-events-none absolute inset-x-0 top-0 z-30 flex min-h-14 items-center justify-between px-4 pb-1"
+        style={{
+          paddingTop: "max(0.5rem, env(safe-area-inset-top, 0px))",
+        }}
+      >
         <button
           type="button"
           onClick={() => openAudioBriefing("top5", undefined, true)}

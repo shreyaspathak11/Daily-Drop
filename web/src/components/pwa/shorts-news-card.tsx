@@ -176,22 +176,14 @@ export function ShortsNewsCard({
           } bg-slate-950`}
         >
           {showImage ? (
-            <>
-              <img
-                src={drop.og_image_url!}
-                alt=""
-                aria-hidden
-                loading={preferences.imageQuality === "standard" ? "lazy" : "eager"}
-                className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-45 blur-2xl"
-              />
-              <img
-                src={drop.og_image_url!}
-                alt={drop.title}
-                loading={preferences.imageQuality === "standard" ? "lazy" : "eager"}
-                onError={() => setImgFailed(true)}
-                className="relative z-10 h-full w-full object-cover"
-              />
-            </>
+            <img
+              src={drop.og_image_url!}
+              alt={drop.title}
+              loading={preferences.imageQuality === "standard" ? "lazy" : "eager"}
+              decoding="async"
+              onError={() => setImgFailed(true)}
+              className="relative z-10 h-full w-full object-cover"
+            />
           ) : (
             <div
               className={`relative flex h-full w-full items-end bg-gradient-to-br p-4 pb-14 ${getEditorialCoverClasses(
@@ -215,10 +207,10 @@ export function ShortsNewsCard({
             </div>
           )}
 
-          {/* Top scrim for transparent Instagram-style nav legibility */}
+          {/* Subtle top scrim for transparent nav legibility (avoids iOS foggy blur) */}
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-20 bg-gradient-to-b from-black/60 via-black/25 to-transparent"
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/55 via-black/15 to-transparent"
           />
 
           {/* Bottom scrim for glass source pill & quick actions */}

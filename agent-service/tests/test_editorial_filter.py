@@ -7,10 +7,48 @@ from app.models.crawler import CandidateStory
 from app.models.editorial import EditorialDecision
 from app.services.editorial_filter_service import EditorialFilterService
 from app.services.prompt_loader_service import PromptLoaderService
+from app.utils.readability_validator import validate_human_readability
 from app.utils.story_similarity import (
     detect_deterministic_rejection,
     is_similar_headline,
 )
+
+
+def test_human_readability_validator_catches_garbled_and_keeps_clear_stories() -> None:
+    ok, reason = validate_human_readability(
+        "Anthropic Launches Claude 4.5 With Faster Coding Performance",
+        [
+            "Anthropic released Claude 4.5 today with improved tool calling for engineers.",
+            "Internal benchmarks show a 22 percent jump on real-world software bug fixes.",
+            "Developers can access the model immediately via API and Claude Code.",
+        ],
+    )
+    assert ok is True
+    assert reason is None
+
+    bad_ellipsis, _ = validate_human_readability(
+        "OpenAI unveils new model that...",
+        ["Sentence one is long enough to read.", "Sentence two is also clear and complete."],
+    )
+    assert bad_ellipsis is False
+
+    bad_html, _ = validate_human_readability(
+        "Google releases Gemini update for developers",
+        [
+            "Visit https://example.com/raw-link for more details right now.",
+            "Second sentence has <b>raw html</b> inside the summary text.",
+        ],
+    )
+    assert bad_html is False
+
+    bad_repeat, _ = validate_human_readability(
+        "Nvidia launches new Blackwell Ultra chip",
+        [
+            "Nvidia launched Blackwell Ultra for inference workloads today.",
+            "Nvidia launched Blackwell Ultra for inference workloads today.",
+        ],
+    )
+    assert bad_repeat is False
 
 
 def test_editorial_prompt_exists() -> None:

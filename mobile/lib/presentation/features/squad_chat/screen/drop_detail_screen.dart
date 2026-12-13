@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -214,8 +214,8 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                 child: _loading
                     ? const Center(
                         child: DropLoader(
-                          compact: true,
-                          label: 'Loading story & chat...',
+                          label: 'Opening story & squad chat...',
+                          sublabel: 'Loading summary, reactions, and discussion',
                         ),
                       )
                     : drop == null

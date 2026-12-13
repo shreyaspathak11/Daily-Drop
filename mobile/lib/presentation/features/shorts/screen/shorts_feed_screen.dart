@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -132,7 +132,10 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
               children: [
                 if (feed.isLoadingInitial)
                   const Center(
-                    child: DropLoader(label: 'Dropping latest stories...'),
+                    child: DropLoader(
+                      label: "Brewing today's AI & tech shorts...",
+                      sublabel: 'Fetching the latest curated stories',
+                    ),
                   )
                 else if (feed.error != null && feed.drops.isEmpty)
                   ShortsStatusView(

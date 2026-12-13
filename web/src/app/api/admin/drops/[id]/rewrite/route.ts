@@ -56,7 +56,7 @@ export async function POST(
     }
 
     const aiResult = (await response.json()) as AgentRewriteResponse;
-    const updated = await updateDropAdmin(id, {
+    const { drop: updated } = await updateDropAdmin(id, {
       title: aiResult.title || existing.title,
       summary_bullets: aiResult.summary_bullets,
       tags: aiResult.tags,

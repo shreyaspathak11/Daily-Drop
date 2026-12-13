@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isAuthorizedAdmin } from "@/lib/auth-guard";
+import { sendWebPushBroadcast } from "@/lib/push";
 import { updateDropAdmin } from "@/lib/services/admin-service";
 import { listPushSubscriptions } from "@/lib/services/push-subscription-service";
-import { sendWebPushBroadcast } from "@/lib/push";
 import type { DropStatus } from "@/types/database";
 
 export async function PATCH(
@@ -23,7 +23,10 @@ export async function PATCH(
     status?: DropStatus;
   };
 
-  const updated = await updateDropAdmin(id, body);
+  const { drop: updated, error } = await updateDropAdmin(id, body);
+  if (error) {
+    return NextResponse.json({ error }, { status: 400 });
+  }
   if (!updated) {
     return NextResponse.json({ error: "Drop not found" }, { status: 404 });
   }
@@ -41,4 +44,3 @@ export async function PATCH(
 
   return NextResponse.json({ drop: updated });
 }
-

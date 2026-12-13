@@ -48,7 +48,7 @@ class EditorialController:
             if not drop_id:
                 continue
             bullets = row.get("summary_bullets") or []
-            snippet = " ".join(str(b) for b in bullets if b) if isinstance(bullets, list) else ""
+            snippet = " | ".join(str(b) for b in bullets if b) if isinstance(bullets, list) else ""
             candidates.append(
                 CandidateStory(
                     title=str(row.get("title", "")).strip(),

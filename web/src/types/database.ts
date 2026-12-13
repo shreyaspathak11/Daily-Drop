@@ -142,6 +142,8 @@ export interface AdminOverviewData {
   dailyTokensUsed: number;
   dailyTokenLimit: number;
   totalStoriesCrawledToday: number;
+  latestFetchAt: string | null;
+  unpostedDrops: DropWithMeta[];
   drafts: DropWithMeta[];
   scheduledDrops: DropWithMeta[];
   publishedDrops: DropWithMeta[];

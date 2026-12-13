@@ -44,7 +44,7 @@ export default async function HomeFeedPage({
 
   const isAuthenticated = Boolean(profile);
   const initialPage = await getPublishedDropsPage(profile?.id ?? null, {
-    limit: isAuthenticated ? 20 : GUEST_FREE_STORY_LIMIT,
+    limit: isAuthenticated ? 8 : GUEST_FREE_STORY_LIMIT,
     offset: 0,
   });
 

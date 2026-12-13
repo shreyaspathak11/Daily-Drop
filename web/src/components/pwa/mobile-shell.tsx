@@ -54,16 +54,16 @@ export function MobileShell({
     : "border-white/[0.05] bg-[#090F1E]";
 
   const headerBg = isLight
-    ? "border-slate-200/80 bg-white/95"
+    ? "border-slate-200/80 bg-white/[0.98]"
     : isAmoled
-    ? "border-white/[0.08] bg-black/95"
-    : "border-white/[0.06] bg-[#090F1E]/95";
+    ? "border-white/[0.08] bg-black/[0.98]"
+    : "border-white/[0.06] bg-[#090F1E]/[0.98]";
 
   const navBg = isLight
-    ? "border-slate-200/90 bg-white/95"
+    ? "border-slate-200/90 bg-white/[0.98]"
     : isAmoled
-    ? "border-white/[0.08] bg-black/95"
-    : "border-white/[0.08] bg-[#0B1224]/95";
+    ? "border-white/[0.08] bg-black/[0.98]"
+    : "border-white/[0.08] bg-[#0B1224]/[0.98]";
 
   const isFeedActive = pathname === "/";
   const isSavedActive = pathname === "/saved";
@@ -79,7 +79,8 @@ export function MobileShell({
       >
         {!hideHeader && (
           <header
-            className={`sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between border-b px-4 backdrop-blur-md transition-colors ${headerBg}`}
+            style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+            className={`sticky top-0 z-20 flex min-h-14 shrink-0 items-center justify-between border-b px-4 transition-colors ${headerBg}`}
           >
             <Link href="/" className="flex items-center gap-2.5">
               <img
@@ -168,7 +169,8 @@ export function MobileShell({
         {!hideBottomNav && (
           <nav
             aria-label="Primary Navigation"
-            className={`fixed bottom-0 left-1/2 z-30 grid h-[68px] w-full max-w-[440px] -translate-x-1/2 grid-cols-4 items-center border-t px-2 backdrop-blur-xl transition-colors ${navBg}`}
+            style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+            className={`fixed bottom-0 left-1/2 z-30 grid min-h-[68px] w-full max-w-[440px] -translate-x-1/2 grid-cols-4 items-center border-t px-2 pt-1.5 transition-colors ${navBg}`}
           >
             <Link
               href="/"
