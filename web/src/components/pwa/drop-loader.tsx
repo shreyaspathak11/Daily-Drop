@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 import { usePreferences } from "@/components/settings/preferences-provider";
 
 interface DropLoaderProps {
@@ -9,7 +11,7 @@ interface DropLoaderProps {
 }
 
 /**
- * Pure CSS water-drop & multi-ring surface ripple loader inspired by abehjat/oXMENv.
+ * Pure upright falling teardrop + multi-ring concentric surface ripple loader.
  */
 export function DropLoader({
   label,
@@ -17,10 +19,11 @@ export function DropLoader({
   compact = false,
 }: DropLoaderProps) {
   const { preferences } = usePreferences();
+  const gradientId = useId();
   const isLight = preferences.theme === "light";
 
   const stageSize = compact ? "h-12 w-16" : "h-24 w-28";
-  const dropSize = compact ? "h-4 w-4" : "h-6 w-6";
+  const dropSize = compact ? "h-5 w-4" : "h-8 w-6";
   const rippleSize = compact ? "h-4 w-8" : "h-7 w-14";
 
   return (
@@ -32,20 +35,40 @@ export function DropLoader({
       <div
         className={`relative flex items-center justify-center ${stageSize}`}
       >
-        {/* Falling teardrop with glossy highlight */}
-        <span
+        {/* Upright SVG teardrop: falls straight down with zero rotation skew */}
+        <svg
+          viewBox="0 0 36 48"
           aria-hidden
-          className={`animate-dd-drop relative z-20 block shadow-[0_6px_18px_rgba(56,189,248,0.45)] ${dropSize} ${
-            isLight
-              ? "bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-600"
-              : "bg-gradient-to-br from-cyan-300 via-sky-400 to-indigo-500"
-          }`}
-          style={{ borderRadius: "0 50% 50% 50%" }}
+          className={`animate-dd-drop relative z-20 drop-shadow-[0_6px_14px_rgba(56,189,248,0.45)] ${dropSize}`}
         >
-          <span className="absolute left-1/3 top-1/3 h-1.5 w-1.5 rounded-full bg-white/60" />
-        </span>
+          <defs>
+            <linearGradient
+              id={gradientId}
+              x1="0%"
+              y1="0%"
+              x2="100%"
+              y2="100%"
+            >
+              <stop offset="0%" stopColor={isLight ? "#0EA5E9" : "#67E8F9"} />
+              <stop offset="52%" stopColor={isLight ? "#2563EB" : "#38BDF8"} />
+              <stop offset="100%" stopColor="#6366F1" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M18 2 C18 2 5 20 5 30 C5 37.2 10.8 43 18 43 C25.2 43 31 37.2 31 30 C31 20 18 2 18 2 Z"
+            fill={`url(#${gradientId})`}
+          />
+          <ellipse
+            cx="13.5"
+            cy="28"
+            rx="2.4"
+            ry="4.8"
+            transform="rotate(-16 13.5 28)"
+            fill="rgba(255,255,255,0.48)"
+          />
+        </svg>
 
-        {/* Micro splash beads on impact */}
+        {/* Subtle splash beads popping on impact */}
         {!compact && (
           <>
             <span

@@ -76,12 +76,32 @@ export function AppSplashScreen() {
           }`}
         />
 
-        {/* Initial falling fluid drop */}
-        <span
+        {/* Initial falling upright fluid drop (never rotates/skews) */}
+        <svg
+          viewBox="0 0 36 48"
           aria-hidden
-          className="animate-dd-fluid-drop absolute z-20 h-7 w-7 bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600 shadow-[0_8px_24px_rgba(56,189,248,0.5)]"
-          style={{ borderRadius: "0 50% 50% 50%", transform: "rotate(45deg)" }}
-        />
+          className="animate-dd-fluid-drop absolute z-20 h-9 w-7 drop-shadow-[0_8px_20px_rgba(56,189,248,0.5)]"
+        >
+          <defs>
+            <linearGradient id="ddSplashDropGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#38BDF8" />
+              <stop offset="55%" stopColor="#3B82F6" />
+              <stop offset="100%" stopColor="#6366F1" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M18 2 C18 2 5 20 5 30 C5 37.2 10.8 43 18 43 C25.2 43 31 37.2 31 30 C31 20 18 2 18 2 Z"
+            fill="url(#ddSplashDropGrad)"
+          />
+          <ellipse
+            cx="13.5"
+            cy="28"
+            rx="2.4"
+            ry="4.8"
+            transform="rotate(-16 13.5 28)"
+            fill="rgba(255,255,255,0.48)"
+          />
+        </svg>
 
         {/* Brand emblem blooming out of the splash */}
         <img
