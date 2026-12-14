@@ -55,11 +55,19 @@ class PublishController:
             logger.warning("Top briefing refresh skipped: %s", exc)
 
     async def publish_scheduled(self) -> PublishScheduledResponse:
+        schedule_cfg = await self.storage.get_automation_settings() or {}
+        batch_size = max(1, min(10, int(schedule_cfg.get("publish_batch_size") or 5)))
+        publish_mode = str(schedule_cfg.get("publish_mode") or "interval")
+        interval_hours = max(1, int(schedule_cfg.get("publish_interval_hours") or 4))
+        idle_hours = 1 if publish_mode == "fixed_times" else max(1, interval_hours - 1)
+
         published_rows = await self.storage.publish_scheduled_drops()
 
-        if not published_rows and not await self.storage.has_published_within_hours(3):
+        if not published_rows and not await self.storage.has_published_within_hours(idle_hours):
             logger.info(
-                "No scheduled drops found and feed idle >3h; running editorial sweep + auto-pilot"
+                "No scheduled drops found and feed idle >%sh; running editorial sweep + auto-pilot (batch=%s)",
+                idle_hours,
+                batch_size,
             )
             try:
                 await asyncio.wait_for(
@@ -75,9 +83,11 @@ class PublishController:
                 )
             except Exception as exc:
                 logger.warning("Editorial sweep skipped before auto-publish: %s", exc)
-            published_rows = await self.storage.auto_publish_top_drafts(limit=5)
+            published_rows = await self.storage.auto_publish_top_drafts(limit=batch_size)
 
         drop_ids = [str(row["id"]) for row in published_rows if row.get("id")]
+        if drop_ids:
+            await self.storage.mark_automation_job_ran("publish")
         logger.info("Publish pass complete: published=%s drops", len(drop_ids))
 
         # Run daily audio briefing sync and PWA push webhook concurrently so the request stays fast.

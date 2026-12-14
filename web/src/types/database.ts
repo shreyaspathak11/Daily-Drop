@@ -147,6 +147,25 @@ export interface OgPreview {
   siteName: string;
 }
 
+export type ScheduleMode = "interval" | "fixed_times";
+
+export interface AutomationSettings {
+  timezone: string;
+  fetch_enabled: boolean;
+  fetch_mode: ScheduleMode;
+  fetch_interval_hours: number;
+  fetch_times: string[];
+  fetch_limit_per_source: number;
+  publish_enabled: boolean;
+  publish_mode: ScheduleMode;
+  publish_interval_hours: number;
+  publish_times: string[];
+  publish_batch_size: number;
+  last_fetch_at: string | null;
+  last_publish_at: string | null;
+  updated_at: string | null;
+}
+
 export interface AdminOverviewData {
   demoMode: boolean;
   agentRuns: AgentRun[];
@@ -163,5 +182,6 @@ export interface AdminOverviewData {
   recentActivity: ActivityEvent[];
   activeMembersToday: number;
   totalMembers: number;
+  automationSettings: AutomationSettings;
 }
 

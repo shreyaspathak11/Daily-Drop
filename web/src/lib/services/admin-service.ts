@@ -1,7 +1,9 @@
 import { DEFAULT_DAILY_TOKEN_LIMIT } from "@/lib/constants";
 import { compareByDayAndPriority } from "@/lib/priority";
 import { REACTION_METADATA } from "@/lib/reactions";
+import { DEFAULT_AUTOMATION_SETTINGS } from "@/lib/schedule-constants";
 import { buildWeeklyActivity, hydrateDrop } from "@/lib/services/drop-hydrator";
+import { normalizeAutomationRow } from "@/lib/services/schedule-service";
 import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
@@ -10,6 +12,7 @@ import type {
   ActivityEvent,
   AdminOverviewData,
   AgentRun,
+  AutomationSettings,
   Drop,
   DropStatus,
   DropWithMeta,
@@ -104,6 +107,7 @@ export async function getAdminOverview(): Promise<AdminOverviewData> {
       recentActivity: [],
       activeMembersToday: 0,
       totalMembers: 0,
+      automationSettings: { ...DEFAULT_AUTOMATION_SETTINGS },
     };
   }
 
@@ -113,6 +117,7 @@ export async function getAdminOverview(): Promise<AdminOverviewData> {
     { data: comments },
     { data: profiles },
     { data: agentRuns },
+    { data: scheduleRow },
   ] = await Promise.all([
     supabase
       .from("drops")
@@ -136,6 +141,11 @@ export async function getAdminOverview(): Promise<AdminOverviewData> {
       .select("*")
       .order("started_at", { ascending: false })
       .limit(20),
+    supabase
+      .from("automation_settings")
+      .select("*")
+      .eq("id", "default")
+      .maybeSingle(),
   ]);
 
   const dropList = (drops as Drop[] | null) ?? [];
@@ -260,6 +270,9 @@ export async function getAdminOverview(): Promise<AdminOverviewData> {
     recentActivity: activityEvents.slice(0, 8),
     activeMembersToday: activeUserIds.size,
     totalMembers: profileList.length,
+    automationSettings: normalizeAutomationRow(
+      scheduleRow as Partial<AutomationSettings> | null
+    ),
   };
 }
 

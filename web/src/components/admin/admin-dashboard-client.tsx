@@ -40,6 +40,7 @@ import {
   EditorialFilterReviewModal,
   type EditorialDecisionPreview,
 } from "@/components/admin/editorial-filter-review-modal";
+import { ScheduleSettingsCard } from "@/components/admin/schedule-settings-card";
 import {
   formatAdminDate,
   formatRelativeTime,
@@ -1744,6 +1745,14 @@ export function AdminDashboardClient({
                 </button>
               </div>
             </div>
+
+            <ScheduleSettingsCard
+              initialSettings={data.automationSettings}
+              onSaved={(settings) =>
+                setData((prev) => ({ ...prev, automationSettings: settings }))
+              }
+              onNotify={showToast}
+            />
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {AGENT_DIRECTORY.map((agent) => {

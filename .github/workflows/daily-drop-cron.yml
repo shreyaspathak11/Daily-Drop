@@ -2,8 +2,8 @@ name: Daily Drop Scheduled Jobs
 
 on:
   schedule:
-    # Every 4 hours — Fetch fresh AI & tech news and auto-publish newest top stories
-    - cron: "0 */4 * * *"
+    # Checks live Admin-configured fetch & publish schedule every 30 minutes
+    - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -17,14 +17,20 @@ on:
           - fetch-and-publish
 
 jobs:
-  trigger-agent-fetch:
-    if: github.event.schedule == '0 */4 * * *' || github.event.inputs.action == 'fetch' || github.event.inputs.action == 'fetch-and-publish'
+  check-schedule:
     runs-on: ubuntu-latest
+    outputs:
+      run_fetch: ${{ steps.eval.outputs.run_fetch }}
+      fetch_limit: ${{ steps.eval.outputs.fetch_limit }}
+      run_publish: ${{ steps.eval.outputs.run_publish }}
     steps:
-      - name: Fetch & Curate All 7 News Channels (Vercel-safe sync)
+      - name: Check Health & Evaluate Live Admin Schedule
+        id: eval
         env:
           AGENT_URL: ${{ secrets.AGENT_SERVICE_URL }}
           ADMIN_KEY: ${{ secrets.ADMIN_API_KEY }}
+          EVENT_NAME: ${{ github.event_name }}
+          MANUAL_ACTION: ${{ github.event.inputs.action }}
         run: |
           BASE_URL="$(printf '%s' "$AGENT_URL" | tr -d '\r\n' | xargs)"
           BASE_URL="${BASE_URL%/}"
@@ -33,24 +39,69 @@ jobs:
             exit 1
           fi
 
-          echo "=== Checking agent-service /health ==="
           HEALTH_BODY="$(mktemp)"
           HEALTH_STATUS="$(curl -sS --max-time 20 -o "$HEALTH_BODY" -w '%{http_code}' "$BASE_URL/health")"
           echo "Health HTTP $HEALTH_STATUS: $(head -c 300 "$HEALTH_BODY")"
           rm -f "$HEALTH_BODY"
           if [ "$HEALTH_STATUS" != "200" ]; then
-            echo "Error: /health returned HTTP $HEALTH_STATUS. Verify the AGENT_SERVICE_URL GitHub secret points to https://agent-service-nu.vercel.app (no trailing path)."
+            echo "Error: /health returned HTTP $HEALTH_STATUS."
             exit 1
           fi
 
+          DUE_BODY="$(mktemp)"
+          DUE_STATUS="$(curl -sS --max-time 20 -o "$DUE_BODY" -w '%{http_code}' \
+            -H "X-ADMIN-API-KEY: $ADMIN_KEY" \
+            "$BASE_URL/schedule/due")"
+          echo "Schedule HTTP $DUE_STATUS: $(cat "$DUE_BODY")"
+
+          python3 - "$DUE_STATUS" "$DUE_BODY" "$EVENT_NAME" "$MANUAL_ACTION" <<'PY' >> "$GITHUB_OUTPUT"
+          import json, sys
+
+          status, path, event_name, manual_action = sys.argv[1:5]
+          data = {}
+          if status == "200":
+              try:
+                  data = json.load(open(path))
+              except Exception:
+                  data = {}
+
+          fetch_limit = int(data.get("fetch_limit_per_source", 3))
+          if event_name == "workflow_dispatch":
+              run_fetch = manual_action in ("fetch", "fetch-and-publish")
+              run_publish = manual_action in ("publish", "fetch-and-publish")
+          else:
+              run_fetch = bool(data.get("fetch_due", False))
+              run_publish = bool(data.get("publish_due", False))
+
+          print(f"run_fetch={'true' if run_fetch else 'false'}")
+          print(f"fetch_limit={fetch_limit}")
+          print(f"run_publish={'true' if run_publish else 'false'}")
+          PY
+          rm -f "$DUE_BODY"
+
+  trigger-agent-fetch:
+    needs: [check-schedule]
+    if: needs.check-schedule.outputs.run_fetch == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch & Curate All 7 News Channels (Vercel-safe sync)
+        env:
+          AGENT_URL: ${{ secrets.AGENT_SERVICE_URL }}
+          ADMIN_KEY: ${{ secrets.ADMIN_API_KEY }}
+          FETCH_LIMIT: ${{ needs.check-schedule.outputs.fetch_limit }}
+        run: |
+          BASE_URL="$(printf '%s' "$AGENT_URL" | tr -d '\r\n' | xargs)"
+          BASE_URL="${BASE_URL%/}"
+          LIMIT="${FETCH_LIMIT:-3}"
+
           SUCCESS=0
           for AGENT in anthropic tech_feeds web_news hackernews gitradar reddit arxiv; do
-            echo "=== Crawling $AGENT ==="
+            echo "=== Crawling $AGENT (limit=$LIMIT) ==="
             RESP_BODY="$(mktemp)"
             HTTP_STATUS="$(curl -sS --max-time 55 -o "$RESP_BODY" -w '%{http_code}' -X POST "$BASE_URL/agents/fetch-live" \
               -H "Content-Type: application/json" \
               -H "X-ADMIN-API-KEY: $ADMIN_KEY" \
-              -d "{\"agent\": \"$AGENT\", \"limit_per_source\": 3}")"
+              -d "{\"agent\": \"$AGENT\", \"limit_per_source\": $LIMIT}")"
             cat "$RESP_BODY"
             echo ""
             rm -f "$RESP_BODY"
@@ -66,12 +117,18 @@ jobs:
             exit 1
           fi
 
+          curl -sS --max-time 15 -X POST "$BASE_URL/schedule/mark-ran" \
+            -H "Content-Type: application/json" \
+            -H "X-ADMIN-API-KEY: $ADMIN_KEY" \
+            -d '{"job": "fetch"}' || true
+          echo ""
+
   trigger-daily-publish:
-    needs: [trigger-agent-fetch]
-    if: always() && (github.event.schedule == '0 */4 * * *' || github.event.inputs.action == 'publish' || (github.event.inputs.action == 'fetch-and-publish' && needs.trigger-agent-fetch.result == 'success'))
+    needs: [check-schedule, trigger-agent-fetch]
+    if: always() && needs.check-schedule.outputs.run_publish == 'true' && (needs.trigger-agent-fetch.result == 'success' || needs.trigger-agent-fetch.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
-      - name: Publish Scheduled Drops (or 3h Auto-Pilot Top 5)
+      - name: Publish Scheduled Drops (Respecting Admin Schedule Settings)
         env:
           AGENT_URL: ${{ secrets.AGENT_SERVICE_URL }}
           ADMIN_KEY: ${{ secrets.ADMIN_API_KEY }}

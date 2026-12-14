@@ -12,6 +12,7 @@ from app.routes.curation_routes import router as curation_router
 from app.routes.editorial_routes import router as editorial_router
 from app.routes.health_routes import router as health_router
 from app.routes.publish_routes import router as publish_router
+from app.routes.schedule_routes import router as schedule_router
 
 configure_logging()
 http_logger = logging.getLogger("daily_drop.http")
@@ -32,7 +33,11 @@ OPENAPI_TAGS = [
     },
     {
         "name": "Publishing",
-        "description": "Scheduled publishing, 3h auto-pilot promotion, and push webhooks.",
+        "description": "Scheduled publishing, auto-pilot promotion, and push webhooks.",
+    },
+    {
+        "name": "Schedule",
+        "description": "Dynamic admin-configured fetch and publish schedule evaluation.",
     },
     {
         "name": "Audio Briefings & Neural TTS",
@@ -87,4 +92,5 @@ app.include_router(crawler_router)
 app.include_router(editorial_router)
 app.include_router(curation_router)
 app.include_router(publish_router)
+app.include_router(schedule_router)
 app.include_router(audio_router)

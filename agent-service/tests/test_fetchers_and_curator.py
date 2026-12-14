@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from fastapi.testclient import TestClient
 import pytest
 
@@ -16,6 +18,7 @@ from app.main import app
 from app.models.audio import TopBriefingResponse
 from app.models.crawler import CandidateStory
 from app.models.curation import CuratedDropOutput, LLMResult
+from app.models.schedule import AutomationSettingsRecord
 from app.services.article_scraper_service import ArticleScraperService
 from app.services.crawlers.anthropic_crawler_service import AnthropicCrawlerService
 from app.services.crawlers.arxiv_crawler_service import ArxivCrawlerService
@@ -24,6 +27,7 @@ from app.services.crawlers.reddit_crawler_service import RedditCrawlerService
 from app.services.crawlers.tech_feeds_crawler_service import TechFeedsCrawlerService
 from app.services.crawlers.web_news_crawler_service import WebNewsCrawlerService
 from app.services.prompt_loader_service import PromptLoaderService
+from app.services.schedule_evaluator_service import ScheduleEvaluatorService
 from app.utils.content_filters import is_ai_relevant, matches_tech_keywords
 from app.utils.text_cleaning import has_boilerplate_summary
 from app.utils.url_utils import deduplicate_candidates
@@ -208,6 +212,8 @@ def test_health_openapi_and_admin_key_protection() -> None:
         "/agents/summarize-url",
         "/agents/rewrite-drop",
         "/drops/publish-scheduled",
+        "/schedule/due",
+        "/schedule/mark-ran",
         "/audio/top-briefing",
         "/audio/top-briefing/refresh",
         "/audio/synthesize",
@@ -437,6 +443,12 @@ async def test_publish_controller_triggers_autopilot_when_idle() -> None:
         async def get_pending_drafts(self, limit: int = 30) -> list[dict]:
             return []
 
+        async def get_automation_settings(self) -> dict | None:
+            return None
+
+        async def mark_automation_job_ran(self, job: str) -> str:
+            return "2026-12-15T00:00:00+00:00"
+
     class DummyAudioController(AudioController):
         async def get_or_generate_top_briefing(self, *, force: bool = False) -> TopBriefingResponse:
             return TopBriefingResponse(script_text="Stub briefing", provider_used="test")
@@ -491,3 +503,31 @@ async def test_global_tech_news_rebalance_and_arxiv_cap(monkeypatch: pytest.Monk
     assert items == []
     assert err is None
     assert captured_limits == [3]
+
+
+def test_schedule_evaluator_handles_interval_and_fixed_times() -> None:
+    evaluator = ScheduleEvaluatorService()
+    # 03:45 UTC == 09:15 IST
+    now_utc = datetime(2026, 12, 15, 3, 45, tzinfo=UTC)
+
+    cfg = AutomationSettingsRecord(
+        timezone="Asia/Kolkata",
+        fetch_enabled=True,
+        fetch_mode="interval",
+        fetch_interval_hours=4,
+        last_fetch_at="2026-12-15T01:30:00+00:00",  # 2h15m ago -> not due
+        publish_enabled=True,
+        publish_mode="fixed_times",
+        publish_times=["09:00", "18:00"],
+        last_publish_at="2026-12-14T12:35:00+00:00",  # yesterday evening -> due for 09:00 IST
+    )
+    res = evaluator.evaluate(cfg, now_utc=now_utc)
+    assert res.fetch_due is False
+    assert res.publish_due is True
+    assert res.publish_reason == "due_for_slot_09:00"
+
+    # Once marked ran for 09:00 IST slot, must not double-fire
+    cfg_after = cfg.model_copy(update={"last_publish_at": "2026-12-15T03:46:00+00:00"})
+    res_after = evaluator.evaluate(cfg_after, now_utc=datetime(2026, 12, 15, 4, 0, tzinfo=UTC))
+    assert res_after.publish_due is False
+    assert res_after.publish_reason == "already_ran_for_09:00"

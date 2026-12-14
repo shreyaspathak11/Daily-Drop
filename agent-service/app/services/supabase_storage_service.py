@@ -421,3 +421,37 @@ class SupabaseStorageService:
             response.raise_for_status()
             rows = response.json()
             return rows[0] if rows else None
+
+    async def get_automation_settings(self) -> dict | None:
+        if not self.enabled:
+            return None
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.get(
+                    f"{self.base_url}/automation_settings",
+                    headers=self.headers,
+                    params={"select": "*", "id": "eq.default", "limit": "1"},
+                )
+                response.raise_for_status()
+                rows = response.json()
+                return rows[0] if rows else None
+        except Exception:
+            return None
+
+    async def mark_automation_job_ran(self, job: str) -> str:
+        now_iso = datetime.now(UTC).isoformat()
+        if not self.enabled:
+            return now_iso
+        column = "last_fetch_at" if job == "fetch" else "last_publish_at"
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.patch(
+                    f"{self.base_url}/automation_settings",
+                    headers=self.headers,
+                    params={"id": "eq.default"},
+                    json={column: now_iso, "updated_at": now_iso},
+                )
+                response.raise_for_status()
+        except Exception:
+            pass
+        return now_iso
