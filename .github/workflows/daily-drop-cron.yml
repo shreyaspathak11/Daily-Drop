@@ -79,9 +79,9 @@ jobs:
           BASE_URL="$(printf '%s' "$AGENT_URL" | tr -d '\r\n' | xargs)"
           BASE_URL="${BASE_URL%/}"
           RESP_BODY="$(mktemp)"
-          HTTP_STATUS="$(curl -sS --max-time 55 -o "$RESP_BODY" -w '%{http_code}' -X POST "$BASE_URL/drops/publish-scheduled" \
+          HTTP_STATUS="$(curl -sS --max-time 75 -o "$RESP_BODY" -w '%{http_code}' -X POST "$BASE_URL/drops/publish-scheduled" \
             -H "Content-Type: application/json" \
-            -H "X-ADMIN-API-KEY: $ADMIN_KEY")"
+            -H "X-ADMIN-API-KEY: $ADMIN_KEY" || echo "000")"
           cat "$RESP_BODY"
           echo ""
           rm -f "$RESP_BODY"

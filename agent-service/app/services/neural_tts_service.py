@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 
@@ -9,9 +10,36 @@ from app.utils.word_timing_utils import align_word_timings
 
 logger = logging.getLogger("daily_drop.tts")
 
+_TTS_STREAM_TIMEOUT_SECONDS = 18.0
+
 
 class NeuralTTSService:
     """Synthesizes studio neural MP3 audio and exact millisecond word timings via edge-tts."""
+
+    async def _collect_stream(
+        self,
+        cleaned: str,
+        voice_name: str,
+    ) -> tuple[bytes, list[tuple[str, int, int]]]:
+        communicate = edge_tts.Communicate(
+            cleaned,
+            voice_name,
+            boundary="WordBoundary",
+        )
+        audio_chunks: list[bytes] = []
+        raw_boundaries: list[tuple[str, int, int]] = []
+
+        async for chunk in communicate.stream():
+            chunk_type = chunk.get("type")
+            if chunk_type == "audio" and chunk.get("data"):
+                audio_chunks.append(chunk["data"])
+            elif chunk_type == "WordBoundary":
+                text = str(chunk.get("text") or "")
+                offset_ms = int(chunk.get("offset", 0)) // 10_000
+                duration_ms = int(chunk.get("duration", 0)) // 10_000
+                raw_boundaries.append((text, offset_ms, duration_ms))
+
+        return b"".join(audio_chunks), raw_boundaries
 
     async def synthesize(
         self,
@@ -23,25 +51,10 @@ class NeuralTTSService:
             return None
 
         try:
-            communicate = edge_tts.Communicate(
-                cleaned,
-                voice_name,
-                boundary="WordBoundary",
+            mp3_bytes, raw_boundaries = await asyncio.wait_for(
+                self._collect_stream(cleaned, voice_name),
+                timeout=_TTS_STREAM_TIMEOUT_SECONDS,
             )
-            audio_chunks: list[bytes] = []
-            raw_boundaries: list[tuple[str, int, int]] = []
-
-            async for chunk in communicate.stream():
-                chunk_type = chunk.get("type")
-                if chunk_type == "audio" and chunk.get("data"):
-                    audio_chunks.append(chunk["data"])
-                elif chunk_type == "WordBoundary":
-                    text = str(chunk.get("text") or "")
-                    offset_ms = int(chunk.get("offset", 0)) // 10_000
-                    duration_ms = int(chunk.get("duration", 0)) // 10_000
-                    raw_boundaries.append((text, offset_ms, duration_ms))
-
-            mp3_bytes = b"".join(audio_chunks)
             if not mp3_bytes:
                 return None
 
@@ -60,6 +73,13 @@ class NeuralTTSService:
                 word_timings=aligned,
                 duration_ms=duration_ms,
             )
+        except TimeoutError:
+            logger.warning(
+                "Neural TTS synthesis timed out after %ss (chars=%s)",
+                _TTS_STREAM_TIMEOUT_SECONDS,
+                len(cleaned),
+            )
+            return None
         except Exception as exc:
             logger.warning("Neural TTS synthesis failed: %s", exc)
             return None

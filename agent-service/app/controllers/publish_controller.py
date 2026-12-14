@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 from app.config.settings import Settings
@@ -9,6 +10,9 @@ from app.services.push_notification_service import PushNotificationService
 from app.services.supabase_storage_service import SupabaseStorageService
 
 logger = logging.getLogger("daily_drop.controller.publish")
+
+_EDITORIAL_SWEEP_TIMEOUT_SECONDS = 15.0
+_AUDIO_BRIEFING_TIMEOUT_SECONDS = 24.0
 
 
 class PublishController:
@@ -30,6 +34,26 @@ class PublishController:
             storage=self.storage,
         )
 
+    async def _sync_top_briefing_bounded(self) -> None:
+        try:
+            briefing = await asyncio.wait_for(
+                self.audio_controller.get_or_generate_top_briefing(force=False),
+                timeout=_AUDIO_BRIEFING_TIMEOUT_SECONDS,
+            )
+            logger.info(
+                "Top briefing synced: provider=%s audio=%s words=%s",
+                briefing.provider_used,
+                bool(briefing.audio_url),
+                len(briefing.word_timings),
+            )
+        except TimeoutError:
+            logger.warning(
+                "Top briefing sync timed out after %ss; continuing publish response",
+                _AUDIO_BRIEFING_TIMEOUT_SECONDS,
+            )
+        except Exception as exc:
+            logger.warning("Top briefing refresh skipped: %s", exc)
+
     async def publish_scheduled(self) -> PublishScheduledResponse:
         published_rows = await self.storage.publish_scheduled_drops()
 
@@ -38,8 +62,16 @@ class PublishController:
                 "No scheduled drops found and feed idle >3h; running editorial sweep + auto-pilot"
             )
             try:
-                await self.editorial_controller.filter_pending_drafts(
-                    FilterDraftsRequest(limit=30, dry_run=False)
+                await asyncio.wait_for(
+                    self.editorial_controller.filter_pending_drafts(
+                        FilterDraftsRequest(limit=30, dry_run=False)
+                    ),
+                    timeout=_EDITORIAL_SWEEP_TIMEOUT_SECONDS,
+                )
+            except TimeoutError:
+                logger.warning(
+                    "Editorial sweep timed out after %ss; continuing auto-publish",
+                    _EDITORIAL_SWEEP_TIMEOUT_SECONDS,
                 )
             except Exception as exc:
                 logger.warning("Editorial sweep skipped before auto-publish: %s", exc)
@@ -48,18 +80,11 @@ class PublishController:
         drop_ids = [str(row["id"]) for row in published_rows if row.get("id")]
         logger.info("Publish pass complete: published=%s drops", len(drop_ids))
 
-        try:
-            briefing = await self.audio_controller.get_or_generate_top_briefing(force=False)
-            logger.info(
-                "Top briefing synced: provider=%s audio=%s words=%s",
-                briefing.provider_used,
-                bool(briefing.audio_url),
-                len(briefing.word_timings),
-            )
-        except Exception as exc:
-            logger.warning("Top briefing refresh skipped: %s", exc)
-
-        push_notified = await self.push_service.broadcast_new_drops(drop_ids)
+        # Run daily audio briefing sync and PWA push webhook concurrently so the request stays fast.
+        _, push_notified = await asyncio.gather(
+            self._sync_top_briefing_bounded(),
+            self.push_service.broadcast_new_drops(drop_ids),
+        )
         return PublishScheduledResponse(
             published_count=len(drop_ids),
             drop_ids=drop_ids,
