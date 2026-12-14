@@ -10,7 +10,7 @@
 -dontwarn com.google.android.play.core.**
 
 # Keep Daily Drop WorkManager worker & Application class
--keep class com.dailydrop.daily_drop.** { *; }
+-keep class com.dailydrop.dailydrop.** { *; }
 
 # Keep flutter_local_notifications & WorkManager reflection targets
 -keep class com.dexterous.** { *; }

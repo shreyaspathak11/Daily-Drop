@@ -39,7 +39,7 @@ export default function PrivacyPolicyPage() {
           <p className="text-sm leading-relaxed text-slate-300">
             Daily Drop (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) provides 60-second AI &amp; Tech news
             summaries, audio briefings, and community discussions through our Android app
-            (<code className="rounded bg-white/10 px-1.5 py-0.5 text-xs text-sky-300">com.dailydrop.daily_drop</code>)
+            (<code className="rounded bg-white/10 px-1.5 py-0.5 text-xs text-sky-300">com.dailydrop.dailydrop</code>)
             and web application. This Privacy Policy explains what data we collect, how we use it,
             and how you can control or delete your information.
           </p>

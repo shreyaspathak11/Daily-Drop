@@ -18,7 +18,7 @@ if (hasReleaseKeystore) {
 }
 
 android {
-    namespace = "com.dailydrop.daily_drop"
+    namespace = "com.dailydrop.dailydrop"
     compileSdk = maxOf(flutter.compileSdkVersion, 36)
     ndkVersion = flutter.ndkVersion
 
@@ -33,7 +33,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.dailydrop.daily_drop"
+        applicationId = "com.dailydrop.dailydrop"
         minSdk = maxOf(flutter.minSdkVersion, 23)
         targetSdk = maxOf(flutter.targetSdkVersion, 36)
         versionCode = flutter.versionCode

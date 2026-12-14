@@ -1,4 +1,4 @@
-package com.dailydrop.daily_drop
+package com.dailydrop.dailydrop
 
 import android.app.Application
 import androidx.work.Configuration

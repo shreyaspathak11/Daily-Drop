@@ -1,6 +1,6 @@
 # Daily Drop — Google Play Store Release Guide
 
-Everything you need to upload, verify, and publish **Daily Drop** (`com.dailydrop.daily_drop`) on Google Play Console.
+Everything you need to upload, verify, and publish **Daily Drop** (`com.dailydrop.dailydrop`) on Google Play Console.
 
 ---
 

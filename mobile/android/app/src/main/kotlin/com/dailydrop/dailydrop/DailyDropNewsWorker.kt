@@ -1,4 +1,4 @@
-package com.dailydrop.daily_drop
+package com.dailydrop.dailydrop
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
