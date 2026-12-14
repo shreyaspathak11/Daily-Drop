@@ -57,12 +57,18 @@ class WebNewsCrawlerService:
                 continue
             seen_urls.add(url)
 
+            body = snippet[:2600]
+            if not body:
+                body = title
+            elif len(body) < 120 and title.lower() not in body.lower():
+                body = f"{title}. {body}"
+
             candidates.append(
                 CandidateStory(
                     title=title[:200],
                     url=url,
                     source="rss",
-                    raw_content=f"[{provider_label}] {snippet[:2600] or title}",
+                    raw_content=f"[{provider_label}] {body}",
                     score_hint=220 if "India" in provider_label else 210,
                     author=provider_label,
                     og_image_url=str(image).strip()
@@ -162,24 +168,34 @@ class WebNewsCrawlerService:
         buckets = await asyncio.gather(*[load_feed(name, url) for name, url in BREAKING_TECH_FEEDS])
         return interleave_buckets(list(buckets))[:limit]
 
-    async def fetch(self, limit: int = 6) -> list[CandidateStory]:
+    async def fetch(self, limit: int = 8) -> list[CandidateStory]:
         async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-            stories: list[CandidateStory] = []
+            api_stories: list[CandidateStory] = []
 
             if self.settings.parallel_api_key:
                 try:
-                    stories = await self._fetch_parallel(client, limit)
+                    api_stories = await self._fetch_parallel(client, max(4, limit // 2))
                 except Exception:
-                    stories = []
+                    api_stories = []
 
-            if not stories and self.settings.tavily_api_key:
+            if not api_stories and self.settings.tavily_api_key:
                 try:
-                    stories = await self._fetch_tavily(client, limit)
+                    api_stories = await self._fetch_tavily(client, max(4, limit // 2))
                 except Exception:
-                    stories = []
+                    api_stories = []
 
-            if not stories:
-                stories = await self._fetch_breaking_press_rss(client, limit)
+            # Always combine breaking global press RSS with search API results for broad coverage.
+            rss_stories = await self._fetch_breaking_press_rss(client, limit)
+
+            stories: list[CandidateStory] = []
+            seen_urls: set[str] = set()
+            for story in interleave_buckets([api_stories, rss_stories]):
+                key = normalize_url(story.url)
+                if key not in seen_urls:
+                    seen_urls.add(key)
+                    stories.append(story)
+                if len(stories) >= limit:
+                    break
 
             enriched = await asyncio.gather(
                 *[

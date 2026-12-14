@@ -1,8 +1,14 @@
 from fastapi.testclient import TestClient
 import pytest
 
+from app.config.constants import (
+    BREAKING_TECH_FEEDS,
+    EDITORIAL_SOURCE_PRIORITY,
+    GLOBAL_AI_AND_TECH_FEEDS,
+)
 from app.config.settings import get_settings
 from app.controllers.audio_controller import AudioController
+from app.controllers.crawler_controller import CrawlerController
 from app.controllers.publish_controller import PublishController
 from app.main import app
 from app.models.audio import TopBriefingResponse
@@ -442,3 +448,29 @@ async def test_publish_controller_triggers_autopilot_when_idle() -> None:
     result = await controller.publish_scheduled()
     assert result.published_count == 2
     assert result.drop_ids == ["auto-1", "auto-2"]
+
+
+@pytest.mark.asyncio
+async def test_global_tech_news_rebalance_and_arxiv_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    feed_names = {name for name, _ in GLOBAL_AI_AND_TECH_FEEDS}
+    breaking_names = {name for name, _ in BREAKING_TECH_FEEDS}
+    assert {"TechCrunch", "The Verge", "CNBC Tech", "BBC Technology"}.issubset(feed_names)
+    assert {"Global Big Tech", "Global Breaking Tech", "India Tech & AI"}.issubset(breaking_names)
+    assert EDITORIAL_SOURCE_PRIORITY["rss"] > EDITORIAL_SOURCE_PRIORITY["arxiv"]
+
+    captured_limits: list[int] = []
+
+    async def fake_arxiv_fetch(_self, limit: int = 5) -> list[CandidateStory]:
+        captured_limits.append(limit)
+        return []
+
+    monkeypatch.setattr(
+        "app.services.crawlers.arxiv_crawler_service.ArxivCrawlerService.fetch",
+        fake_arxiv_fetch,
+    )
+    controller = CrawlerController(get_settings())
+    channel, items, err = await controller._run_channel("arxiv", limit=10)
+    assert channel == "arxiv"
+    assert items == []
+    assert err is None
+    assert captured_limits == [3]

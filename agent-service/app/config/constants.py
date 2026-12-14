@@ -67,47 +67,58 @@ ARXIV_ATOM_QUERY_URL = (
     "&sortBy=submittedDate&sortOrder=descending&max_results=16"
 )
 
-# Global & Indian AI Newsroom RSS Feeds
+# Global Tech Newsrooms & AI Lab Blogs
 GLOBAL_AI_AND_TECH_FEEDS: tuple[tuple[str, str], ...] = (
+    ("TechCrunch", "https://techcrunch.com/feed/"),
+    ("The Verge", "https://www.theverge.com/rss/index.xml"),
+    ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/technology-lab"),
+    (
+        "CNBC Tech",
+        "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910",
+    ),
+    ("BBC Technology", "https://feeds.bbci.co.uk/news/technology/rss.xml"),
+    ("The Guardian Tech", "https://www.theguardian.com/uk/technology/rss"),
     ("OpenAI", "https://openai.com/news/rss.xml"),
     ("Google DeepMind", "https://deepmind.google/blog/rss.xml"),
-    ("Hugging Face", "https://huggingface.co/blog/feed.xml"),
-    ("TechCrunch AI", "https://techcrunch.com/category/artificial-intelligence/feed/"),
-    ("The Verge AI", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"),
-    ("MIT Tech Review", "https://www.technologyreview.com/topic/artificial-intelligence/feed"),
+    ("MIT Tech Review", "https://www.technologyreview.com/feed/"),
+    ("The Register", "https://www.theregister.com/headlines.atom"),
     ("Cloudflare", "https://blog.cloudflare.com/rss/"),
-    ("Simon Willison", "https://simonwillison.net/atom/everything/"),
+    ("Hugging Face", "https://huggingface.co/blog/feed.xml"),
 )
 
 # Tuple format: (publisher_name, feed_url, require_ai_relevance_filter)
 INDIAN_AI_FEEDS: tuple[tuple[str, str, bool], ...] = (
     ("Analytics India Mag", "https://analyticsindiamag.com/feed/", False),
-    ("Inc42 India AI", "https://inc42.com/feed/", True),
-    ("ET Tech India AI", "https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms", True),
-    ("MediaNama India AI", "https://www.medianama.com/feed/", True),
+    ("Inc42 India Tech", "https://inc42.com/feed/", True),
+    ("ET Tech India", "https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms", True),
+    ("MediaNama India", "https://www.medianama.com/feed/", True),
 )
 
-# Web News Search Queries & Breaking RSS Feeds
+# Web News Search Queries & Breaking Global Press RSS Feeds
 BREAKING_TECH_FEEDS: tuple[tuple[str, str], ...] = (
+    ("Wired Tech", "https://www.wired.com/feed/category/gear/latest/rss"),
     ("Wired AI", "https://www.wired.com/feed/tag/ai/latest/rss"),
-    ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/technology-lab"),
+    ("VentureBeat", "https://venturebeat.com/feed/"),
+    ("IEEE Spectrum", "https://spectrum.ieee.org/feeds/feed.rss"),
     (
-        "India AI News",
-        "https://news.google.com/rss/search?q=(India+AI+OR+IndiaAI+OR+Sarvam+AI+OR+Krutrim+OR+BharatGen+OR+%22Indian+AI%22)+when:2d&hl=en-IN&gl=IN&ceid=IN:en",
+        "Global Big Tech",
+        "https://news.google.com/rss/search?q=(Apple+OR+Google+OR+Microsoft+OR+Meta+OR+Nvidia+OR+OpenAI+OR+Anthropic+OR+semiconductor)+when:1d&hl=en-US&gl=US&ceid=US:en",
     ),
     (
-        "Global AI News",
-        "https://news.google.com/rss/search?q=(AI+OR+OpenAI+OR+Anthropic+OR+Nvidia+OR+DeepMind+OR+LLM)+when:1d&hl=en-US&gl=US&ceid=US:en",
+        "Global Breaking Tech",
+        "https://news.google.com/rss/search?q=(cybersecurity+OR+quantum+computing+OR+robotics+OR+SpaceX+OR+cloud+outage+OR+tech+acquisition)+when:1d&hl=en-US&gl=US&ceid=US:en",
+    ),
+    (
+        "India Tech & AI",
+        "https://news.google.com/rss/search?q=(India+AI+OR+IndiaAI+OR+Sarvam+AI+OR+Krutrim+OR+India+semiconductor+OR+Bengaluru+tech)+when:2d&hl=en-IN&gl=IN&ceid=IN:en",
     ),
 )
-WEB_NEWS_GLOBAL_QUERY = "latest AI software engineering developer tools model releases news today"
-WEB_NEWS_INDIA_QUERY = (
-    "latest India AI startups IndiaAI Mission Sarvam Krutrim BharatGen tech news today"
-)
+WEB_NEWS_GLOBAL_QUERY = "top breaking global technology, Big Tech, semiconductors, AI, cybersecurity, and startup news today"
+WEB_NEWS_INDIA_QUERY = "latest India technology, AI startups, IndiaAI Mission, semiconductors, Sarvam, Krutrim news today"
 PARALLEL_SEARCH_QUERIES: tuple[str, ...] = (
-    "AI news OpenAI Anthropic Google DeepMind Nvidia today",
-    "India AI news IndiaAI Mission Sarvam AI Krutrim Indian AI startups today",
-    "software engineering developer tools release today",
+    "breaking global tech news Apple Google Microsoft Meta Nvidia OpenAI Anthropic today",
+    "major cybersecurity cloud robotics semiconductors startup acquisition tech news today",
+    "India tech and AI news IndiaAI Mission semiconductors Sarvam AI startups today",
 )
 
 # Reddit Communities
@@ -218,12 +229,12 @@ EDITORIAL_PUBLISH_DEDUP_HOURS = 48
 EDITORIAL_TITLE_SIMILARITY_THRESHOLD = 0.58
 EDITORIAL_SOURCE_PRIORITY: dict[str, int] = {
     "anthropic": 6,
-    "arxiv": 5,
+    "rss": 5,
     "github": 4,
-    "rss": 3,
-    "hackernews": 2,
+    "arxiv": 3,
+    "hackernews": 3,
     "reddit": 1,
-    "friend": 3,
+    "friend": 4,
 }
 MIXED_INFO_TITLE_PATTERNS: tuple[str, ...] = (
     "weekly roundup",

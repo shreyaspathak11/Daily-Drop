@@ -64,7 +64,8 @@ class CrawlerController:
                     None,
                 )
             if channel == "arxiv":
-                return channel, await ArxivCrawlerService().fetch(limit=max(limit, 8)), None
+                # Keep research papers selective (max 3 per crawl) so global tech news dominates.
+                return channel, await ArxivCrawlerService().fetch(limit=min(limit, 3)), None
             if channel == "gitradar":
                 return (
                     channel,
@@ -78,14 +79,14 @@ class CrawlerController:
             if channel == "tech_feeds":
                 return (
                     channel,
-                    await TechFeedsCrawlerService(self.scraper).fetch(limit=max(limit, 8)),
+                    await TechFeedsCrawlerService(self.scraper).fetch(limit=max(limit, 10)),
                     None,
                 )
             if channel == "web_news":
                 return (
                     channel,
                     await WebNewsCrawlerService(self.settings, self.scraper).fetch(
-                        limit=max(limit, 6)
+                        limit=max(limit, 8)
                     ),
                     None,
                 )

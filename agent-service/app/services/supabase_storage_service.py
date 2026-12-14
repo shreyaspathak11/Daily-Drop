@@ -208,7 +208,7 @@ class SupabaseStorageService:
             return len(response.json()) > 0
 
     async def auto_publish_top_drafts(self, limit: int = 5) -> list[dict]:
-        """Auto-publishes a diverse batch guaranteeing 1 fresh paper and 1 Indian AI story when available."""
+        """Auto-publishes a diverse batch prioritizing global tech & Indian tech/AI, capping arXiv at 1."""
         if not self.enabled:
             return []
         async with httpx.AsyncClient(timeout=15.0) as client:
@@ -252,18 +252,21 @@ class SupabaseStorageService:
                     return False
                 return not any(is_similar_headline(title, seen) for seen in picked_titles)
 
-            top_paper = next(
+            top_global_tech = next(
                 (
                     r
                     for r in candidates
-                    if str(r.get("source", "")) == "arxiv" and _is_unique_topic(r)
+                    if str(r.get("source", "")) in ("rss", "anthropic")
+                    and not is_india_ai_story(r)
+                    and _is_unique_topic(r)
                 ),
                 None,
             )
-            if top_paper and top_paper.get("id"):
-                picked_ids.append(str(top_paper["id"]))
-                picked_titles.append(str(top_paper.get("title", "")))
-                source_counts["arxiv"] = 1
+            if top_global_tech and top_global_tech.get("id"):
+                picked_ids.append(str(top_global_tech["id"]))
+                picked_titles.append(str(top_global_tech.get("title", "")))
+                src = str(top_global_tech.get("source", "rss"))
+                source_counts[src] = source_counts.get(src, 0) + 1
 
             top_india = next(
                 (
@@ -281,12 +284,31 @@ class SupabaseStorageService:
                 src = str(top_india.get("source", "rss"))
                 source_counts[src] = source_counts.get(src, 0) + 1
 
+            # Include at most 1 breakthrough research paper (only if high priority >= 85).
+            top_paper = next(
+                (
+                    r
+                    for r in candidates
+                    if str(r.get("id", "")) not in picked_ids
+                    and str(r.get("source", "")) == "arxiv"
+                    and int(r.get("ai_priority_score") or 0) >= 85
+                    and _is_unique_topic(r)
+                ),
+                None,
+            )
+            if top_paper and top_paper.get("id"):
+                picked_ids.append(str(top_paper["id"]))
+                picked_titles.append(str(top_paper.get("title", "")))
+                source_counts["arxiv"] = 1
+
+            # Fill remaining slots prioritizing global tech/press (up to 4) and capping arXiv at 1.
             for row in candidates:
                 row_id = str(row["id"])
                 if row_id in picked_ids or not _is_unique_topic(row):
                     continue
                 src = str(row.get("source", "rss"))
-                if source_counts.get(src, 0) >= 2:
+                max_for_source = 1 if src == "arxiv" else 4 if src == "rss" else 2
+                if source_counts.get(src, 0) >= max_for_source:
                     continue
                 picked_ids.append(row_id)
                 picked_titles.append(str(row.get("title", "")))
