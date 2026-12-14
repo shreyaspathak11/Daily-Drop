@@ -67,7 +67,17 @@ ARXIV_ATOM_QUERY_URL = (
     "&sortBy=submittedDate&sortOrder=descending&max_results=16"
 )
 
-# Global Tech Newsrooms & AI Lab Blogs
+# Official AI Lab & Chipmaker Blogs (Guaranteed Top Priority in Tech Feeds)
+AI_LAB_OFFICIAL_FEEDS: tuple[tuple[str, str], ...] = (
+    ("OpenAI", "https://openai.com/news/rss.xml"),
+    ("Google AI / Gemini", "https://blog.google/technology/ai/rss/"),
+    ("Nvidia Newsroom", "https://nvidianews.nvidia.com/releases.xml"),
+    ("Google DeepMind", "https://deepmind.google/blog/rss.xml"),
+    ("Nvidia Blog", "https://blogs.nvidia.com/feed/"),
+    ("Hugging Face", "https://huggingface.co/blog/feed.xml"),
+)
+
+# Global Tech Newsrooms
 GLOBAL_AI_AND_TECH_FEEDS: tuple[tuple[str, str], ...] = (
     ("TechCrunch", "https://techcrunch.com/feed/"),
     ("The Verge", "https://www.theverge.com/rss/index.xml"),
@@ -78,32 +88,42 @@ GLOBAL_AI_AND_TECH_FEEDS: tuple[tuple[str, str], ...] = (
     ),
     ("BBC Technology", "https://feeds.bbci.co.uk/news/technology/rss.xml"),
     ("The Guardian Tech", "https://www.theguardian.com/uk/technology/rss"),
-    ("OpenAI", "https://openai.com/news/rss.xml"),
-    ("Google DeepMind", "https://deepmind.google/blog/rss.xml"),
     ("MIT Tech Review", "https://www.technologyreview.com/feed/"),
     ("The Register", "https://www.theregister.com/headlines.atom"),
     ("Cloudflare", "https://blog.cloudflare.com/rss/"),
-    ("Hugging Face", "https://huggingface.co/blog/feed.xml"),
 )
 
 # Tuple format: (publisher_name, feed_url, require_ai_relevance_filter)
 INDIAN_AI_FEEDS: tuple[tuple[str, str, bool], ...] = (
+    ("Indian Express Tech", "https://indianexpress.com/section/technology/feed/", True),
+    (
+        "The Hindu Sci-Tech",
+        "https://www.thehindu.com/sci-tech/technology/feeder/default.rss",
+        True,
+    ),
+    ("NDTV Gadgets360", "https://feeds.feedburner.com/gadgets360-latest", True),
     ("Analytics India Mag", "https://analyticsindiamag.com/feed/", False),
-    ("Inc42 India Tech", "https://inc42.com/feed/", True),
     ("ET Tech India", "https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms", True),
+    ("Inc42 India Tech", "https://inc42.com/feed/", True),
     ("MediaNama India", "https://www.medianama.com/feed/", True),
 )
 
 # Web News Search Queries & Breaking Global Press RSS Feeds
 BREAKING_TECH_FEEDS: tuple[tuple[str, str], ...] = (
-    ("Wired Tech", "https://www.wired.com/feed/category/gear/latest/rss"),
-    ("Wired AI", "https://www.wired.com/feed/tag/ai/latest/rss"),
-    ("VentureBeat", "https://venturebeat.com/feed/"),
-    ("IEEE Spectrum", "https://spectrum.ieee.org/feeds/feed.rss"),
+    (
+        "AI Giants Breaking",
+        "https://news.google.com/rss/search?q=(%22Google+Gemini%22+OR+OpenAI+OR+Anthropic+OR+Claude+OR+DeepSeek+OR+Nvidia)+when:1d&hl=en-US&gl=US&ceid=US:en",
+    ),
+    (
+        "India Top Press Tech",
+        "https://news.google.com/rss/search?q=(site:ndtv.com+OR+site:indianexpress.com+OR+site:thehindu.com)+(AI+OR+Gemini+OR+OpenAI+OR+Anthropic+OR+DeepSeek+OR+Nvidia+OR+tech)+when:2d&hl=en-IN&gl=IN&ceid=IN:en",
+    ),
     (
         "Global Big Tech",
-        "https://news.google.com/rss/search?q=(Apple+OR+Google+OR+Microsoft+OR+Meta+OR+Nvidia+OR+OpenAI+OR+Anthropic+OR+semiconductor)+when:1d&hl=en-US&gl=US&ceid=US:en",
+        "https://news.google.com/rss/search?q=(Apple+OR+Google+OR+Microsoft+OR+Meta+OR+Nvidia+OR+OpenAI+OR+Anthropic+OR+DeepSeek+OR+semiconductor)+when:1d&hl=en-US&gl=US&ceid=US:en",
     ),
+    ("Wired AI", "https://www.wired.com/feed/tag/ai/latest/rss"),
+    ("VentureBeat", "https://venturebeat.com/feed/"),
     (
         "Global Breaking Tech",
         "https://news.google.com/rss/search?q=(cybersecurity+OR+quantum+computing+OR+robotics+OR+SpaceX+OR+cloud+outage+OR+tech+acquisition)+when:1d&hl=en-US&gl=US&ceid=US:en",
@@ -112,13 +132,15 @@ BREAKING_TECH_FEEDS: tuple[tuple[str, str], ...] = (
         "India Tech & AI",
         "https://news.google.com/rss/search?q=(India+AI+OR+IndiaAI+OR+Sarvam+AI+OR+Krutrim+OR+India+semiconductor+OR+Bengaluru+tech)+when:2d&hl=en-IN&gl=IN&ceid=IN:en",
     ),
+    ("Wired Tech", "https://www.wired.com/feed/category/gear/latest/rss"),
+    ("IEEE Spectrum", "https://spectrum.ieee.org/feeds/feed.rss"),
 )
-WEB_NEWS_GLOBAL_QUERY = "top breaking global technology, Big Tech, semiconductors, AI, cybersecurity, and startup news today"
-WEB_NEWS_INDIA_QUERY = "latest India technology, AI startups, IndiaAI Mission, semiconductors, Sarvam, Krutrim news today"
+WEB_NEWS_GLOBAL_QUERY = "top breaking Google Gemini, OpenAI, Anthropic, DeepSeek, Nvidia, Big Tech, semiconductors, and cybersecurity news today"
+WEB_NEWS_INDIA_QUERY = "latest India tech and AI news from NDTV, Indian Express, The Hindu, IndiaAI Mission, semiconductors, and startups today"
 PARALLEL_SEARCH_QUERIES: tuple[str, ...] = (
-    "breaking global tech news Apple Google Microsoft Meta Nvidia OpenAI Anthropic today",
-    "major cybersecurity cloud robotics semiconductors startup acquisition tech news today",
-    "India tech and AI news IndiaAI Mission semiconductors Sarvam AI startups today",
+    "breaking Google Gemini OpenAI Anthropic Claude DeepSeek Nvidia news today",
+    "major global tech news Apple Google Microsoft Meta cybersecurity cloud robotics today",
+    "India tech and AI news NDTV Indian Express The Hindu IndiaAI semiconductors startups today",
 )
 
 # Reddit Communities
@@ -199,6 +221,10 @@ INDIA_AI_MATCH_KEYWORDS: tuple[str, ...] = (
     "inc42",
     "medianama",
     "economictimes",
+    "ndtv",
+    "gadgets360",
+    "indianexpress",
+    "thehindu",
 )
 
 BOILERPLATE_SUMMARY_PHRASES: tuple[str, ...] = (

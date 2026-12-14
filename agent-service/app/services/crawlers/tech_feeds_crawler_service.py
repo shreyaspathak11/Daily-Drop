@@ -5,6 +5,7 @@ import feedparser
 import httpx
 
 from app.config.constants import (
+    AI_LAB_OFFICIAL_FEEDS,
     GLOBAL_AI_AND_TECH_FEEDS,
     INDIAN_AI_FEEDS,
     NEWS_BOT_USER_AGENT,
@@ -62,12 +63,9 @@ class TechFeedsCrawlerService:
             seen_urls.add(url)
 
             prefix = f"[{region_hint} · {publisher_name}]" if region_hint else f"[{publisher_name}]"
+            lab_names = {name for name, _ in AI_LAB_OFFICIAL_FEEDS}
             score_hint = (
-                240
-                if publisher_name in ("OpenAI", "Google DeepMind", "Hugging Face")
-                else 215
-                if region_hint == "India AI"
-                else 185
+                245 if publisher_name in lab_names else 215 if region_hint == "India AI" else 190
             )
             candidates.append(
                 CandidateStory(
@@ -108,7 +106,8 @@ class TechFeedsCrawlerService:
                 except Exception:
                     return []
 
-            global_buckets, india_buckets = await asyncio.gather(
+            lab_buckets, global_buckets, india_buckets = await asyncio.gather(
+                asyncio.gather(*[load_single(name, url) for name, url in AI_LAB_OFFICIAL_FEEDS]),
                 asyncio.gather(*[load_single(name, url) for name, url in GLOBAL_AI_AND_TECH_FEEDS]),
                 asyncio.gather(
                     *[
@@ -118,14 +117,25 @@ class TechFeedsCrawlerService:
                 ),
             )
 
+            lab_stories = interleave_buckets(list(lab_buckets))
             global_stories = interleave_buckets(list(global_buckets))
             india_stories = interleave_buckets(list(india_buckets))
 
-            india_quota = min(len(india_stories), max(2, limit // 3))
+            # Guarantee balanced slots across Official AI Labs, Indian Press, and Global Tech Newsrooms
+            lab_quota = min(len(lab_stories), max(3, limit // 3))
+            india_quota = min(len(india_stories), max(3, limit // 3))
+            ordered_pool = (
+                lab_stories[:lab_quota]
+                + india_stories[:india_quota]
+                + global_stories
+                + lab_stories[lab_quota:]
+                + india_stories[india_quota:]
+            )
+
             selected: list[CandidateStory] = []
             seen_urls: set[str] = set()
 
-            for story in india_stories[:india_quota] + global_stories + india_stories[india_quota:]:
+            for story in ordered_pool:
                 if len(selected) >= limit:
                     break
                 key = normalize_url(story.url)

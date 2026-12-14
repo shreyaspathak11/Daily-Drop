@@ -79,14 +79,14 @@ class CrawlerController:
             if channel == "tech_feeds":
                 return (
                     channel,
-                    await TechFeedsCrawlerService(self.scraper).fetch(limit=max(limit, 10)),
+                    await TechFeedsCrawlerService(self.scraper).fetch(limit=max(limit, 12)),
                     None,
                 )
             if channel == "web_news":
                 return (
                     channel,
                     await WebNewsCrawlerService(self.settings, self.scraper).fetch(
-                        limit=max(limit, 8)
+                        limit=max(limit, 10)
                     ),
                     None,
                 )

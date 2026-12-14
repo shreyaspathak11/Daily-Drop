@@ -8,10 +8,11 @@ _HN_KEYWORD_RE = re.compile(
 )
 
 _AI_RELEVANCE_RE = re.compile(
-    r"\b(ai|artificial intelligence|llm|genai|generative ai|openai|anthropic|claude|"
-    r"gemini|deepmind|nvidia|gpu|semiconductor|indiaai|sarvam|krutrim|bharatgen|"
+    r"\b(ai|artificial intelligence|llm|genai|generative ai|openai|chatgpt|gpt|anthropic|claude|"
+    r"gemini|deepmind|deepseek|nvidia|gpu|chip|chips|semiconductor|indiaai|sarvam|krutrim|bharatgen|"
     r"machine learning|neural|agentic|ai agent|foundation model|deep tech|data center|"
-    r"mistral|llama|hugging face|meity|iit)\b",
+    r"mistral|llama|hugging face|meity|iit|cybersecurity|ransomware|quantum|robotics|"
+    r"microsoft|apple|google|meta|amazon|aws|cloud|outage|spacex|starlink)\b",
     flags=re.IGNORECASE,
 )
 

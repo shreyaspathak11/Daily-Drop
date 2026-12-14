@@ -2,9 +2,11 @@ from fastapi.testclient import TestClient
 import pytest
 
 from app.config.constants import (
+    AI_LAB_OFFICIAL_FEEDS,
     BREAKING_TECH_FEEDS,
     EDITORIAL_SOURCE_PRIORITY,
     GLOBAL_AI_AND_TECH_FEEDS,
+    INDIAN_AI_FEEDS,
 )
 from app.config.settings import get_settings
 from app.controllers.audio_controller import AudioController
@@ -22,7 +24,7 @@ from app.services.crawlers.reddit_crawler_service import RedditCrawlerService
 from app.services.crawlers.tech_feeds_crawler_service import TechFeedsCrawlerService
 from app.services.crawlers.web_news_crawler_service import WebNewsCrawlerService
 from app.services.prompt_loader_service import PromptLoaderService
-from app.utils.content_filters import matches_tech_keywords
+from app.utils.content_filters import is_ai_relevant, matches_tech_keywords
 from app.utils.text_cleaning import has_boilerplate_summary
 from app.utils.url_utils import deduplicate_candidates
 
@@ -452,11 +454,26 @@ async def test_publish_controller_triggers_autopilot_when_idle() -> None:
 
 @pytest.mark.asyncio
 async def test_global_tech_news_rebalance_and_arxiv_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    lab_names = {name for name, _ in AI_LAB_OFFICIAL_FEEDS}
     feed_names = {name for name, _ in GLOBAL_AI_AND_TECH_FEEDS}
+    india_names = {name for name, _, _ in INDIAN_AI_FEEDS}
     breaking_names = {name for name, _ in BREAKING_TECH_FEEDS}
+    assert {"OpenAI", "Google AI / Gemini", "Nvidia Newsroom", "Google DeepMind"}.issubset(
+        lab_names
+    )
     assert {"TechCrunch", "The Verge", "CNBC Tech", "BBC Technology"}.issubset(feed_names)
-    assert {"Global Big Tech", "Global Breaking Tech", "India Tech & AI"}.issubset(breaking_names)
+    assert {"Indian Express Tech", "The Hindu Sci-Tech", "NDTV Gadgets360"}.issubset(india_names)
+    assert {
+        "AI Giants Breaking",
+        "India Top Press Tech",
+        "Global Big Tech",
+        "Global Breaking Tech",
+        "India Tech & AI",
+    }.issubset(breaking_names)
     assert EDITORIAL_SOURCE_PRIORITY["rss"] > EDITORIAL_SOURCE_PRIORITY["arxiv"]
+    assert is_ai_relevant("DeepSeek R2 cuts reasoning cost by 60%", "")
+    assert is_ai_relevant("Microsoft cloud outage disrupts airlines across India", "")
+    assert not is_ai_relevant("D2C snack brand opens new retail stores", "")
 
     captured_limits: list[int] = []
 
