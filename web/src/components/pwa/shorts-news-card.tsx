@@ -12,9 +12,9 @@ import {
 } from "lucide-react";
 
 import { useBookmarks } from "@/components/pwa/bookmarks-provider";
+import { ReactionButton } from "@/components/pwa/reaction-button";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import { formatRelativeTime } from "@/lib/format";
-import { isNegativeReaction, REACTION_METADATA } from "@/lib/reactions";
 import type { DropWithMeta, ReactionEmoji } from "@/types/database";
 
 interface ShortsNewsCardProps {
@@ -342,38 +342,14 @@ export function ShortsNewsCard({
             }`}
           >
             <div className="flex items-center gap-1">
-              {visibleReactions.map((reaction) => {
-                const meta = REACTION_METADATA[reaction.emoji];
-                const negative = isNegativeReaction(reaction.emoji);
-                return (
-                  <button
-                    key={reaction.emoji}
-                    type="button"
-                    title={meta?.tooltip ?? reaction.emoji}
-                    aria-label={meta?.tooltip ?? reaction.emoji}
-                    aria-pressed={reaction.reactedByMe}
-                    onClick={() => onToggleReaction(drop.id, reaction.emoji)}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs font-semibold tabular-nums transition active:scale-95 ${
-                      reaction.reactedByMe
-                        ? negative
-                          ? isLight
-                            ? "border-rose-300 bg-rose-50 text-rose-700"
-                            : "border-rose-400/50 bg-rose-500/20 text-rose-200"
-                          : isLight
-                          ? "border-indigo-400 bg-indigo-50 text-indigo-700"
-                          : "border-cyan-400/60 bg-cyan-500/20 text-white"
-                        : isLight
-                        ? "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300"
-                        : "border-white/10 bg-white/[0.04] text-slate-200 hover:border-white/20"
-                    }`}
-                  >
-                    <span>{reaction.emoji}</span>
-                    {meta?.showPublicCount && reaction.count > 0 && (
-                      <span className="text-[11px]">{reaction.count}</span>
-                    )}
-                  </button>
-                );
-              })}
+              {visibleReactions.map((reaction) => (
+                <ReactionButton
+                  key={reaction.emoji}
+                  reaction={reaction}
+                  isLight={isLight}
+                  onToggle={(emoji) => onToggleReaction(drop.id, emoji)}
+                />
+              ))}
             </div>
 
             <div className="flex items-center gap-1.5">

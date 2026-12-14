@@ -7,15 +7,12 @@ import { useSession } from "next-auth/react";
 import { ArrowLeft, ExternalLink, Headphones, Send } from "lucide-react";
 
 import { AudioBriefingPlayer } from "@/components/pwa/audio-briefing-player";
+import { ReactionButton } from "@/components/pwa/reaction-button";
 import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { VoiceDictateButton } from "@/components/pwa/voice-dictate-button";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import { formatRelativeTime } from "@/lib/format";
-import {
-  applyOptimisticReactionToggle,
-  isNegativeReaction,
-  REACTION_METADATA,
-} from "@/lib/reactions";
+import { applyOptimisticReactionToggle } from "@/lib/reactions";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type {
   CommentWithProfile,
@@ -298,41 +295,15 @@ export function DropDetailClient({
 
         {/* Reactions strip */}
         <div className="mt-3.5 flex flex-wrap gap-1.5">
-          {drop.reactions.map((reaction) => {
-            const meta = REACTION_METADATA[reaction.emoji];
-            const negative = isNegativeReaction(reaction.emoji);
-            return (
-              <button
-                key={reaction.emoji}
-                type="button"
-                title={meta?.tooltip ?? reaction.emoji}
-                aria-label={meta?.tooltip ?? reaction.emoji}
-                aria-pressed={reaction.reactedByMe}
-                onClick={() => handleToggleReaction(reaction.emoji)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition active:scale-95 ${
-                  reaction.reactedByMe
-                    ? negative
-                      ? isLight
-                        ? "border-rose-300 bg-rose-50 text-rose-700"
-                        : "border-rose-400/50 bg-rose-500/20 text-rose-200"
-                      : isLight
-                      ? "border-blue-300 bg-blue-50 text-blue-700"
-                      : "border-cyan-400/50 bg-cyan-500/20 text-white"
-                    : isLight
-                    ? "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300"
-                    : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/25"
-                }`}
-              >
-                <span>{reaction.emoji}</span>
-                <span>{meta?.label ?? reaction.emoji}</span>
-                {meta?.showPublicCount && reaction.count > 0 && (
-                  <span className="font-mono text-[11px] opacity-80">
-                    {reaction.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          {drop.reactions.map((reaction) => (
+            <ReactionButton
+              key={reaction.emoji}
+              reaction={reaction}
+              isLight={isLight}
+              showLabel
+              onToggle={handleToggleReaction}
+            />
+          ))}
         </div>
 
         {/* Open Original Source + Listen & Transcript CTAs */}

@@ -9,9 +9,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/config/env_config.dart';
+import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/widgets/button/reaction_chip_button.dart';
 import 'package:daily_drop/domain/entities/drop_entity.dart';
 import 'package:daily_drop/domain/entities/preferences_entity.dart';
-import 'package:daily_drop/core/theme/app_theme.dart';
 
 class ShortReelPage extends StatefulWidget {
   const ShortReelPage({
@@ -322,9 +323,8 @@ class _ShortReelPageState extends State<ShortReelPage> {
                       .map(
                         (r) => Padding(
                           padding: const EdgeInsets.only(right: 5),
-                          child: _SpringReactionChip(
+                          child: ReactionChipButton(
                             reaction: r,
-                            palette: palette,
                             onTap: () => widget.onToggleReaction(r.emoji),
                           ),
                         ),
@@ -535,100 +535,6 @@ class _EditorialHeroArt extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SpringReactionChip extends StatefulWidget {
-  const _SpringReactionChip({
-    required this.reaction,
-    required this.palette,
-    required this.onTap,
-  });
-
-  final ReactionSummary reaction;
-  final AppPalette palette;
-  final Future<void> Function() onTap;
-
-  @override
-  State<_SpringReactionChip> createState() => _SpringReactionChipState();
-}
-
-class _SpringReactionChipState extends State<_SpringReactionChip>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _bounce;
-
-  @override
-  void initState() {
-    super.initState();
-    _bounce = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 260),
-    );
-  }
-
-  @override
-  void dispose() {
-    _bounce.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final active = widget.reaction.reactedByMe;
-    final negative = widget.reaction.isNegative;
-    final p = widget.palette;
-    final activeBg =
-        negative ? const Color(0xFFF43F5E).withValues(alpha: 0.14) : p.accentSoft;
-    final activeBorder = negative ? const Color(0xFFF43F5E) : p.accent;
-    final activeText = negative ? const Color(0xFFF43F5E) : p.accent;
-
-    return Tooltip(
-      message: widget.reaction.tooltip,
-      child: ScaleTransition(
-        scale: TweenSequence<double>([
-          TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.22), weight: 45),
-          TweenSequenceItem(tween: Tween(begin: 1.22, end: 1.0), weight: 55),
-        ]).animate(CurvedAnimation(parent: _bounce, curve: Curves.easeOutBack)),
-        child: GestureDetector(
-          onTap: () {
-            MotionCurves.impactLight();
-            _bounce.forward(from: 0);
-            widget.onTap();
-          },
-          child: AnimatedContainer(
-            duration: MotionCurves.fast,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            decoration: BoxDecoration(
-              color: active ? activeBg : p.background,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: active ? activeBorder : p.border),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  widget.reaction.emoji,
-                  style: const TextStyle(fontSize: 12.5),
-                ),
-                if (widget.reaction.showPublicCount &&
-                    widget.reaction.count > 0) ...[
-                  const SizedBox(width: 4),
-                  Text(
-                    '${widget.reaction.count}',
-                    style: AppFonts.label(
-                      size: 11,
-                      weight: FontWeight.w700,
-                      color: active ? activeText : p.textPrimary,
-                      letterSpacing: 0,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

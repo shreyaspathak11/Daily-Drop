@@ -5,6 +5,7 @@ import 'package:daily_drop/core/animations/drop_loader.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/core/widgets/button/primary_button.dart';
+import 'package:daily_drop/core/widgets/button/reaction_chip_button.dart';
 import 'package:daily_drop/core/widgets/surface/surface_card.dart';
 import 'package:daily_drop/domain/entities/drop_entity.dart';
 import 'package:daily_drop/domain/entities/preferences_entity.dart';
@@ -114,5 +115,53 @@ void main() {
     final step4 = DropItem.applyOptimisticReactionToggle(step3, '⚡');
     expect(step4.firstWhere((r) => r.emoji == '⚡').reactedByMe, isTrue);
     expect(step4.firstWhere((r) => r.emoji == '👎').reactedByMe, isFalse);
+  });
+
+  testWidgets('ReactionChipButton animates on tap and hides count for dislike',
+      (WidgetTester tester) async {
+    var tappedEmoji = '';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(AppThemeMode.light),
+        builder: (context, child) {
+          SizeConfig.init(context);
+          return child ?? const SizedBox.shrink();
+        },
+        home: Scaffold(
+          body: Row(
+            children: [
+              ReactionChipButton(
+                reaction: const ReactionSummary(
+                  emoji: '💡',
+                  count: 4,
+                  reactedByMe: false,
+                ),
+                showLabel: true,
+                onTap: () => tappedEmoji = '💡',
+              ),
+              ReactionChipButton(
+                reaction: const ReactionSummary(
+                  emoji: '👎',
+                  count: 9,
+                  reactedByMe: false,
+                ),
+                showLabel: true,
+                onTap: () => tappedEmoji = '👎',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Insightful'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('9'), findsNothing);
+
+    await tester.tap(find.text('💡'));
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pumpAndSettle();
+    expect(tappedEmoji, '💡');
   });
 }
