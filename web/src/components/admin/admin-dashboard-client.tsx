@@ -161,6 +161,7 @@ export function AdminDashboardClient({
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editBullets, setEditBullets] = useState<string[]>(["", "", ""]);
+  const [editImageUrl, setEditImageUrl] = useState("");
 
   const [runningAgent, setRunningAgent] = useState<AgentName | null>(null);
   const [filteringDrafts, setFilteringDrafts] = useState(false);
@@ -298,6 +299,7 @@ export function AdminDashboardClient({
       cleanBullet(item.summary_bullets[1] || ""),
       cleanBullet(item.summary_bullets[2] || ""),
     ]);
+    setEditImageUrl(item.og_image_url ?? "");
     setIsEditing(true);
   };
 
@@ -305,12 +307,14 @@ export function AdminDashboardClient({
     if (!activeItem) return;
     setBusyId(activeItem.id);
     try {
+      const cleanedImage = editImageUrl.trim();
       const response = await fetch(`/api/admin/drops/${activeItem.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: editTitle.trim() || activeItem.title,
           summary_bullets: editBullets.map((b) => b.trim()).filter(Boolean),
+          og_image_url: cleanedImage.length > 0 ? cleanedImage : null,
         }),
       });
       if (response.ok) {
@@ -1021,15 +1025,16 @@ export function AdminDashboardClient({
                     </a>
                   </div>
 
-                  {activeItem.og_image_url && (
-                    <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-[#0A1020]">
-                      <img
-                        src={activeItem.og_image_url}
-                        alt={activeItem.title}
-                        className="h-44 w-full object-contain"
-                      />
-                    </div>
-                  )}
+                  <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-[#0A1020]">
+                    <img
+                      src={
+                        activeItem.og_image_url ||
+                        `/api/drops/${activeItem.id}/cover`
+                      }
+                      alt={activeItem.title}
+                      className="h-44 w-full object-cover"
+                    />
+                  </div>
 
                   {activeItem.squad_note && (
                     <div className="mt-4 rounded-xl border border-violet-400/30 bg-violet-500/10 px-4 py-2.5 text-xs text-violet-100">
@@ -1073,6 +1078,19 @@ export function AdminDashboardClient({
                           />
                         </div>
                       ))}
+
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-400">
+                          Cover Image URL (leave blank for auto-generated editorial cover)
+                        </label>
+                        <input
+                          type="url"
+                          value={editImageUrl}
+                          onChange={(e) => setEditImageUrl(e.target.value)}
+                          placeholder="https://... (optional)"
+                          className="w-full rounded-xl border border-white/10 bg-[#0B1120] px-3.5 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/50 focus:outline-none"
+                        />
+                      </div>
 
                       <div className="flex items-center gap-2.5 pt-2">
                         <button

@@ -21,6 +21,7 @@ export async function PATCH(
     tags?: string[];
     ai_priority_score?: number;
     status?: DropStatus;
+    og_image_url?: string | null;
   };
 
   const { drop: updated, error } = await updateDropAdmin(id, body);

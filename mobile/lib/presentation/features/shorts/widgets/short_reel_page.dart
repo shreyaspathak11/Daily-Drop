@@ -1,4 +1,4 @@
-﻿import 'dart:ui';
+import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -90,10 +90,12 @@ class _ShortReelPageState extends State<ShortReelPage> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final drop = widget.drop;
+    final primaryImageUrl = (drop.ogImageUrl != null && drop.ogImageUrl!.isNotEmpty)
+        ? drop.ogImageUrl!
+        : '${EnvConfig.webAppUrl}/api/drops/${drop.id}/cover';
+    final fallbackCoverUrl = '${EnvConfig.webAppUrl}/api/drops/${drop.id}/cover';
     final showImage =
-        widget.preferences.imageQuality != ImageQualityOption.textOnly &&
-        drop.ogImageUrl != null &&
-        drop.ogImageUrl!.isNotEmpty;
+        widget.preferences.imageQuality != ImageQualityOption.textOnly;
 
     final topInset = MediaQuery.paddingOf(context).top;
     final heroHeight =
@@ -131,17 +133,26 @@ class _ShortReelPageState extends State<ShortReelPage> {
                       scale: 1.04 + widget.parallaxOffset.abs() * 0.05,
                       child: showImage
                           ? CachedNetworkImage(
-                              imageUrl: drop.ogImageUrl!,
+                              imageUrl: primaryImageUrl,
                               fit: BoxFit.cover,
                               placeholder: (_, __) => Shimmer.fromColors(
                                 baseColor: palette.elevated,
                                 highlightColor: palette.surface,
                                 child: const ColoredBox(color: Colors.white),
                               ),
-                              errorWidget: (_, __, ___) => _EditorialHeroArt(
-                                colors: _heroGradientColors(drop.source),
-                                drop: drop,
-                              ),
+                              errorWidget: (_, __, ___) => primaryImageUrl != fallbackCoverUrl
+                                  ? CachedNetworkImage(
+                                      imageUrl: fallbackCoverUrl,
+                                      fit: BoxFit.cover,
+                                      errorWidget: (_, __, ___) => _EditorialHeroArt(
+                                        colors: _heroGradientColors(drop.source),
+                                        drop: drop,
+                                      ),
+                                    )
+                                  : _EditorialHeroArt(
+                                      colors: _heroGradientColors(drop.source),
+                                      drop: drop,
+                                    ),
                             )
                           : _EditorialHeroArt(
                               colors: _heroGradientColors(drop.source),

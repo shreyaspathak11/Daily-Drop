@@ -8,6 +8,7 @@ from app.main import app
 from app.models.audio import TopBriefingResponse
 from app.models.crawler import CandidateStory
 from app.models.curation import CuratedDropOutput, LLMResult
+from app.services.article_scraper_service import ArticleScraperService
 from app.services.crawlers.anthropic_crawler_service import AnthropicCrawlerService
 from app.services.crawlers.arxiv_crawler_service import ArxivCrawlerService
 from app.services.crawlers.gitradar_crawler_service import GitRadarCrawlerService
@@ -60,6 +61,26 @@ SAMPLE_ARXIV_RSS = """<?xml version="1.0" encoding="UTF-8"?>
   </channel>
 </rss>
 """
+
+
+def test_article_scraper_extracts_github_and_json_ld_images() -> None:
+    from bs4 import BeautifulSoup
+
+    scraper = ArticleScraperService()
+    assert (
+        scraper.infer_platform_image("https://github.com/vllm-project/vllm")
+        == "https://opengraph.githubassets.com/1/vllm-project/vllm"
+    )
+    html_doc = """<html><head>
+      <script type="application/ld+json">
+        {"@type": "NewsArticle", "image": {"url": "https://cdn.example.com/hero.jpg"}}
+      </script>
+    </head><body><article><p>Sample story body.</p></article></body></html>"""
+    soup = BeautifulSoup(html_doc, "html.parser")
+    assert (
+        scraper._extract_og_image(soup, "https://example.com/post")
+        == "https://cdn.example.com/hero.jpg"
+    )
 
 
 def test_prompt_loader_reads_markdown_prompts() -> None:

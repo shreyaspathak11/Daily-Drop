@@ -88,6 +88,7 @@ export function ShortsNewsCard({
   const { preferences } = usePreferences();
   const { isBookmarked, toggleBookmark } = useBookmarks();
   const [imgFailed, setImgFailed] = useState(false);
+  const [coverFailed, setCoverFailed] = useState(false);
   const [sharedFeedback, setSharedFeedback] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
 
@@ -96,9 +97,14 @@ export function ShortsNewsCard({
   const isLight = preferences.theme === "light";
   const isAmoled = preferences.theme === "amoled";
 
+  const hasPrimaryImage = Boolean(drop.og_image_url && !imgFailed);
+  const resolvedImageUrl = hasPrimaryImage
+    ? drop.og_image_url!
+    : !coverFailed
+    ? `/api/drops/${drop.id}/cover`
+    : null;
   const showImage =
-    preferences.imageQuality !== "text-only" &&
-    Boolean(drop.og_image_url && !imgFailed);
+    preferences.imageQuality !== "text-only" && Boolean(resolvedImageUrl);
 
   const headlineSizeClass =
     preferences.textSize === "small"
@@ -175,13 +181,19 @@ export function ShortsNewsCard({
               : "h-[44%] min-h-[220px] max-h-[330px]"
           } bg-slate-950`}
         >
-          {showImage ? (
+          {showImage && resolvedImageUrl ? (
             <img
-              src={drop.og_image_url!}
+              src={resolvedImageUrl}
               alt={drop.title}
               loading={preferences.imageQuality === "standard" ? "lazy" : "eager"}
               decoding="async"
-              onError={() => setImgFailed(true)}
+              onError={() => {
+                if (hasPrimaryImage) {
+                  setImgFailed(true);
+                } else {
+                  setCoverFailed(true);
+                }
+              }}
               className="relative z-10 h-full w-full object-cover"
             />
           ) : (
