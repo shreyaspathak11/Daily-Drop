@@ -69,6 +69,7 @@ class DropItem {
     this.squadNote,
     this.publishedAt,
     this.submitter,
+    this.aiPriorityScore = 75,
   });
 
   final String id;
@@ -85,6 +86,7 @@ class DropItem {
   final ProfileSummary? submitter;
   final List<ReactionSummary> reactions;
   final int commentCount;
+  final int aiPriorityScore;
 
   static const List<String> defaultEmojis = ['🔥', '🚀', '🤯', '👀'];
 

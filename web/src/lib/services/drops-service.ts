@@ -1,3 +1,4 @@
+import { compareByDayAndPriority } from "@/lib/priority";
 import { hydrateDrop } from "@/lib/services/drop-hydrator";
 import {
   createServerSupabaseClient,
@@ -63,7 +64,7 @@ export async function getPublishedDrops(
     commentCounts.set(row.drop_id, (commentCounts.get(row.drop_id) ?? 0) + 1);
   }
 
-  return dropList.map((drop) =>
+  const hydrated = dropList.map((drop) =>
     hydrateDrop(
       drop,
       (profilesResult.data as Profile[] | null) ?? [],
@@ -72,6 +73,7 @@ export async function getPublishedDrops(
       currentUserId
     )
   );
+  return hydrated.sort(compareByDayAndPriority);
 }
 
 export async function getPublishedDropsPage(

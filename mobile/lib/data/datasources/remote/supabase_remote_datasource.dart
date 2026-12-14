@@ -91,6 +91,7 @@ class SupabaseRemoteDataSource {
           .map((e) => e.toString())
           .toList(),
       viewCount: (row['view_count'] as num?)?.toInt() ?? 0,
+      aiPriorityScore: (row['ai_priority_score'] as num?)?.toInt() ?? 75,
       createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ??
           DateTime.now().toUtc(),
       publishedAt: DateTime.tryParse(row['published_at']?.toString() ?? ''),

@@ -1,4 +1,5 @@
 import { DEFAULT_DAILY_TOKEN_LIMIT } from "@/lib/constants";
+import { compareByDayAndPriority } from "@/lib/priority";
 import { buildWeeklyActivity, hydrateDrop } from "@/lib/services/drop-hydrator";
 import {
   createServerSupabaseClient,
@@ -233,11 +234,7 @@ export async function getAdminOverview(): Promise<AdminOverviewData> {
 
   const publishedDrops = hydrated
     .filter((d) => d.status === "published")
-    .sort(
-      (a, b) =>
-        Date.parse(b.published_at ?? b.created_at) -
-        Date.parse(a.published_at ?? a.created_at)
-    );
+    .sort(compareByDayAndPriority);
 
   return {
     demoMode: false,

@@ -20,6 +20,7 @@ import { ShortsNewsCard } from "@/components/pwa/shorts-news-card";
 import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import type { AudioBriefingMode } from "@/lib/audio-briefing";
+import { compareByDayAndPriority } from "@/lib/priority";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type { DropWithMeta, ReactionEmoji } from "@/types/database";
 
@@ -76,27 +77,28 @@ function rankDropsForSession(
   seenSet: Set<string>,
   rotateIfAllSeen: boolean
 ): DropWithMeta[] {
-  const sortedNewest = [...items].sort(
-    (a, b) => getDropTimestamp(b) - getDropTimestamp(a)
-  );
-  const unseen = sortedNewest.filter((item) => !seenSet.has(item.id));
-  const seen = sortedNewest.filter((item) => seenSet.has(item.id));
+  const sortedByDailyPriority = [...items].sort(compareByDayAndPriority);
+  const unseen = sortedByDailyPriority.filter((item) => !seenSet.has(item.id));
+  const seen = sortedByDailyPriority.filter((item) => seenSet.has(item.id));
 
   if (unseen.length > 0) {
     return [...unseen, ...seen];
   }
 
   if (rotateIfAllSeen && seen.length > 2) {
-    // Keep stories fresh on revisit by rotating within the newest pool
-    const recentPoolSize = Math.min(10, seen.length);
-    const recentPool = seen.slice(0, recentPoolSize);
-    const rest = seen.slice(recentPoolSize);
+    // Keep P1 Lead stories pinned at the very top while rotating lower-priority stories
+    const pinnedLead = seen.filter((item) => (item.ai_priority_score ?? 0) >= 95);
+    const rotatable = seen.filter((item) => (item.ai_priority_score ?? 0) < 95);
+    if (rotatable.length <= 2) return sortedByDailyPriority;
+    const recentPoolSize = Math.min(8, rotatable.length);
+    const recentPool = rotatable.slice(0, recentPoolSize);
+    const rest = rotatable.slice(recentPoolSize);
     const shift = 1 + Math.floor(Math.random() * (recentPool.length - 1));
     const rotated = [...recentPool.slice(shift), ...recentPool.slice(0, shift)];
-    return [...rotated, ...rest];
+    return [...pinnedLead, ...rotated, ...rest];
   }
 
-  return sortedNewest;
+  return sortedByDailyPriority;
 }
 
 export function FeedClient({

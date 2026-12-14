@@ -118,9 +118,20 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
     await _prefs.setStringList(_kSeenIds, list);
   }
 
+  String _istDayKey(DateTime dt) {
+    final ist = dt.toUtc().add(const Duration(hours: 5, minutes: 30));
+    return '${ist.year}-${ist.month.toString().padLeft(2, '0')}-${ist.day.toString().padLeft(2, '0')}';
+  }
+
   int _compareNewestFirst(DropItem a, DropItem b) {
     final aTime = (a.publishedAt ?? a.createdAt).toUtc();
     final bTime = (b.publishedAt ?? b.createdAt).toUtc();
+    final dayCmp = _istDayKey(bTime).compareTo(_istDayKey(aTime));
+    if (dayCmp != 0) return dayCmp;
+
+    final priorityCmp = b.aiPriorityScore.compareTo(a.aiPriorityScore);
+    if (priorityCmp != 0) return priorityCmp;
+
     final cmp = bTime.compareTo(aTime);
     if (cmp != 0) return cmp;
     return b.createdAt.toUtc().compareTo(a.createdAt.toUtc());

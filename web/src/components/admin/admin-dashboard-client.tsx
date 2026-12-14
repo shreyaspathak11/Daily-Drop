@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Archive,
+  ArrowDown,
+  ArrowUp,
   ArrowUpToLine,
   BarChart3,
   Bot,
@@ -43,6 +45,7 @@ import {
   formatRelativeTime,
   getCountdownToNextIstDrop,
 } from "@/lib/format";
+import { getPriorityPreset, PRIORITY_PRESETS } from "@/lib/priority";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type {
   AdminOverviewData,
@@ -162,6 +165,7 @@ export function AdminDashboardClient({
   const [editTitle, setEditTitle] = useState("");
   const [editBullets, setEditBullets] = useState<string[]>(["", "", ""]);
   const [editImageUrl, setEditImageUrl] = useState("");
+  const [editPriority, setEditPriority] = useState<number>(80);
 
   const [runningAgent, setRunningAgent] = useState<AgentName | null>(null);
   const [filteringDrafts, setFilteringDrafts] = useState(false);
@@ -300,6 +304,7 @@ export function AdminDashboardClient({
       cleanBullet(item.summary_bullets[2] || ""),
     ]);
     setEditImageUrl(item.og_image_url ?? "");
+    setEditPriority(item.ai_priority_score ?? 75);
     setIsEditing(true);
   };
 
@@ -308,6 +313,7 @@ export function AdminDashboardClient({
     setBusyId(activeItem.id);
     try {
       const cleanedImage = editImageUrl.trim();
+      const clampedPriority = Math.max(0, Math.min(100, Math.round(editPriority)));
       const response = await fetch(`/api/admin/drops/${activeItem.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -315,13 +321,85 @@ export function AdminDashboardClient({
           title: editTitle.trim() || activeItem.title,
           summary_bullets: editBullets.map((b) => b.trim()).filter(Boolean),
           og_image_url: cleanedImage.length > 0 ? cleanedImage : null,
+          ai_priority_score: clampedPriority,
         }),
       });
       if (response.ok) {
         setIsEditing(false);
         await refreshOverview();
-        showToast("Saved changes to story summary.");
+        showToast("Saved changes to story summary & priority.");
       }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSetPriority = async (
+    drop: DropWithMeta,
+    score: number,
+    customToast?: string
+  ) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(score)));
+    setBusyId(drop.id);
+    try {
+      const response = await fetch(`/api/admin/drops/${drop.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ai_priority_score: clamped }),
+      });
+      if (response.ok) {
+        await refreshOverview();
+        const preset = getPriorityPreset(clamped);
+        showToast(
+          customToast ||
+            `Set "${drop.title}" priority to ${preset.shortLabel} (${clamped}).`
+        );
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleReorderInDay = async (
+    dayItems: DropWithMeta[],
+    indexInDay: number,
+    direction: "up" | "down"
+  ) => {
+    const swapIdx = direction === "up" ? indexInDay - 1 : indexInDay + 1;
+    if (swapIdx < 0 || swapIdx >= dayItems.length) return;
+    const current = dayItems[indexInDay];
+    const neighbor = dayItems[swapIdx];
+
+    let nextCurrentScore = neighbor.ai_priority_score;
+    let nextNeighborScore = current.ai_priority_score;
+    if (nextCurrentScore === nextNeighborScore) {
+      if (direction === "up") {
+        nextCurrentScore = Math.min(100, neighbor.ai_priority_score + 1);
+        nextNeighborScore = Math.max(0, nextCurrentScore - 1);
+      } else {
+        nextCurrentScore = Math.max(0, neighbor.ai_priority_score - 1);
+        nextNeighborScore = Math.min(100, nextCurrentScore + 1);
+      }
+    }
+
+    setBusyId(current.id);
+    try {
+      await Promise.all([
+        fetch(`/api/admin/drops/${current.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ai_priority_score: nextCurrentScore }),
+        }),
+        fetch(`/api/admin/drops/${neighbor.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ai_priority_score: nextNeighborScore }),
+        }),
+      ]);
+      await refreshOverview();
+      showToast(
+        `Moved "${current.title}" ${direction} in today's priority order.`
+      );
     } finally {
       setBusyId(null);
     }
@@ -1092,6 +1170,39 @@ export function AdminDashboardClient({
                         />
                       </div>
 
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-400">
+                          Daily News Priority (0–100 · higher appears first)
+                        </label>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={editPriority}
+                            onChange={(e) =>
+                              setEditPriority(Number(e.target.value) || 0)
+                            }
+                            className="w-24 rounded-xl border border-white/10 bg-[#0B1120] px-3 py-2 font-mono text-xs font-bold text-white focus:border-cyan-400/50 focus:outline-none"
+                          />
+                          {PRIORITY_PRESETS.map((preset) => (
+                            <button
+                              key={preset.tier}
+                              type="button"
+                              onClick={() => setEditPriority(preset.score)}
+                              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                                getPriorityPreset(editPriority).tier ===
+                                preset.tier
+                                  ? preset.badgeClass
+                                  : "border-white/10 bg-white/[0.04] text-slate-400 hover:text-white"
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
                       <div className="flex items-center gap-2.5 pt-2">
                         <button
                           type="button"
@@ -1135,6 +1246,35 @@ export function AdminDashboardClient({
                             #{tag}
                           </span>
                         ))}
+                      </div>
+
+                      {/* Quick Daily Priority Selector */}
+                      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.07] bg-[#0B1120]/70 px-3.5 py-2.5">
+                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Daily Priority ({activeItem.ai_priority_score}):
+                        </span>
+                        {PRIORITY_PRESETS.map((preset) => {
+                          const isActive =
+                            getPriorityPreset(activeItem.ai_priority_score)
+                              .tier === preset.tier;
+                          return (
+                            <button
+                              key={preset.tier}
+                              type="button"
+                              disabled={busyId === activeItem.id}
+                              onClick={() =>
+                                void handleSetPriority(activeItem, preset.score)
+                              }
+                              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+                                isActive
+                                  ? preset.badgeClass
+                                  : "border-white/10 bg-white/[0.04] text-slate-400 hover:text-white"
+                              }`}
+                            >
+                              {preset.shortLabel}
+                            </button>
+                          );
+                        })}
                       </div>
 
                       <div className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-white/[0.08] pt-5">
@@ -1318,9 +1458,12 @@ export function AdminDashboardClient({
                       </span>
                     </div>
 
-                    {group.items.map((drop) => {
+                    {group.items.map((drop, indexInDay) => {
                       const rankIdx = data.publishedDrops.findIndex(
                         (d) => d.id === drop.id
+                      );
+                      const priorityPreset = getPriorityPreset(
+                        drop.ai_priority_score
                       );
                       return (
                         <div
@@ -1362,6 +1505,67 @@ export function AdminDashboardClient({
                           </div>
 
                           <div className="flex shrink-0 items-center gap-1.5">
+                            <select
+                              aria-label="Set story priority"
+                              disabled={busyId === drop.id}
+                              value={priorityPreset.score}
+                              onChange={(e) =>
+                                void handleSetPriority(
+                                  drop,
+                                  Number(e.target.value)
+                                )
+                              }
+                              className={`rounded-full border px-2 py-1 font-mono text-[10.5px] font-bold focus:outline-none ${priorityPreset.badgeClass}`}
+                            >
+                              {PRIORITY_PRESETS.map((preset) => (
+                                <option
+                                  key={preset.tier}
+                                  value={preset.score}
+                                  className="bg-[#0F172A] text-white"
+                                >
+                                  {preset.shortLabel} ({preset.score})
+                                </option>
+                              ))}
+                            </select>
+
+                            <div className="flex items-center overflow-hidden rounded-full border border-white/10 bg-white/[0.04]">
+                              <button
+                                type="button"
+                                disabled={
+                                  busyId === drop.id || indexInDay === 0
+                                }
+                                onClick={() =>
+                                  void handleReorderInDay(
+                                    group.items,
+                                    indexInDay,
+                                    "up"
+                                  )
+                                }
+                                title="Move higher in this day's feed"
+                                className="px-1.5 py-1 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-30"
+                              >
+                                <ArrowUp className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={
+                                  busyId === drop.id ||
+                                  indexInDay === group.items.length - 1
+                                }
+                                onClick={() =>
+                                  void handleReorderInDay(
+                                    group.items,
+                                    indexInDay,
+                                    "down"
+                                  )
+                                }
+                                title="Move lower in this day's feed"
+                                className="px-1.5 py-1 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-30"
+                              >
+                                <ArrowDown className="h-3 w-3" />
+                              </button>
+                            </div>
+
                             <button
                               type="button"
                               disabled={
@@ -1383,13 +1587,13 @@ export function AdminDashboardClient({
                                 type="button"
                                 disabled={busyId === drop.id}
                                 onClick={() =>
-                                  void handleSetDropStatus(
+                                  void handleSetPriority(
                                     drop,
-                                    "published",
-                                    `Moved "${drop.title}" to Card #1 (Latest)!`
+                                    100,
+                                    `Pinned "${drop.title}" as #1 Lead Story for the day!`
                                   )
                                 }
-                                title="Bump to Card #1 (Top of Feed)"
+                                title="Pin to #1 (Priority 100)"
                                 className="inline-flex items-center gap-1 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/20"
                               >
                                 <ArrowUpToLine className="h-3 w-3" />
