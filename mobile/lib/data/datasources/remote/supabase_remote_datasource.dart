@@ -68,7 +68,7 @@ class SupabaseRemoteDataSource {
           matching.any((r) => r['user_id']?.toString() == currentProfileId);
       return ReactionSummary(
         emoji: emoji,
-        count: matching.length,
+        count: emoji == '👎' ? 0 : matching.length,
         reactedByMe: reactedByMe,
       );
     }).toList();

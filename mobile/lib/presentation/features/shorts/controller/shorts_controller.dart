@@ -276,14 +276,10 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
       drops: state.drops.map((drop) {
         if (drop.id != dropId) return drop;
         return drop.copyWith(
-          reactions: drop.reactions.map((r) {
-            if (r.emoji != emoji) return r;
-            final next = !r.reactedByMe;
-            return r.copyWith(
-              reactedByMe: next,
-              count: (r.count + (next ? 1 : -1)).clamp(0, 99999),
-            );
-          }).toList(),
+          reactions: DropItem.applyOptimisticReactionToggle(
+            drop.reactions,
+            emoji,
+          ),
         );
       }).toList(),
     );

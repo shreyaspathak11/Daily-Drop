@@ -1,3 +1,4 @@
+import { REACTION_METADATA } from "@/lib/reactions";
 import {
   REACTION_EMOJIS,
   type Drop,
@@ -16,9 +17,10 @@ export function buildReactionSummary(
   const dropReactions = reactions.filter((r) => r.drop_id === dropId);
   return REACTION_EMOJIS.map((emoji) => {
     const matches = dropReactions.filter((r) => r.emoji === emoji);
+    const showPublicCount = REACTION_METADATA[emoji].showPublicCount;
     return {
       emoji,
-      count: matches.length,
+      count: showPublicCount ? matches.length : 0,
       reactedByMe: currentUserId
         ? matches.some((r) => r.user_id === currentUserId)
         : false,

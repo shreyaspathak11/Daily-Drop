@@ -1,5 +1,6 @@
 import { DEFAULT_DAILY_TOKEN_LIMIT } from "@/lib/constants";
 import { compareByDayAndPriority } from "@/lib/priority";
+import { REACTION_METADATA } from "@/lib/reactions";
 import { buildWeeklyActivity, hydrateDrop } from "@/lib/services/drop-hydrator";
 import {
   createServerSupabaseClient,
@@ -200,6 +201,7 @@ export async function getAdminOverview(): Promise<AdminOverviewData> {
     const drop = dropById.get(r.drop_id);
     if (Date.parse(r.created_at) >= cutoff24h) activeUserIds.add(r.user_id);
     if (!drop) continue;
+    const label = REACTION_METADATA[r.emoji]?.label;
     activityEvents.push({
       id: `reaction-${r.id}`,
       type: "reaction",
@@ -207,7 +209,9 @@ export async function getAdminOverview(): Promise<AdminOverviewData> {
       actor_avatar: actor?.avatar_url ?? null,
       drop_id: r.drop_id,
       drop_title: drop.title,
-      detail: `reacted ${r.emoji} to "${drop.title}"`,
+      detail: label
+        ? `marked ${label} (${r.emoji}) on "${drop.title}"`
+        : `reacted ${r.emoji} to "${drop.title}"`,
       emoji: r.emoji,
       created_at: r.created_at,
     });

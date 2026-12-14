@@ -190,17 +190,18 @@ class CommunityRepositoryImpl implements CommunityRepository {
               DateTime.now().toUtc(),
         ),
       for (final r in reactions)
-        ActivityItem(
-          id: 'r-${r['id']}',
-          type: 'reaction',
-          emoji: r['emoji']?.toString() ?? '🔥',
-          actorName: profileNames[r['user_id']?.toString()] ?? 'Member',
-          detail:
-              'reacted ${r['emoji'] ?? '🔥'} on "${dropTitles[r['drop_id']?.toString()] ?? 'a story'}"',
-          dropId: r['drop_id'].toString(),
-          createdAt: DateTime.tryParse(r['created_at']?.toString() ?? '') ??
-              DateTime.now().toUtc(),
-        ),
+        if ((r['emoji']?.toString() ?? '') != '👎')
+          ActivityItem(
+            id: 'r-${r['id']}',
+            type: 'reaction',
+            emoji: r['emoji']?.toString() ?? '👍',
+            actorName: profileNames[r['user_id']?.toString()] ?? 'Member',
+            detail:
+                'marked ${ReactionSummary(emoji: r['emoji']?.toString() ?? '👍', count: 0, reactedByMe: false).label} (${r['emoji'] ?? '👍'}) on "${dropTitles[r['drop_id']?.toString()] ?? 'a story'}"',
+            dropId: r['drop_id'].toString(),
+            createdAt: DateTime.tryParse(r['created_at']?.toString() ?? '') ??
+                DateTime.now().toUtc(),
+          ),
     ];
 
     events.sort((a, b) => b.createdAt.compareTo(a.createdAt));

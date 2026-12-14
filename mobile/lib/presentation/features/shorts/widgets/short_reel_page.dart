@@ -104,16 +104,7 @@ class _ShortReelPageState extends State<ShortReelPage> {
             : topInset +
                 (MediaQuery.sizeOf(context).height * 0.33).clamp(205.0, 265.0);
 
-    final visibleReactions = drop.reactions
-        .where(
-          (r) =>
-              r.count > 0 ||
-              r.emoji == '🔥' ||
-              r.emoji == '🚀' ||
-              r.emoji == '🤯',
-        )
-        .take(3)
-        .toList();
+    final visibleReactions = drop.reactions;
 
     return ColoredBox(
       color: palette.background,
@@ -324,13 +315,13 @@ class _ShortReelPageState extends State<ShortReelPage> {
             padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
             child: Row(
               children: [
-                // Compact Reactions
+                // Compact Reactions (👍 Useful, 💡 Insightful, ⚡ Breaking, 👎 Not for me)
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: visibleReactions
                       .map(
                         (r) => Padding(
-                          padding: const EdgeInsets.only(right: 6),
+                          padding: const EdgeInsets.only(right: 5),
                           child: _SpringReactionChip(
                             reaction: r,
                             palette: palette,
@@ -586,43 +577,56 @@ class _SpringReactionChipState extends State<_SpringReactionChip>
   @override
   Widget build(BuildContext context) {
     final active = widget.reaction.reactedByMe;
+    final negative = widget.reaction.isNegative;
     final p = widget.palette;
-    return ScaleTransition(
-      scale: TweenSequence<double>([
-        TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.22), weight: 45),
-        TweenSequenceItem(tween: Tween(begin: 1.22, end: 1.0), weight: 55),
-      ]).animate(CurvedAnimation(parent: _bounce, curve: Curves.easeOutBack)),
-      child: GestureDetector(
-        onTap: () {
-          MotionCurves.impactLight();
-          _bounce.forward(from: 0);
-          widget.onTap();
-        },
-        child: AnimatedContainer(
-          duration: MotionCurves.fast,
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-          decoration: BoxDecoration(
-            color: active ? p.accentSoft : p.background,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: active ? p.accent : p.border),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(widget.reaction.emoji, style: const TextStyle(fontSize: 12.5)),
-              if (widget.reaction.count > 0) ...[
-                const SizedBox(width: 4),
+    final activeBg =
+        negative ? const Color(0xFFF43F5E).withValues(alpha: 0.14) : p.accentSoft;
+    final activeBorder = negative ? const Color(0xFFF43F5E) : p.accent;
+    final activeText = negative ? const Color(0xFFF43F5E) : p.accent;
+
+    return Tooltip(
+      message: widget.reaction.tooltip,
+      child: ScaleTransition(
+        scale: TweenSequence<double>([
+          TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.22), weight: 45),
+          TweenSequenceItem(tween: Tween(begin: 1.22, end: 1.0), weight: 55),
+        ]).animate(CurvedAnimation(parent: _bounce, curve: Curves.easeOutBack)),
+        child: GestureDetector(
+          onTap: () {
+            MotionCurves.impactLight();
+            _bounce.forward(from: 0);
+            widget.onTap();
+          },
+          child: AnimatedContainer(
+            duration: MotionCurves.fast,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: active ? activeBg : p.background,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: active ? activeBorder : p.border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Text(
-                  '${widget.reaction.count}',
-                  style: AppFonts.label(
-                    size: 11,
-                    weight: FontWeight.w700,
-                    color: active ? p.accent : p.textPrimary,
-                    letterSpacing: 0,
-                  ),
+                  widget.reaction.emoji,
+                  style: const TextStyle(fontSize: 12.5),
                 ),
+                if (widget.reaction.showPublicCount &&
+                    widget.reaction.count > 0) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    '${widget.reaction.count}',
+                    style: AppFonts.label(
+                      size: 11,
+                      weight: FontWeight.w700,
+                      color: active ? activeText : p.textPrimary,
+                      letterSpacing: 0,
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

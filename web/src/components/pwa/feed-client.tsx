@@ -21,6 +21,7 @@ import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import type { AudioBriefingMode } from "@/lib/audio-briefing";
 import { compareByDayAndPriority } from "@/lib/priority";
+import { applyOptimisticReactionToggle } from "@/lib/reactions";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type { DropWithMeta, ReactionEmoji } from "@/types/database";
 
@@ -279,21 +280,14 @@ export function FeedClient({
     }
 
     setDrops((prev) =>
-      prev.map((drop) => {
-        if (drop.id !== dropId) return drop;
-        return {
-          ...drop,
-          reactions: drop.reactions.map((r) => {
-            if (r.emoji !== emoji) return r;
-            const nextReacted = !r.reactedByMe;
-            return {
-              ...r,
-              reactedByMe: nextReacted,
-              count: Math.max(0, r.count + (nextReacted ? 1 : -1)),
-            };
-          }),
-        };
-      })
+      prev.map((drop) =>
+        drop.id === dropId
+          ? {
+              ...drop,
+              reactions: applyOptimisticReactionToggle(drop.reactions, emoji),
+            }
+          : drop
+      )
     );
 
     const response = await fetch("/api/reactions", {

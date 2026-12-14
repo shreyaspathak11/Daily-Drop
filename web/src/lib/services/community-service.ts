@@ -29,11 +29,14 @@ export async function toggleReaction(
   if (existing) {
     await supabase.from("reactions").delete().eq("id", existing.id);
   } else {
-    await supabase.from("reactions").insert({
+    const { error } = await supabase.from("reactions").insert({
       drop_id: dropId,
       user_id: userId,
       emoji,
     });
+    if (error) {
+      throw new Error(error.message);
+    }
   }
 
   const { data: updated } = await supabase

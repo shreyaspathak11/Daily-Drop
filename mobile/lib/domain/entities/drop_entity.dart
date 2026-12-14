@@ -11,6 +11,42 @@ class ReactionSummary {
   final int count;
   final bool reactedByMe;
 
+  bool get isNegative => emoji == '👎';
+
+  bool get showPublicCount => !isNegative;
+
+  String get signalType => switch (emoji) {
+        '👍' => 'useful',
+        '💡' => 'insightful',
+        '⚡' => 'breaking',
+        '👎' => 'not_for_me',
+        _ => 'useful',
+      };
+
+  double get signalWeight => switch (emoji) {
+        '👍' => 1.0,
+        '💡' => 1.5,
+        '⚡' => 1.2,
+        '👎' => -1.5,
+        _ => 1.0,
+      };
+
+  String get label => switch (emoji) {
+        '👍' => 'Useful',
+        '💡' => 'Insightful',
+        '⚡' => 'Breaking',
+        '👎' => 'Not for me',
+        _ => emoji,
+      };
+
+  String get tooltip => switch (emoji) {
+        '👍' => 'Useful — show more like this',
+        '💡' => 'Insightful — deep technical value',
+        '⚡' => 'Breaking — must-know industry news',
+        '👎' => 'Not for me — show less like this (private)',
+        _ => emoji,
+      };
+
   ReactionSummary copyWith({
     int? count,
     bool? reactedByMe,
@@ -88,7 +124,39 @@ class DropItem {
   final int commentCount;
   final int aiPriorityScore;
 
-  static const List<String> defaultEmojis = ['🔥', '🚀', '🤯', '👀'];
+  static const List<String> defaultEmojis = ['👍', '💡', '⚡', '👎'];
+
+  static List<ReactionSummary> applyOptimisticReactionToggle(
+    List<ReactionSummary> reactions,
+    String emoji,
+  ) {
+    final target = reactions.cast<ReactionSummary?>().firstWhere(
+          (r) => r?.emoji == emoji,
+          orElse: () => null,
+        );
+    final turningOn = !(target?.reactedByMe ?? false);
+    final targetIsNegative = emoji == '👎';
+
+    return reactions.map((r) {
+      if (r.emoji == emoji) {
+        return r.copyWith(
+          reactedByMe: turningOn,
+          count: r.showPublicCount
+              ? (r.count + (turningOn ? 1 : -1)).clamp(0, 99999)
+              : 0,
+        );
+      }
+
+      if (turningOn && r.reactedByMe && r.isNegative != targetIsNegative) {
+        return r.copyWith(
+          reactedByMe: false,
+          count: r.showPublicCount ? (r.count - 1).clamp(0, 99999) : 0,
+        );
+      }
+
+      return r;
+    }).toList();
+  }
 
   static final RegExp _bulletPrefixPattern = RegExp(
     r'^(what happened|the news|results?|key results?|impact|why it matters)\s*[:\-—]\s*',

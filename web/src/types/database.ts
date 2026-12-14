@@ -11,7 +11,15 @@ export type DropSource =
 
 export type DropStatus = "draft" | "scheduled" | "published" | "rejected";
 
-export type ReactionEmoji = "🔥" | "🚀" | "🤯" | "👀";
+export type ReactionEmoji = "👍" | "💡" | "⚡" | "👎";
+
+export type ReactionSignalType =
+  | "useful"
+  | "insightful"
+  | "breaking"
+  | "not_for_me";
+
+export type ReactionPolarity = "positive" | "negative";
 
 export type AgentName =
   | "hackernews"
@@ -25,7 +33,7 @@ export type AgentName =
 
 export type AgentStatus = "idle" | "running" | "success" | "failed";
 
-export const REACTION_EMOJIS: ReactionEmoji[] = ["🔥", "🚀", "🤯", "👀"];
+export const REACTION_EMOJIS: ReactionEmoji[] = ["👍", "💡", "⚡", "👎"];
 
 export interface Profile {
   id: string;
@@ -71,6 +79,9 @@ export interface Reaction {
   drop_id: string;
   user_id: string;
   emoji: ReactionEmoji;
+  signal_type?: ReactionSignalType;
+  signal_weight?: number;
+  polarity?: ReactionPolarity;
   created_at: string;
 }
 

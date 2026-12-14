@@ -1898,7 +1898,7 @@ export function AdminDashboardClient({
                     >
                       <span className="mt-0.5 text-sm">
                         {event.type === "reaction" ? (
-                          event.emoji || "🔥"
+                          event.emoji || "👍"
                         ) : (
                           <MessageSquare className="h-4 w-4 text-cyan-400" />
                         )}

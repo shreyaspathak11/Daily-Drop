@@ -1,3 +1,4 @@
+import { isNegativeReaction, REACTION_METADATA } from "@/lib/reactions";
 import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
@@ -40,9 +41,11 @@ export async function getActivityFeed(): Promise<{
   const events: ActivityEvent[] = [];
 
   for (const r of (reactions as Reaction[] | null) ?? []) {
+    if (r.emoji in REACTION_METADATA && isNegativeReaction(r.emoji)) continue;
     const p = profileList.find((item) => item.id === r.user_id);
     const title = dropMap.get(r.drop_id);
     if (!p || !title) continue;
+    const label = REACTION_METADATA[r.emoji]?.label;
     events.push({
       id: `reaction-${r.id}`,
       type: "reaction",
@@ -50,7 +53,9 @@ export async function getActivityFeed(): Promise<{
       actor_avatar: p.avatar_url,
       drop_id: r.drop_id,
       drop_title: title,
-      detail: `reacted with ${r.emoji} on ${title}`,
+      detail: label
+        ? `marked ${label} (${r.emoji}) on ${title}`
+        : `reacted with ${r.emoji} on ${title}`,
       emoji: r.emoji,
       created_at: r.created_at,
     });

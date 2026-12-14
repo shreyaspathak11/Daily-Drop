@@ -23,43 +23,61 @@ class DropDetailReactionsStrip extends StatelessWidget {
       spacing: SizeConfig.w(8),
       runSpacing: SizeConfig.h(8),
       children: reactions.map((reaction) {
-        return GestureDetector(
-          onTap: () => onToggle(reaction.emoji),
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: SizeConfig.w(12),
-              vertical: SizeConfig.h(7),
-            ),
-            decoration: BoxDecoration(
-              color: reaction.reactedByMe ? palette.accentSoft : palette.surface,
-              borderRadius: BorderRadius.circular(SizeConfig.r(999)),
-              border: Border.all(
-                color: reaction.reactedByMe
-                    ? palette.accentBorder
-                    : palette.border,
+        final active = reaction.reactedByMe;
+        final negative = reaction.isNegative;
+        final activeBg = negative
+            ? const Color(0xFFF43F5E).withValues(alpha: 0.14)
+            : palette.accentSoft;
+        final activeBorder =
+            negative ? const Color(0xFFF43F5E) : palette.accentBorder;
+        final activeText =
+            negative ? const Color(0xFFF43F5E) : palette.accent;
+
+        return Tooltip(
+          message: reaction.tooltip,
+          child: GestureDetector(
+            onTap: () => onToggle(reaction.emoji),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: SizeConfig.w(11),
+                vertical: SizeConfig.h(7),
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  reaction.emoji,
-                  style: TextStyle(fontSize: SizeConfig.sp(15)),
+              decoration: BoxDecoration(
+                color: active ? activeBg : palette.surface,
+                borderRadius: BorderRadius.circular(SizeConfig.r(999)),
+                border: Border.all(
+                  color: active ? activeBorder : palette.border,
                 ),
-                if (reaction.count > 0) ...[
-                  SizeConfig.horizontalSpacer(1.4),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    '${reaction.count}',
+                    reaction.emoji,
+                    style: TextStyle(fontSize: SizeConfig.sp(14)),
+                  ),
+                  SizeConfig.horizontalSpacer(1.2),
+                  Text(
+                    reaction.label,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: SizeConfig.sp(11.5),
-                      fontWeight: FontWeight.w700,
-                      color: reaction.reactedByMe
-                          ? palette.accent
-                          : palette.textSecondary,
+                      fontWeight: FontWeight.w600,
+                      color: active ? activeText : palette.textSecondary,
                     ),
                   ),
+                  if (reaction.showPublicCount && reaction.count > 0) ...[
+                    SizeConfig.horizontalSpacer(1.2),
+                    Text(
+                      '${reaction.count}',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: SizeConfig.sp(11),
+                        fontWeight: FontWeight.w700,
+                        color: active ? activeText : palette.textMuted,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         );

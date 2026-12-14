@@ -175,9 +175,9 @@ function AnimatedSlideStage({
       </div>
       <div className="mt-1 flex items-center gap-2.5">
         {[
-          { emoji: "🔥", delay: "0ms" },
-          { emoji: "🚀", delay: "280ms" },
-          { emoji: "🤯", delay: "560ms" },
+          { emoji: "👍", delay: "0ms" },
+          { emoji: "💡", delay: "280ms" },
+          { emoji: "⚡", delay: "560ms" },
         ].map((item) => (
           <span
             key={item.emoji}

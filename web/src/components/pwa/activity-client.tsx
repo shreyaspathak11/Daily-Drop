@@ -180,7 +180,7 @@ export function ActivityClient({
               }`}
             >
               {event.type === "reaction" ? (
-                <span>{event.emoji || "🔥"}</span>
+                <span>{event.emoji || "👍"}</span>
               ) : (
                 <MessageSquare
                   className={`h-4 w-4 ${

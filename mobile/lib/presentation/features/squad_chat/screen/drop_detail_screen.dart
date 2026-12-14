@@ -98,11 +98,20 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
     if (drop == null) return;
     MotionCurves.tapTick();
 
+    final optimistic = DropItem.applyOptimisticReactionToggle(
+      drop.reactions,
+      emoji,
+    );
+    setState(() => _drop = drop.copyWith(reactions: optimistic));
+
     final updated = await ref
         .read(communityRepositoryProvider)
         .toggleReaction(drop.id, emoji);
     if (updated == null) {
-      if (mounted) context.push(RouteNames.login);
+      if (mounted) {
+        setState(() => _drop = drop);
+        context.push(RouteNames.login);
+      }
       return;
     }
     if (mounted) {

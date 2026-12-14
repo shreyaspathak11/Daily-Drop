@@ -35,7 +35,7 @@ class ActivityEventCard extends StatelessWidget {
               child: Center(
                 child: item.type == 'reaction'
                     ? Text(
-                        item.emoji ?? '🔥',
+                        item.emoji ?? '👍',
                         style: TextStyle(fontSize: SizeConfig.sp(17)),
                       )
                     : Icon(

@@ -325,7 +325,7 @@ class _SquadChatAnimatedVisual extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              for (final (idx, emoji) in ['🔥', '🚀', '🤯'].indexed)
+              for (final (idx, emoji) in ['👍', '💡', '⚡'].indexed)
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: SizeConfig.w(5)),
                   child: Container(

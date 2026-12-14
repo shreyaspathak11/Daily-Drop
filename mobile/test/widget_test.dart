@@ -87,4 +87,32 @@ void main() {
     await tester.tap(find.text('Continue'));
     expect(tapped, isTrue);
   });
+
+  test('Reaction strategy enforces mutually exclusive polarity and private dislike count',
+      () {
+    final initial = DropItem.defaultEmojis
+        .map((e) => ReactionSummary(emoji: e, count: 0, reactedByMe: false))
+        .toList();
+
+    // Turning on 👍 and 💡 works together (both positive)
+    final step1 = DropItem.applyOptimisticReactionToggle(initial, '👍');
+    final step2 = DropItem.applyOptimisticReactionToggle(step1, '💡');
+    expect(step2.firstWhere((r) => r.emoji == '👍').reactedByMe, isTrue);
+    expect(step2.firstWhere((r) => r.emoji == '👍').count, 1);
+    expect(step2.firstWhere((r) => r.emoji == '💡').reactedByMe, isTrue);
+    expect(step2.firstWhere((r) => r.emoji == '💡').signalWeight, 1.5);
+
+    // Turning on 👎 clears positive reactions and keeps public count at 0
+    final step3 = DropItem.applyOptimisticReactionToggle(step2, '👎');
+    expect(step3.firstWhere((r) => r.emoji == '👎').reactedByMe, isTrue);
+    expect(step3.firstWhere((r) => r.emoji == '👎').count, 0);
+    expect(step3.firstWhere((r) => r.emoji == '👍').reactedByMe, isFalse);
+    expect(step3.firstWhere((r) => r.emoji == '👍').count, 0);
+    expect(step3.firstWhere((r) => r.emoji == '💡').reactedByMe, isFalse);
+
+    // Turning on ⚡ clears 👎
+    final step4 = DropItem.applyOptimisticReactionToggle(step3, '⚡');
+    expect(step4.firstWhere((r) => r.emoji == '⚡').reactedByMe, isTrue);
+    expect(step4.firstWhere((r) => r.emoji == '👎').reactedByMe, isFalse);
+  });
 }
