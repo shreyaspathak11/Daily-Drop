@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { AppDataProvider } from "@/components/pwa/app-data-provider";
 import { BookmarksProvider } from "@/components/pwa/bookmarks-provider";
 import { PwaRegistrar } from "@/components/pwa/pwa-registrar";
 import { PreferencesProvider } from "@/components/settings/preferences-provider";
@@ -100,8 +101,10 @@ export default function RootLayout({
         <AuthProvider>
           <PreferencesProvider>
             <BookmarksProvider>
-              <PwaRegistrar />
-              {children}
+              <AppDataProvider>
+                <PwaRegistrar />
+                {children}
+              </AppDataProvider>
             </BookmarksProvider>
           </PreferencesProvider>
         </AuthProvider>

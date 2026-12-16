@@ -20,6 +20,7 @@ import {
   useBookmarks,
   type SavedDropEntry,
 } from "@/components/pwa/bookmarks-provider";
+import { SectionGuideTip } from "@/components/pwa/section-guide-tip";
 import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import { formatRelativeTime } from "@/lib/format";
@@ -192,6 +193,15 @@ export function SavedDropsClient() {
           </span>
         )}
       </div>
+
+      <SectionGuideTip
+        sectionKey="saved"
+        title="How Saved Vault Works"
+        tips={[
+          "Tap the bookmark icon on any short to keep it here for offline reading.",
+          "Search by keyword or filter by source, then tap Listen or Read anytime.",
+        ]}
+      />
 
       {savedDrops.length === 0 ? (
         /* Creative Empty Vault State */

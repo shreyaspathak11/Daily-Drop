@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 
+import { SectionGuideTip } from "@/components/pwa/section-guide-tip";
 import { VoiceDictateButton } from "@/components/pwa/voice-dictate-button";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import type { OgPreview } from "@/types/database";
@@ -134,6 +135,16 @@ export function SubmitDropClient() {
           <X className="h-4 w-4" />
         </Link>
       </div>
+
+      <SectionGuideTip
+        sectionKey="submit"
+        title="How Sharing a Link Works"
+        tips={[
+          "Paste any AI, engineering, or tech article URL — we automatically fetch the title & summary.",
+          "Add an optional Squad Note (or dictate by voice) so readers know why it matters.",
+          "Submissions are reviewed quickly before appearing on the main feed.",
+        ]}
+      />
 
       {submittedTitle ? (
         <div

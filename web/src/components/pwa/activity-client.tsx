@@ -1,17 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, BellRing, MessageSquare, Users } from "lucide-react";
 
+import { useAppData } from "@/components/pwa/app-data-provider";
+import { SectionGuideTip } from "@/components/pwa/section-guide-tip";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import { formatRelativeTime } from "@/lib/format";
 import type { ActivityEvent } from "@/types/database";
 
 interface ActivityClientProps {
-  initialEvents: ActivityEvent[];
-  activeMembersToday: number;
-  totalMembers: number;
+  initialEvents?: ActivityEvent[];
+  activeMembersToday?: number;
+  totalMembers?: number;
 }
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
@@ -26,14 +28,24 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 export function ActivityClient({
-  initialEvents,
-  activeMembersToday,
-  totalMembers,
+  initialEvents = [],
+  activeMembersToday = 0,
+  totalMembers = 0,
 }: ActivityClientProps) {
   const { preferences } = usePreferences();
+  const { activity, activityLoading, ensureActivityLoaded } = useAppData();
   const isLight = preferences.theme === "light";
   const [pushStatus, setPushStatus] = useState<string | null>(null);
   const [subscribing, setSubscribing] = useState(false);
+
+  useEffect(() => {
+    void ensureActivityLoaded(false);
+  }, [ensureActivityLoaded]);
+
+  const events = activity?.events ?? initialEvents;
+  const activeCount = activity?.activeMembersToday ?? activeMembersToday;
+  const totalCount = activity?.totalMembers ?? totalMembers;
+  const showInlineSkeleton = activityLoading && events.length === 0;
 
   const handleEnablePush = async () => {
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
@@ -99,9 +111,19 @@ export function ActivityClient({
           }`}
         >
           <Users className="h-3.5 w-3.5" />
-          {activeMembersToday}/{Math.max(activeMembersToday, totalMembers)} active
+          {activeCount}/{Math.max(activeCount, totalCount)} active
         </span>
       </div>
+
+      <SectionGuideTip
+        sectionKey="activity"
+        title="How Activity & Alerts Work"
+        tips={[
+          "Track live community reactions and Squad Chat discussions across today's stories.",
+          "Tap any event to jump straight into that story's discussion, or enable Drop Alerts below.",
+          "Your email and private 👎 signals are never shown here.",
+        ]}
+      />
 
       {/* Web Push Opt-in Card */}
       <div
@@ -160,9 +182,47 @@ export function ActivityClient({
         )}
       </div>
 
-      {/* Live Timeline */}
+      {/* Live Timeline (content-only skeleton on first load, instant from cache thereafter) */}
       <div className="space-y-2.5">
-        {initialEvents.map((event) => (
+        {showInlineSkeleton ? (
+          [0, 1, 2].map((idx) => (
+            <div
+              key={idx}
+              className={`flex animate-pulse items-start gap-3 rounded-xl border p-3.5 ${
+                isLight
+                  ? "border-slate-200 bg-white"
+                  : "border-white/[0.08] bg-white/[0.03]"
+              }`}
+            >
+              <div
+                className={`h-8 w-8 shrink-0 rounded-full ${
+                  isLight ? "bg-slate-200" : "bg-white/10"
+                }`}
+              />
+              <div className="flex-1 space-y-2">
+                <div
+                  className={`h-3 w-3/4 rounded ${
+                    isLight ? "bg-slate-200" : "bg-white/10"
+                  }`}
+                />
+                <div
+                  className={`h-2.5 w-1/3 rounded ${
+                    isLight ? "bg-slate-100" : "bg-white/5"
+                  }`}
+                />
+              </div>
+            </div>
+          ))
+        ) : events.length === 0 ? (
+          <p
+            className={`py-8 text-center text-xs ${
+              isLight ? "text-slate-500" : "text-slate-400"
+            }`}
+          >
+            No recent activity yet. React to a story to kick things off!
+          </p>
+        ) : (
+          events.map((event) => (
           <Link
             key={event.id}
             href={`/drop/${event.drop_id}`}
@@ -213,7 +273,8 @@ export function ActivityClient({
               </span>
             </div>
           </Link>
-        ))}
+          ))
+        )}
       </div>
     </div>
   );

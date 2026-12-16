@@ -48,8 +48,8 @@ class DropsRepositoryImpl implements DropsRepository {
           .select('id, drop_id')
           .inFilter('drop_id', dropIds),
       _remote.client
-          .from('profiles')
-          .select('id, email, display_name, avatar_url, role'),
+          .from('public_profiles')
+          .select('id, display_name, avatar_url'),
     ]);
 
     final reactionRows = List<Map<String, dynamic>>.from(results[0] as List);
@@ -107,8 +107,8 @@ class DropsRepositoryImpl implements DropsRepository {
           .eq('drop_id', dropId)
           .order('created_at', ascending: true),
       _remote.client
-          .from('profiles')
-          .select('id, email, display_name, avatar_url, role'),
+          .from('public_profiles')
+          .select('id, display_name, avatar_url'),
     ]);
 
     final reactionRows = List<Map<String, dynamic>>.from(results[0] as List);

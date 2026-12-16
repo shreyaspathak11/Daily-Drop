@@ -33,7 +33,7 @@ export async function getActivityFeed(): Promise<{
       .order("created_at", { ascending: false })
       .limit(15),
     supabase.from("drops").select("id, title").eq("status", "published"),
-    supabase.from("profiles").select("*"),
+    supabase.from("profiles").select("id, display_name, avatar_url"),
   ]);
 
   const profileList = (profiles as Profile[] | null) ?? [];

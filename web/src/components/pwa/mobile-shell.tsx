@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
 import {
   Bookmark,
   Newspaper,
@@ -14,6 +15,7 @@ import {
 import { AppSplashScreen } from "@/components/pwa/app-splash-screen";
 import { useBookmarks } from "@/components/pwa/bookmarks-provider";
 import { usePreferences } from "@/components/settings/preferences-provider";
+import { isAdminEmail } from "@/lib/auth/admin-policy";
 
 interface MobileShellProps {
   children: React.ReactNode;
@@ -35,8 +37,16 @@ export function MobileShell({
   isAdmin = false,
 }: MobileShellProps) {
   const pathname = usePathname();
+  const { data: session } = useSession();
   const { preferences } = usePreferences();
   const { savedDrops } = useBookmarks();
+
+  const resolvedDisplayName =
+    userDisplayName ?? session?.user?.name ?? null;
+  const resolvedAvatarUrl =
+    userAvatarUrl ?? session?.user?.image ?? null;
+  const resolvedIsAdmin =
+    isAdmin || Boolean(session?.user?.email && isAdminEmail(session.user.email));
 
   const isLight = preferences.theme === "light";
   const isAmoled = preferences.theme === "amoled";
@@ -98,7 +108,7 @@ export function MobileShell({
             </Link>
 
             <div className="flex items-center gap-2">
-              {isAdmin && (
+              {resolvedIsAdmin && (
                 <Link
                   href="/admin"
                   title="Admin Control Center"
@@ -113,16 +123,16 @@ export function MobileShell({
                 </Link>
               )}
 
-              {userDisplayName && (
+              {resolvedDisplayName && (
                 <Link
                   href="/login"
                   aria-label="Account"
                   className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-slate-200/80 dark:border-white/10"
                 >
-                  {userAvatarUrl ? (
+                  {resolvedAvatarUrl ? (
                     <img
-                      src={userAvatarUrl}
-                      alt={userDisplayName}
+                      src={resolvedAvatarUrl}
+                      alt={resolvedDisplayName}
                       className="h-full w-full object-cover"
                     />
                   ) : (
@@ -133,7 +143,7 @@ export function MobileShell({
                           : "bg-cyan-500/20 text-cyan-300"
                       }`}
                     >
-                      {userDisplayName.slice(0, 1).toUpperCase()}
+                      {resolvedDisplayName.slice(0, 1).toUpperCase()}
                     </span>
                   )}
                 </Link>
@@ -174,6 +184,7 @@ export function MobileShell({
           >
             <Link
               href="/"
+              prefetch
               className="group flex flex-col items-center justify-center gap-1"
             >
               <span
@@ -206,6 +217,7 @@ export function MobileShell({
 
             <Link
               href="/saved"
+              prefetch
               className="group flex flex-col items-center justify-center gap-1"
             >
               <span
@@ -245,6 +257,7 @@ export function MobileShell({
 
             <Link
               href="/submit"
+              prefetch
               aria-label="Drop a link"
               className="group flex flex-col items-center justify-center gap-1"
             >
@@ -272,6 +285,7 @@ export function MobileShell({
 
             <Link
               href="/activity"
+              prefetch
               className="group flex flex-col items-center justify-center gap-1"
             >
               <span

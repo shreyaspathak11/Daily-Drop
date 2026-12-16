@@ -7,6 +7,8 @@ import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/constants/route_names.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
+import 'package:daily_drop/core/widgets/guide/navigation_guide_sheet.dart';
+import 'package:daily_drop/core/widgets/guide/section_guide_tip_card.dart';
 import 'package:daily_drop/core/widgets/sign_in_prompt_dialog.dart';
 import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/presentation/features/audio_briefing/controller/audio_controller.dart';
@@ -26,22 +28,49 @@ class ShortsFeedScreen extends ConsumerStatefulWidget {
   ConsumerState<ShortsFeedScreen> createState() => _ShortsFeedScreenState();
 }
 
-class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
+class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
+    with WidgetsBindingObserver {
   final PageController _pageController = PageController();
   double _currentPage = 0.0;
+  DateTime? _pausedAt;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _pageController.addListener(() {
       if (_pageController.hasClients && _pageController.page != null) {
         setState(() => _currentPage = _pageController.page!);
       }
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final prefs = ref.read(sharedPrefsProvider);
+      if (prefs.getBool(navGuideSeenKey) != true) {
+        prefs.setBool(navGuideSeenKey, true);
+        showNavigationGuideSheet(context);
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _pausedAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      final pausedAt = _pausedAt;
+      _pausedAt = null;
+      if (pausedAt != null &&
+          DateTime.now().difference(pausedAt) >= const Duration(minutes: 3)) {
+        ref.read(shortsFeedProvider.notifier).refreshLatest();
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pageController.dispose();
     super.dispose();
   }
@@ -258,6 +287,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                       controller.refreshLatest();
                       _scrollToTop();
                     },
+                    onGuideTap: () => showNavigationGuideSheet(context),
                     onSettingsTap: () => context.push(RouteNames.settings),
                   ),
                 ),

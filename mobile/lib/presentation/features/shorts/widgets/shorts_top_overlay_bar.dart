@@ -12,12 +12,14 @@ class ShortsTopOverlayBar extends StatelessWidget {
     required this.onAudioTap,
     required this.onTitleTap,
     required this.onSettingsTap,
+    this.onGuideTap,
   });
 
   final bool hasStoryUnderHeader;
   final VoidCallback onAudioTap;
   final VoidCallback onTitleTap;
   final VoidCallback onSettingsTap;
+  final VoidCallback? onGuideTap;
 
   @override
   Widget build(BuildContext context) {
@@ -103,24 +105,51 @@ class ShortsTopOverlayBar extends StatelessWidget {
               ),
               Align(
                 alignment: Alignment.centerRight,
-                child: IconButton(
-                  onPressed: () {
-                    MotionCurves.tapTick();
-                    onSettingsTap();
-                  },
-                  icon: Icon(
-                    LucideIcons.settings,
-                    size: SizeConfig.r(21),
-                    color: headerInkColor,
-                    shadows: hasStoryUnderHeader
-                        ? const [
-                            Shadow(
-                              color: Color(0x77000000),
-                              blurRadius: 10,
-                            ),
-                          ]
-                        : null,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (onGuideTap != null)
+                      IconButton(
+                        tooltip: 'Navigation Guide',
+                        onPressed: () {
+                          MotionCurves.tapTick();
+                          onGuideTap!();
+                        },
+                        icon: Icon(
+                          LucideIcons.helpCircle,
+                          size: SizeConfig.r(20),
+                          color: headerInkColor,
+                          shadows: hasStoryUnderHeader
+                              ? const [
+                                  Shadow(
+                                    color: Color(0x77000000),
+                                    blurRadius: 10,
+                                  ),
+                                ]
+                              : null,
+                        ),
+                      ),
+                    IconButton(
+                      tooltip: 'Settings',
+                      onPressed: () {
+                        MotionCurves.tapTick();
+                        onSettingsTap();
+                      },
+                      icon: Icon(
+                        LucideIcons.settings,
+                        size: SizeConfig.r(21),
+                        color: headerInkColor,
+                        shadows: hasStoryUnderHeader
+                            ? const [
+                                Shadow(
+                                  color: Color(0x77000000),
+                                  blurRadius: 10,
+                                ),
+                              ]
+                            : null,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

@@ -12,6 +12,7 @@ import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/core/widgets/app_bar/primary_app_bar.dart';
 import 'package:daily_drop/core/widgets/button/primary_button.dart';
+import 'package:daily_drop/core/widgets/guide/section_guide_tip_card.dart';
 import 'package:daily_drop/core/widgets/input_field/bordered_input_field.dart';
 import 'package:daily_drop/core/widgets/keyboard_dismiss_on_tap.dart';
 import 'package:daily_drop/core/widgets/surface/surface_card.dart';
@@ -137,6 +138,16 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                           SizeConfig.relativeHeight(3.5),
                         ),
                         children: [
+                          const SectionGuideTipCard(
+                            sectionKey: 'submit',
+                            title: 'How Sharing a Story Works',
+                            tips: [
+                              'Paste any AI, engineering, or tech link — we auto-fetch its title and preview.',
+                              'Add an optional note (or use the mic) so readers know why it matters.',
+                              'Reviewed quickly before appearing on the main feed.',
+                            ],
+                          ),
+                          SizeConfig.verticalSpacer(1.8),
                           Text(
                             'LINK',
                             style: GoogleFonts.plusJakartaSans(

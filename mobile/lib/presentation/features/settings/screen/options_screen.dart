@@ -14,6 +14,8 @@ import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/core/widgets/app_bar/primary_app_bar.dart';
 import 'package:daily_drop/core/widgets/dialog/confirmation_dialog.dart';
+import 'package:daily_drop/core/widgets/guide/navigation_guide_sheet.dart';
+import 'package:daily_drop/core/widgets/guide/section_guide_tip_card.dart';
 import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/presentation/features/audio_briefing/controller/audio_controller.dart';
 import 'package:daily_drop/presentation/features/settings/widgets/options_account_card.dart';
@@ -161,6 +163,18 @@ class OptionsScreen extends ConsumerWidget {
                         onTap: () => context.push(RouteNames.onboarding),
                       ),
                       OptionsLinkItem(
+                        icon: LucideIcons.compass,
+                        title: 'Navigation Guide & Section Tips',
+                        onTap: () async {
+                          await resetAllSectionGuides(
+                            ref.read(sharedPrefsProvider),
+                          );
+                          if (context.mounted) {
+                            showNavigationGuideSheet(context);
+                          }
+                        },
+                      ),
+                      OptionsLinkItem(
                         icon: LucideIcons.share2,
                         title: 'Share Daily Drop',
                         onTap: () {
@@ -179,6 +193,38 @@ class OptionsScreen extends ConsumerWidget {
                   SizeConfig.verticalSpacer(2.7),
 
                   const OptionsSectionLabel(label: 'PRIVACY & LEGAL'),
+                  Container(
+                    margin: EdgeInsets.only(bottom: SizeConfig.h(10)),
+                    padding: EdgeInsets.all(SizeConfig.r(13)),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(SizeConfig.r(18)),
+                      border: Border.all(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          LucideIcons.shieldCheck,
+                          size: SizeConfig.r(18),
+                          color: const Color(0xFF10B981),
+                        ),
+                        SizeConfig.horizontalSpacer(2.5),
+                        Expanded(
+                          child: Text(
+                            'Your details stay private: only your display name appears on chats & submissions. Your email and 👎 feedback are never visible to other users, with zero ad trackers and 1-tap account deletion below.',
+                            style: TextStyle(
+                              fontSize: SizeConfig.sp(11.5),
+                              height: 1.45,
+                              color: palette.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   OptionsLinksSection(
                     items: [
                       OptionsLinkItem(

@@ -9,27 +9,26 @@ import {
   ArrowUp,
   CheckCircle2,
   Headphones,
+  HelpCircle,
   Lock,
   RefreshCw,
   Settings,
 } from "lucide-react";
 
+import { useAppData } from "@/components/pwa/app-data-provider";
 import { AudioBriefingPlayer } from "@/components/pwa/audio-briefing-player";
 import { DropLoader } from "@/components/pwa/drop-loader";
+import { NavigationGuideModal } from "@/components/pwa/navigation-guide-modal";
 import { ShortsNewsCard } from "@/components/pwa/shorts-news-card";
 import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import type { AudioBriefingMode } from "@/lib/audio-briefing";
-import { compareByDayAndPriority } from "@/lib/priority";
 import { applyOptimisticReactionToggle } from "@/lib/reactions";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type { DropWithMeta, ReactionEmoji } from "@/types/database";
 
 interface FeedClientProps {
-  initialDrops: DropWithMeta[];
-  initialHasMore: boolean;
-  isAuthenticated?: boolean;
-  demoMode: boolean;
+  demoMode?: boolean;
 }
 
 interface DropsPageResponse {
@@ -73,52 +72,29 @@ function getDropTimestamp(drop: DropWithMeta): number {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
-function rankDropsForSession(
-  items: DropWithMeta[],
-  seenSet: Set<string>,
-  rotateIfAllSeen: boolean
-): DropWithMeta[] {
-  const sortedByDailyPriority = [...items].sort(compareByDayAndPriority);
-  const unseen = sortedByDailyPriority.filter((item) => !seenSet.has(item.id));
-  const seen = sortedByDailyPriority.filter((item) => seenSet.has(item.id));
-
-  if (unseen.length > 0) {
-    return [...unseen, ...seen];
-  }
-
-  if (rotateIfAllSeen && seen.length > 2) {
-    // Keep P1 Lead stories pinned at the very top while rotating lower-priority stories
-    const pinnedLead = seen.filter((item) => (item.ai_priority_score ?? 0) >= 95);
-    const rotatable = seen.filter((item) => (item.ai_priority_score ?? 0) < 95);
-    if (rotatable.length <= 2) return sortedByDailyPriority;
-    const recentPoolSize = Math.min(8, rotatable.length);
-    const recentPool = rotatable.slice(0, recentPoolSize);
-    const rest = rotatable.slice(recentPoolSize);
-    const shift = 1 + Math.floor(Math.random() * (recentPool.length - 1));
-    const rotated = [...recentPool.slice(shift), ...recentPool.slice(0, shift)];
-    return [...pinnedLead, ...rotated, ...rest];
-  }
-
-  return sortedByDailyPriority;
-}
-
-export function FeedClient({
-  initialDrops,
-  initialHasMore,
-  isAuthenticated = false,
-  demoMode,
-}: FeedClientProps) {
+export function FeedClient({ demoMode = false }: FeedClientProps) {
   const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
-  const isSignedIn =
-    sessionStatus === "authenticated" ||
-    (sessionStatus === "loading" && isAuthenticated);
+  const isSignedIn = sessionStatus === "authenticated";
   const { preferences } = usePreferences();
   const isLight = preferences.theme === "light";
   const isAmoled = preferences.theme === "amoled";
 
-  const [drops, setDrops] = useState<DropWithMeta[]>(initialDrops);
-  const [hasMore, setHasMore] = useState(initialHasMore);
+  const {
+    drops,
+    setDrops,
+    hasMore,
+    setHasMore,
+    nextOffset,
+    setNextOffset,
+    feedLoaded,
+    feedLoading,
+    feedScrollTop,
+    setFeedScrollTop,
+    resumeVersion,
+    ensureFeedLoaded,
+  } = useAppData();
+
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -128,19 +104,52 @@ export function FeedClient({
   const [singleDropId, setSingleDropId] = useState<string | undefined>(undefined);
   const [autoPlaySignal, setAutoPlaySignal] = useState(0);
   const [signInPromptOpen, setSignInPromptOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const deckRef = useRef<HTMLDivElement | null>(null);
-  const nextOffsetRef = useRef<number>(initialDrops.length);
+  const nextOffsetRef = useRef<number>(nextOffset);
   const loadingMoreRef = useRef<boolean>(false);
   const seenIdsRef = useRef<string[]>([]);
 
-  // Apply unseen-first newest ranking on client mount so every open surfaces fresh news
   useEffect(() => {
-    const storedSeen = readSeenIds();
-    seenIdsRef.current = storedSeen;
-    const seenSet = new Set(storedSeen);
-    setDrops((prev) => rankDropsForSession(prev, seenSet, true));
+    nextOffsetRef.current = nextOffset;
+  }, [nextOffset]);
+
+  // Show the quick navigation guide once for first-time visitors
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("dd_nav_guide_seen_v1") !== "1") {
+        setGuideOpen(true);
+      }
+    } catch {
+      // Ignore storage errors
+    }
   }, []);
+
+  const closeGuide = () => {
+    setGuideOpen(false);
+    try {
+      window.localStorage.setItem("dd_nav_guide_seen_v1", "1");
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  // Load feed into persistent AppDataProvider once (or silently refresh if stale — never blanks on tab switch)
+  useEffect(() => {
+    seenIdsRef.current = readSeenIds();
+    void ensureFeedLoaded({
+      limit: isSignedIn ? 12 : FREE_GUEST_LIMIT,
+    });
+  }, [ensureFeedLoaded, isSignedIn]);
+
+  // Restore exact vertical card position when returning from Saved, Activity, or Drop detail
+  useEffect(() => {
+    const el = deckRef.current;
+    if (el && drops.length > 0 && feedScrollTop > 0 && el.scrollTop === 0) {
+      el.scrollTop = feedScrollTop;
+    }
+  }, [drops.length, feedScrollTop]);
 
   // Mark stories as seen as the user reads/swipes past them
   useEffect(() => {
@@ -174,29 +183,16 @@ export function FeedClient({
     return () => observer.disconnect();
   }, [drops]);
 
-  const fetchLatest = useCallback(async (scrollTop = false, rotate = false) => {
-    const response = await fetch(`/api/drops?limit=20&offset=0`, {
-      cache: "no-store",
-    });
-    if (!response.ok) return;
-    const data = (await response.json()) as DropsPageResponse;
-    const seenSet = new Set(seenIdsRef.current);
-    setDrops(rankDropsForSession(data.drops, seenSet, rotate));
-    setHasMore(data.hasMore);
-    nextOffsetRef.current = data.nextOffset;
-    if (scrollTop) {
-      deckRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  }, []);
-
   const loadMoreDrops = useCallback(async () => {
     if (!isSignedIn || loadingMoreRef.current || !hasMore) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
     try {
       const response = await fetch(
         `/api/drops?limit=${PAGE_SIZE}&offset=${nextOffsetRef.current}`,
-        { cache: "no-store" }
+        { cache: "no-store", signal: controller.signal }
       );
       if (!response.ok) return;
       const data = (await response.json()) as DropsPageResponse;
@@ -209,69 +205,52 @@ export function FeedClient({
         return [...prev, ...uniqueNext];
       });
       setHasMore(data.hasMore);
-      nextOffsetRef.current = data.nextOffset;
+      setNextOffset(data.nextOffset);
+    } catch {
+      // Ignore abort/timeout on background switch
     } finally {
+      clearTimeout(timer);
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [hasMore, isSignedIn]);
+  }, [hasMore, isSignedIn, setDrops, setHasMore, setNextOffset]);
 
   const handleDeckScroll = useCallback(() => {
     const el = deckRef.current;
-    if (!el || !hasMore || loadingMoreRef.current) return;
+    if (!el) return;
+    setFeedScrollTop(el.scrollTop);
+    if (!hasMore || loadingMoreRef.current) return;
     const cardHeight = el.clientHeight || 600;
     const remainingPx = el.scrollHeight - el.scrollTop - cardHeight;
     if (remainingPx <= cardHeight * 1.6) {
       void loadMoreDrops();
     }
-  }, [hasMore, loadMoreDrops]);
+  }, [hasMore, loadMoreDrops, setFeedScrollTop]);
 
-  // Realtime sync for new drops and reactions
+  // Realtime sync for new drops and reactions (cleanly reconnects after background resume)
   useEffect(() => {
     if (demoMode) return;
     const supabase = createBrowserSupabaseClient();
     if (!supabase) return;
 
-    const refreshWindow = async () => {
-      const count = Math.min(30, Math.max(20, nextOffsetRef.current));
-      const response = await fetch(`/api/drops?limit=${count}&offset=0`, {
-        cache: "no-store",
-      });
-      if (!response.ok) return;
-      const data = (await response.json()) as DropsPageResponse;
-      setDrops((prev) => {
-        const byId = new Map(data.drops.map((d) => [d.id, d]));
-        const updatedExisting = prev
-          .map((item) => byId.get(item.id))
-          .filter((item): item is DropWithMeta => Boolean(item));
-        const existingIds = new Set(updatedExisting.map((item) => item.id));
-        const brandNew = data.drops
-          .filter((item) => !existingIds.has(item.id))
-          .sort((a, b) => getDropTimestamp(b) - getDropTimestamp(a));
-        return [...brandNew, ...updatedExisting];
-      });
-      setHasMore(data.hasMore);
-      nextOffsetRef.current = data.nextOffset;
-    };
-
     const channel = supabase
-      .channel("daily-drop-feed")
+      .channel(`daily-drop-feed-${resumeVersion}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "drops" },
-        () => void refreshWindow()
+        () => void ensureFeedLoaded({ force: false })
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "reactions" },
-        () => void refreshWindow()
+        () => void ensureFeedLoaded({ force: true, rotateIfAllSeen: false })
       )
       .subscribe();
 
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [demoMode]);
+  }, [demoMode, ensureFeedLoaded, resumeVersion]);
 
   const handleToggleReaction = async (dropId: string, emoji: ReactionEmoji) => {
     if (sessionStatus !== "loading" && !session?.user) {
@@ -317,7 +296,9 @@ export function FeedClient({
     if (refreshing) return;
     setRefreshing(true);
     try {
-      await fetchLatest(true, true);
+      await ensureFeedLoaded({ force: true, rotateIfAllSeen: true, limit: 20 });
+      setFeedScrollTop(0);
+      deckRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setRefreshing(false);
     }
@@ -383,19 +364,47 @@ export function FeedClient({
           )}
         </button>
 
-        <Link
-          href="/settings"
-          prefetch
-          aria-label="Settings"
-          title="Settings"
-          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur-md transition hover:bg-black/50 active:scale-95"
-        >
-          <Settings className="h-[18px] w-[18px] stroke-[2]" />
-        </Link>
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            aria-label="Navigation Guide"
+            title="Navigation Guide"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur-md transition hover:bg-black/50 active:scale-95"
+          >
+            <HelpCircle className="h-[18px] w-[18px] stroke-[2]" />
+          </button>
+
+          <Link
+            href="/settings"
+            prefetch
+            aria-label="Settings"
+            title="Settings"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur-md transition hover:bg-black/50 active:scale-95"
+          >
+            <Settings className="h-[18px] w-[18px] stroke-[2]" />
+          </Link>
+        </div>
       </header>
 
       {/* Full-bleed snap-scroll Shorts deck */}
-      {drops.length === 0 ? (
+      {drops.length === 0 && (feedLoading || !feedLoaded) ? (
+        <div
+          className={`flex flex-1 flex-col items-center justify-center px-6 text-center ${
+            isLight
+              ? "bg-white text-slate-900"
+              : isAmoled
+              ? "bg-black text-slate-100"
+              : "bg-[#0B1120] text-slate-100"
+          }`}
+        >
+          <DropLoader
+            compact
+            label="Brewing today's tech drops..."
+            sublabel="Your feed stays cached as you switch tabs"
+          />
+        </div>
+      ) : drops.length === 0 ? (
         <div
           className={`flex flex-1 flex-col items-center justify-center px-6 text-center ${
             isLight
@@ -588,6 +597,8 @@ export function FeedClient({
         onClose={() => setSignInPromptOpen(false)}
         callbackPath="/"
       />
+
+      <NavigationGuideModal open={guideOpen} onClose={closeGuide} />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import 'package:daily_drop/core/constants/route_names.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/core/widgets/app_bar/primary_app_bar.dart';
+import 'package:daily_drop/core/widgets/guide/section_guide_tip_card.dart';
 import 'package:daily_drop/core/widgets/keyboard_dismiss_on_tap.dart';
 import 'package:daily_drop/core/widgets/sign_in_prompt_dialog.dart';
 import 'package:daily_drop/data/providers/app_providers.dart';
@@ -170,6 +171,22 @@ class _SavedDropsScreenState extends ConsumerState<SavedDropsScreen> {
                       ),
                     ),
                 ],
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  SizeConfig.relativeWidth(4.8),
+                  SizeConfig.relativeHeight(0.8),
+                  SizeConfig.relativeWidth(4.8),
+                  0,
+                ),
+                child: const SectionGuideTipCard(
+                  sectionKey: 'saved',
+                  title: 'How Saved Vault Works',
+                  tips: [
+                    'Tap the bookmark icon on any short to keep it here for offline reading.',
+                    'Search by keyword or filter by source, then tap Listen or Read anytime.',
+                  ],
+                ),
               ),
               Expanded(
                 child: saved.isEmpty

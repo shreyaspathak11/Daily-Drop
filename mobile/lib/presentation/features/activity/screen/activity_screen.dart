@@ -10,8 +10,8 @@ import 'package:daily_drop/core/constants/route_names.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/core/widgets/app_bar/primary_app_bar.dart';
-import 'package:daily_drop/data/providers/app_providers.dart';
-import 'package:daily_drop/domain/entities/drop_entity.dart';
+import 'package:daily_drop/core/widgets/guide/section_guide_tip_card.dart';
+import 'package:daily_drop/presentation/features/activity/controller/activity_controller.dart';
 import 'package:daily_drop/presentation/features/activity/widgets/activity_event_card.dart';
 import 'package:daily_drop/presentation/features/activity/widgets/activity_pulse_banner.dart';
 
@@ -23,38 +23,19 @@ class ActivityScreen extends ConsumerStatefulWidget {
 }
 
 class _ActivityScreenState extends ConsumerState<ActivityScreen> {
-  List<ActivityItem> _events = const [];
-  int _activeToday = 0;
-  int _memberCount = 0;
-  bool _loading = true;
-
   @override
   void initState() {
     super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final (events, active, total) =
-          await ref.read(communityRepositoryProvider).fetchActivityFeed();
-      if (mounted) {
-        setState(() {
-          _events = events;
-          _activeToday = active;
-          _memberCount = total;
-          _loading = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
-    }
+    Future.microtask(
+      () => ref.read(activityFeedProvider.notifier).loadIfNeeded(),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final activity = ref.watch(activityFeedProvider);
+    final controller = ref.read(activityFeedProvider.notifier);
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -65,7 +46,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
               title: 'Community Activity',
               actions: [
                 IconButton(
-                  onPressed: _load,
+                  onPressed: () => controller.loadIfNeeded(force: true),
                   icon: Icon(
                     LucideIcons.refreshCw,
                     size: SizeConfig.r(16),
@@ -75,18 +56,34 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
               ],
             ),
             ActivityPulseBanner(
-              activeToday: _activeToday,
-              memberCount: _memberCount,
+              activeToday: activity.activeToday,
+              memberCount: activity.memberCount,
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                SizeConfig.relativeWidth(4.8),
+                0,
+                SizeConfig.relativeWidth(4.8),
+                SizeConfig.relativeHeight(1.0),
+              ),
+              child: const SectionGuideTipCard(
+                sectionKey: 'activity',
+                title: 'How Community Activity Works',
+                tips: [
+                  'Follow live reactions and Squad Chat discussions across today\'s stories.',
+                  'Tap any event to jump into that story. Your email and 👎 signals stay private.',
+                ],
+              ),
             ),
             Expanded(
-              child: _loading
+              child: activity.isLoading && activity.events.isEmpty
                   ? const Center(
                       child: DropLoader(
                         compact: true,
                         label: 'Loading community pulse...',
                       ),
                     )
-                  : _events.isEmpty
+                  : activity.events.isEmpty
                       ? Center(
                           child: Padding(
                             padding: EdgeInsets.symmetric(
@@ -103,7 +100,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                           ),
                         )
                       : RefreshIndicator(
-                          onRefresh: _load,
+                          onRefresh: () => controller.loadIfNeeded(force: true),
                           child: ListView.separated(
                             physics: const AlwaysScrollableScrollPhysics(
                               parent: BouncingScrollPhysics(),
@@ -114,11 +111,11 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                               SizeConfig.relativeWidth(4.8),
                               SizeConfig.relativeHeight(3.0),
                             ),
-                            itemCount: _events.length,
+                            itemCount: activity.events.length,
                             separatorBuilder: (_, __) =>
                                 SizeConfig.verticalSpacer(1.2),
                             itemBuilder: (context, index) {
-                              final item = _events[index];
+                              final item = activity.events[index];
                               return ActivityEventCard(
                                 item: item,
                                 onTap: () {

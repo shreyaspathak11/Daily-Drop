@@ -158,8 +158,8 @@ class CommunityRepositoryImpl implements CommunityRepository {
           .order('created_at', ascending: false)
           .limit(15),
       _remote.client
-          .from('profiles')
-          .select('id, email, display_name, avatar_url, role'),
+          .from('public_profiles')
+          .select('id, display_name, avatar_url'),
       _remote.client.from('drops').select('id, title'),
     ]);
 

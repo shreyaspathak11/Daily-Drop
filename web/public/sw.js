@@ -1,5 +1,6 @@
-const CACHE_NAME = "daily-drop-shell-v2";
+const CACHE_NAME = "daily-drop-shell-v3";
 const SHELL_ASSETS = ["/manifest.json", "/logo.png", "/icon-192.png"];
+const NAV_TIMEOUT_MS = 5000;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -26,26 +27,74 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Required by Chrome/Android for PWA installability: network-first with cache fallback
+function fetchWithTimeout(request, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error("SW_FETCH_TIMEOUT"));
+    }, timeoutMs);
+
+    fetch(request, { signal: controller.signal })
+      .then((response) => {
+        clearTimeout(timer);
+        resolve(response);
+      })
+      .catch((error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+  });
+}
+
+// Keep PWA installable while never hanging on stale mobile sockets or blocking Next.js RSC navigations
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return;
 
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response && response.status === 200 && response.type === "basic") {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => undefined);
-        }
-        return response;
+  // Never intercept API calls or Next.js App Router RSC payload requests
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.searchParams.has("_rsc") ||
+    request.headers.get("RSC") === "1"
+  ) {
+    return;
+  }
+
+  // Cache-first for static immutable Next bundles & PWA icons
+  if (
+    url.pathname.startsWith("/_next/static/") ||
+    SHELL_ASSETS.includes(url.pathname)
+  ) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response && response.status === 200 && response.type === "basic") {
+            const clone = response.clone();
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(request, clone))
+              .catch(() => undefined);
+          }
+          return response;
+        });
       })
-      .catch(() => caches.match(request).then((cached) => cached || Response.error()))
-  );
+    );
+    return;
+  }
+
+  // Navigation requests: fast timeout so resuming from background never freezes on a dead socket
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetchWithTimeout(request, NAV_TIMEOUT_MS).catch(() =>
+        caches.match(request).then((cached) => cached || fetch(request))
+      )
+    );
+  }
 });
 
 self.addEventListener("push", (event) => {

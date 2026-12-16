@@ -9,6 +9,7 @@ import {
   Bookmark,
   Check,
   ChevronRight,
+  Compass,
   MessageSquare,
   Moon,
   Share2,
@@ -21,6 +22,8 @@ import {
 } from "lucide-react";
 
 import { InstallAppSettingsRow } from "@/components/pwa/install-app-prompt";
+import { NavigationGuideModal } from "@/components/pwa/navigation-guide-modal";
+import { resetAllNavigationGuides } from "@/components/pwa/section-guide-tip";
 import {
   usePreferences,
   type AppTheme,
@@ -89,6 +92,7 @@ export function OptionsClient(_props: OptionsClientProps) {
   const { data: session } = useSession();
   const { preferences, updatePreferences } = usePreferences();
   const [sharedCopied, setSharedCopied] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const sessionEmail = session?.user?.email?.toLowerCase() ?? null;
   const profile = sessionEmail
@@ -471,6 +475,23 @@ export function OptionsClient(_props: OptionsClientProps) {
               )}
             </button>
 
+            <button
+              type="button"
+              onClick={() => {
+                resetAllNavigationGuides();
+                setGuideOpen(true);
+              }}
+              className={`flex w-full items-center justify-between border-b px-4 py-3.5 text-left transition ${dividerColor} ${
+                isLight ? "hover:bg-slate-50" : "hover:bg-white/[0.03]"
+              }`}
+            >
+              <span className="flex items-center gap-3.5 text-sm font-semibold">
+                <Compass className={`h-[18px] w-[18px] ${subTextColor}`} />
+                Navigation Guide &amp; Section Tips
+              </span>
+              <ChevronRight className={`h-4 w-4 ${subTextColor}`} />
+            </button>
+
             <Link
               href="/feedback"
               className={`flex items-center justify-between px-4 py-3.5 transition ${
@@ -489,6 +510,25 @@ export function OptionsClient(_props: OptionsClientProps) {
         {/* PRIVACY & LEGAL */}
         <section>
           <SectionLabel label="PRIVACY & LEGAL" isLight={isLight} />
+          <div
+            className={`mb-2.5 flex items-start gap-2.5 rounded-[20px] border p-3.5 ${
+              isLight
+                ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
+                : "border-emerald-400/25 bg-emerald-500/10 text-emerald-100"
+            }`}
+          >
+            <ShieldCheck
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                isLight ? "text-emerald-600" : "text-emerald-300"
+              }`}
+            />
+            <p className="text-[11.5px] leading-relaxed">
+              <strong>Your details stay private:</strong> Only your display name
+              shows on comments &amp; submissions. Your email address and 👎
+              signals are never shared with other users or third-party ad
+              networks, and you can delete your account anytime below.
+            </p>
+          </div>
           <div className={`overflow-hidden rounded-[20px] border ${cardBg}`}>
             <Link
               href="/privacy"
@@ -534,6 +574,11 @@ export function OptionsClient(_props: OptionsClientProps) {
           </p>
         </footer>
       </div>
+
+      <NavigationGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+      />
     </div>
   );
 }
