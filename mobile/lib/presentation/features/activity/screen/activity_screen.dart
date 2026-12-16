@@ -13,7 +13,6 @@ import 'package:daily_drop/core/widgets/app_bar/primary_app_bar.dart';
 import 'package:daily_drop/core/widgets/guide/section_guide_tip_card.dart';
 import 'package:daily_drop/presentation/features/activity/controller/activity_controller.dart';
 import 'package:daily_drop/presentation/features/activity/widgets/activity_event_card.dart';
-import 'package:daily_drop/presentation/features/activity/widgets/activity_pulse_banner.dart';
 
 class ActivityScreen extends ConsumerStatefulWidget {
   const ActivityScreen({super.key});
@@ -43,7 +42,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
         child: Column(
           children: [
             PrimaryAppBar(
-              title: 'Community Activity',
+              title: 'Activity',
               actions: [
                 IconButton(
                   onPressed: () => controller.loadIfNeeded(force: true),
@@ -55,23 +54,19 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                 ),
               ],
             ),
-            ActivityPulseBanner(
-              activeToday: activity.activeToday,
-              memberCount: activity.memberCount,
-            ),
             Padding(
               padding: EdgeInsets.fromLTRB(
                 SizeConfig.relativeWidth(4.8),
-                0,
+                SizeConfig.relativeHeight(0.6),
                 SizeConfig.relativeWidth(4.8),
                 SizeConfig.relativeHeight(1.0),
               ),
               child: const SectionGuideTipCard(
                 sectionKey: 'activity',
-                title: 'How Community Activity Works',
+                title: 'How Activity Works',
                 tips: [
-                  'Follow live reactions and Squad Chat discussions across today\'s stories.',
-                  'Tap any event to jump into that story. Your email and 👎 signals stay private.',
+                  'See trending likes and Squad Chat discussions anonymously.',
+                  'Tap any item to jump straight into that story. Manage Drop Alerts in Settings.',
                 ],
               ),
             ),

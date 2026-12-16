@@ -93,6 +93,8 @@ export function OptionsClient(_props: OptionsClientProps) {
   const { preferences, updatePreferences } = usePreferences();
   const [sharedCopied, setSharedCopied] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [pushStatus, setPushStatus] = useState<string | null>(null);
+  const [subscribingPush, setSubscribingPush] = useState(false);
 
   const sessionEmail = session?.user?.email?.toLowerCase() ?? null;
   const profile = sessionEmail
@@ -123,18 +125,71 @@ export function OptionsClient(_props: OptionsClientProps) {
   const subTextColor = isLight ? "text-slate-500" : "text-slate-400";
   const accentText = isLight ? "text-blue-600" : "text-sky-400";
 
+  const urlBase64ToUint8Array = (base64String: string): Uint8Array => {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding)
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; i += 1) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  };
+
   const handleToggleNotifications = async () => {
     const next = !preferences.notificationsEnabled;
-    if (next && typeof window !== "undefined" && "Notification" in window) {
-      if (Notification.permission === "default") {
-        try {
-          await Notification.requestPermission();
-        } catch {
-          // Ignore browser permission errors
+    setPushStatus(null);
+
+    if (!next) {
+      updatePreferences({ notificationsEnabled: false });
+      return;
+    }
+
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setPushStatus("Notifications are not supported in this browser.");
+      return;
+    }
+
+    setSubscribingPush(true);
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setPushStatus("Notification permission was denied.");
+        return;
+      }
+
+      const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
+      if (
+        "serviceWorker" in navigator &&
+        "PushManager" in window &&
+        vapidKey &&
+        !vapidKey.includes("your-vapid")
+      ) {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidKey) as BufferSource,
+        });
+        const response = await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(subscription.toJSON()),
+        });
+        if (!response.ok) {
+          setPushStatus("Could not register push alerts. Try again.");
+          return;
         }
       }
+
+      updatePreferences({ notificationsEnabled: true });
+      setPushStatus("Drop Alerts enabled!");
+    } catch {
+      setPushStatus("Could not enable Drop Alerts right now.");
+    } finally {
+      setSubscribingPush(false);
     }
-    updatePreferences({ notificationsEnabled: next });
   };
 
   const handleShareApp = async () => {
@@ -395,15 +450,22 @@ export function OptionsClient(_props: OptionsClientProps) {
           >
             <div className="flex items-center gap-3.5">
               <Bell className={`h-[18px] w-[18px] ${subTextColor}`} />
-              <span className="text-sm font-semibold">New Story Alerts</span>
+              <div>
+                <span className="block text-sm font-semibold">Drop Alerts</span>
+                <span className={`block text-[11px] ${subTextColor}`}>
+                  Get notified when new tech stories drop
+                </span>
+              </div>
             </div>
 
             <button
               type="button"
               role="switch"
+              disabled={subscribingPush}
               aria-checked={preferences.notificationsEnabled}
+              aria-label="Enable Drop Alerts"
               onClick={() => void handleToggleNotifications()}
-              className={`relative h-6 w-11 rounded-full transition-colors ${
+              className={`relative h-6 w-11 rounded-full transition-colors disabled:opacity-50 ${
                 preferences.notificationsEnabled
                   ? isLight
                     ? "bg-blue-600"
@@ -420,6 +482,17 @@ export function OptionsClient(_props: OptionsClientProps) {
               />
             </button>
           </div>
+          {pushStatus && (
+            <p
+              className={`mt-2 rounded-xl border px-3 py-1.5 text-[11px] font-medium ${
+                isLight
+                  ? "border-blue-200 bg-blue-50 text-blue-700"
+                  : "border-cyan-400/20 bg-cyan-500/10 text-cyan-200"
+              }`}
+            >
+              {pushStatus}
+            </p>
+          )}
         </section>
 
         {/* APP & COMMUNITY */}
@@ -510,25 +583,6 @@ export function OptionsClient(_props: OptionsClientProps) {
         {/* PRIVACY & LEGAL */}
         <section>
           <SectionLabel label="PRIVACY & LEGAL" isLight={isLight} />
-          <div
-            className={`mb-2.5 flex items-start gap-2.5 rounded-[20px] border p-3.5 ${
-              isLight
-                ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
-                : "border-emerald-400/25 bg-emerald-500/10 text-emerald-100"
-            }`}
-          >
-            <ShieldCheck
-              className={`mt-0.5 h-4 w-4 shrink-0 ${
-                isLight ? "text-emerald-600" : "text-emerald-300"
-              }`}
-            />
-            <p className="text-[11.5px] leading-relaxed">
-              <strong>Your details stay private:</strong> Only your display name
-              shows on comments &amp; submissions. Your email address and 👎
-              signals are never shared with other users or third-party ad
-              networks, and you can delete your account anytime below.
-            </p>
-          </div>
           <div className={`overflow-hidden rounded-[20px] border ${cardBg}`}>
             <Link
               href="/privacy"

@@ -149,29 +149,24 @@ class CommunityRepositoryImpl implements CommunityRepository {
     final results = await Future.wait([
       _remote.client
           .from('comments')
-          .select('id, drop_id, user_id, content, created_at')
+          .select('id, drop_id, created_at')
           .order('created_at', ascending: false)
           .limit(15),
       _remote.client
           .from('reactions')
-          .select('id, drop_id, user_id, emoji, created_at')
+          .select('id, drop_id, emoji, created_at')
           .order('created_at', ascending: false)
-          .limit(15),
+          .limit(20),
       _remote.client
-          .from('public_profiles')
-          .select('id, display_name, avatar_url'),
-      _remote.client.from('drops').select('id, title'),
+          .from('drops')
+          .select('id, title')
+          .eq('status', 'published'),
     ]);
 
     final comments = List<Map<String, dynamic>>.from(results[0] as List);
     final reactions = List<Map<String, dynamic>>.from(results[1] as List);
-    final profiles = List<Map<String, dynamic>>.from(results[2] as List);
-    final drops = List<Map<String, dynamic>>.from(results[3] as List);
+    final drops = List<Map<String, dynamic>>.from(results[2] as List);
 
-    final profileNames = {
-      for (final p in profiles)
-        p['id'].toString(): (p['display_name']?.toString() ?? 'Member'),
-    };
     final dropTitles = {
       for (final d in drops)
         d['id'].toString(): (d['title']?.toString() ?? 'a story'),
@@ -179,25 +174,26 @@ class CommunityRepositoryImpl implements CommunityRepository {
 
     final events = <ActivityItem>[
       for (final c in comments)
-        ActivityItem(
-          id: 'c-${c['id']}',
-          type: 'comment',
-          actorName: profileNames[c['user_id']?.toString()] ?? 'Member',
-          detail:
-              'commented on "${dropTitles[c['drop_id']?.toString()] ?? 'a story'}": "${c['content']}"',
-          dropId: c['drop_id'].toString(),
-          createdAt: DateTime.tryParse(c['created_at']?.toString() ?? '') ??
-              DateTime.now().toUtc(),
-        ),
+        if (dropTitles.containsKey(c['drop_id']?.toString()))
+          ActivityItem(
+            id: 'c-${c['id']}',
+            type: 'comment',
+            actorName: 'Someone',
+            detail:
+                'Someone commented on "${dropTitles[c['drop_id']?.toString()]}"',
+            dropId: c['drop_id'].toString(),
+            createdAt: DateTime.tryParse(c['created_at']?.toString() ?? '') ??
+                DateTime.now().toUtc(),
+          ),
       for (final r in reactions)
-        if ((r['emoji']?.toString() ?? '') != '👎')
+        if ((r['emoji']?.toString() ?? '') != '👎' &&
+            dropTitles.containsKey(r['drop_id']?.toString()))
           ActivityItem(
             id: 'r-${r['id']}',
             type: 'reaction',
             emoji: r['emoji']?.toString() ?? '👍',
-            actorName: profileNames[r['user_id']?.toString()] ?? 'Member',
-            detail:
-                'marked ${ReactionSummary(emoji: r['emoji']?.toString() ?? '👍', count: 0, reactedByMe: false).label} (${r['emoji'] ?? '👍'}) on "${dropTitles[r['drop_id']?.toString()] ?? 'a story'}"',
+            actorName: 'Someone',
+            detail: 'Someone liked "${dropTitles[r['drop_id']?.toString()]}"',
             dropId: r['drop_id'].toString(),
             createdAt: DateTime.tryParse(r['created_at']?.toString() ?? '') ??
                 DateTime.now().toUtc(),
@@ -206,13 +202,6 @@ class CommunityRepositoryImpl implements CommunityRepository {
 
     events.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-    final cutoff = DateTime.now().toUtc().subtract(const Duration(hours: 24));
-    final activeActors = events
-        .where((e) => e.createdAt.isAfter(cutoff))
-        .map((e) => e.actorName)
-        .toSet()
-        .length;
-
-    return (events.take(25).toList(), activeActors, profiles.length);
+    return (events.take(25).toList(), 0, 0);
   }
 }

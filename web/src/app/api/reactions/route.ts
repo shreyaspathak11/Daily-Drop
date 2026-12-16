@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { notifyAdminByEmail } from "@/lib/notifications/admin-email";
-import { isNegativeReaction, REACTION_METADATA } from "@/lib/reactions";
 import { toggleReaction } from "@/lib/services/community-service";
-import { getDropDetail } from "@/lib/services/drops-service";
 import { getActiveProfile } from "@/lib/session";
 import { REACTION_EMOJIS, type ReactionEmoji } from "@/types/database";
 
@@ -27,23 +24,6 @@ export async function POST(request: Request) {
       profile?.id ?? null,
       body.emoji
     );
-
-    const toggled = reactions.find((r) => r.emoji === body.emoji);
-    if (toggled?.reactedByMe && !isNegativeReaction(body.emoji)) {
-      const meta = REACTION_METADATA[body.emoji];
-      void (async () => {
-        const detail = await getDropDetail(body.dropId!, profile?.id ?? null).catch(() => null);
-        await notifyAdminByEmail({
-          kind: "reaction",
-          actorName: profile?.display_name || "Community Member",
-          actorEmail: profile?.email ?? null,
-          headline: detail?.drop.title || "Daily Drop Reaction",
-          details: `Marked "${meta.label}" (${body.emoji}) on "${detail?.drop.title || "a short"}".`,
-          sourceUrl: detail?.drop.url ?? null,
-          actionPath: `/drop/${body.dropId}`,
-        });
-      })();
-    }
 
     return NextResponse.json({ reactions });
   } catch (error) {

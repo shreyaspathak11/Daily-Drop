@@ -43,6 +43,13 @@ export default function PrivacyPolicyPage() {
             and web application. This Privacy Policy explains what data we collect, how we use it,
             and how you can control or delete your information.
           </p>
+          <div className="mt-4 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm leading-relaxed text-emerald-100">
+            <strong className="text-white">Your Privacy in Plain English:</strong>{" "}
+            Your email address and private 👎 feedback are never visible to other users.
+            Community activity hides personal names (&ldquo;Someone liked…&rdquo;), we run
+            zero ads or third-party ad trackers, we never sell your data, and you can
+            permanently delete your account anytime in Settings.
+          </div>
         </header>
 
         <section className="space-y-2.5">

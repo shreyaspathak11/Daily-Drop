@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 
 import { SectionGuideTip } from "@/components/pwa/section-guide-tip";
-import { VoiceDictateButton } from "@/components/pwa/voice-dictate-button";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import type { OgPreview } from "@/types/database";
 
@@ -21,7 +20,6 @@ export function SubmitDropClient() {
   const isLight = preferences.theme === "light";
 
   const [url, setUrl] = useState("");
-  const [squadNote, setSquadNote] = useState("");
   const [notifyInstantly, setNotifyInstantly] = useState(false);
   const [preview, setPreview] = useState<OgPreview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -75,7 +73,6 @@ export function SubmitDropClient() {
         body: JSON.stringify({
           url: trimmed,
           title: preview?.title,
-          squadNote,
           notifyInstantly,
           ogImageUrl: preview?.image ?? null,
         }),
@@ -97,7 +94,6 @@ export function SubmitDropClient() {
       const data = (await response.json()) as { drop: { title: string } };
       setSubmittedTitle(data.drop.title);
       setUrl("");
-      setSquadNote("");
       setPreview(null);
     } finally {
       setSubmitting(false);
@@ -141,7 +137,6 @@ export function SubmitDropClient() {
         title="How Sharing a Link Works"
         tips={[
           "Paste any AI, engineering, or tech article URL — we automatically fetch the title & summary.",
-          "Add an optional Squad Note (or dictate by voice) so readers know why it matters.",
           "Submissions are reviewed quickly before appearing on the main feed.",
         ]}
       />
@@ -285,38 +280,6 @@ export function SubmitDropClient() {
               ) : null}
             </div>
           )}
-
-          {/* Squad Note */}
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <label
-                htmlFor="squad-note"
-                className={`block text-sm font-medium ${
-                  isLight ? "text-slate-800" : "text-slate-200"
-                }`}
-              >
-                Why is this story worth sharing?
-              </label>
-              <VoiceDictateButton
-                variant="pill"
-                onTranscript={(spoken) =>
-                  setSquadNote((prev) => (prev ? `${prev} ${spoken}` : spoken))
-                }
-              />
-            </div>
-            <textarea
-              id="squad-note"
-              rows={4}
-              value={squadNote}
-              onChange={(e) => setSquadNote(e.target.value)}
-              placeholder="Add a quick note on why tech readers should see this..."
-              className={`w-full resize-none rounded-xl border px-4 py-3 text-sm leading-relaxed focus:outline-none ${
-                isLight
-                  ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-blue-500"
-                  : "border-white/10 bg-[#131C31] text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/60"
-              }`}
-            />
-          </div>
 
           {/* Instant Notify Toggle */}
           <div

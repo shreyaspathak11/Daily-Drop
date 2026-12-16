@@ -370,6 +370,25 @@ export function LoginClient({
               <Zap className="h-4 w-4 text-amber-500" />
               <span>Skip for now</span>
             </button>
+
+            <p
+              className={`mt-5 text-center text-[11.5px] ${
+                isLight ? "text-slate-500" : "text-slate-400"
+              }`}
+            >
+              By continuing, you agree to our{" "}
+              <Link
+                href="/privacy"
+                className={`font-semibold underline underline-offset-2 ${
+                  isLight
+                    ? "text-indigo-600 hover:text-indigo-700"
+                    : "text-cyan-300 hover:text-cyan-200"
+                }`}
+              >
+                Privacy Policy
+              </Link>
+              .
+            </p>
           </div>
         )}
       </div>

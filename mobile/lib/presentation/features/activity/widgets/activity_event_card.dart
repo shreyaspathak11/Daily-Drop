@@ -50,36 +50,23 @@ class ActivityEventCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          item.actorName,
-                          style: GoogleFonts.spaceGrotesk(
-                            fontSize: SizeConfig.sp(13.5),
-                            fontWeight: FontWeight.w700,
-                            color: palette.textPrimary,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        item.relativeTime,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: SizeConfig.sp(10.5),
-                          color: palette.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizeConfig.verticalSpacer(0.5),
                   Text(
                     item.detail,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: SizeConfig.sp(13),
+                      fontWeight: FontWeight.w600,
                       height: 1.4,
-                      color: palette.textSecondary,
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                  SizeConfig.verticalSpacer(0.5),
+                  Text(
+                    item.relativeTime,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: SizeConfig.sp(10.5),
+                      color: palette.textMuted,
                     ),
                   ),
                 ],

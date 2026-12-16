@@ -16,7 +16,6 @@ import 'package:daily_drop/core/widgets/guide/section_guide_tip_card.dart';
 import 'package:daily_drop/core/widgets/input_field/bordered_input_field.dart';
 import 'package:daily_drop/core/widgets/keyboard_dismiss_on_tap.dart';
 import 'package:daily_drop/core/widgets/surface/surface_card.dart';
-import 'package:daily_drop/core/widgets/voice_dictate_button.dart';
 import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/domain/entities/drop_entity.dart';
 import 'package:daily_drop/presentation/features/contribute/widgets/submit_link_preview_card.dart';
@@ -31,7 +30,6 @@ class SubmitStoryScreen extends ConsumerStatefulWidget {
 
 class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
   final TextEditingController _urlController = TextEditingController();
-  final TextEditingController _noteController = TextEditingController();
 
   Timer? _debounce;
   OgPreviewData? _preview;
@@ -45,7 +43,6 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
   void dispose() {
     _debounce?.cancel();
     _urlController.dispose();
-    _noteController.dispose();
     super.dispose();
   }
 
@@ -98,7 +95,6 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
       final title = await ref.read(communityRepositoryProvider).submitStory(
             url: url,
             title: _preview?.title,
-            squadNote: _noteController.text.trim(),
             notifyInstantly: _notifyInstantly,
             ogImageUrl: _preview?.image,
           );
@@ -143,7 +139,6 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                             title: 'How Sharing a Story Works',
                             tips: [
                               'Paste any AI, engineering, or tech link — we auto-fetch its title and preview.',
-                              'Add an optional note (or use the mic) so readers know why it matters.',
                               'Reviewed quickly before appearing on the main feed.',
                             ],
                           ),
@@ -181,31 +176,7 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
                             SizeConfig.verticalSpacer(1.5),
                             SubmitLinkPreviewCard(preview: _preview!),
                           ],
-                          SizeConfig.verticalSpacer(2.5),
-
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'NOTE (OPTIONAL)',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: SizeConfig.sp(10.5),
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.7,
-                                  color: palette.textMuted,
-                                ),
-                              ),
-                              VoiceDictateButton(controller: _noteController),
-                            ],
-                          ),
-                          SizeConfig.verticalSpacer(1.0),
-                          BorderedInputField(
-                            controller: _noteController,
-                            hintText: 'Add a quick insight for the community...',
-                            minLines: 3,
-                            maxLines: 5,
-                          ),
-                          SizeConfig.verticalSpacer(2.0),
+                          SizeConfig.verticalSpacer(2.2),
 
                           SurfaceCard(
                             borderRadius: SizeConfig.r(16),

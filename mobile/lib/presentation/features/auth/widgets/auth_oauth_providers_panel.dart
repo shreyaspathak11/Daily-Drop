@@ -5,7 +5,9 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import 'package:daily_drop/core/constants/api_constants.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 
@@ -171,6 +173,26 @@ class AuthOAuthProvidersPanel extends StatelessWidget {
             ),
           ),
         ).animate().fadeIn(delay: 260.ms, duration: 280.ms),
+        SizeConfig.verticalSpacer(1.6),
+        Center(
+          child: TextButton(
+            onPressed: () {
+              final uri = Uri.tryParse(ApiConstants.privacyPolicyUrl);
+              if (uri != null) {
+                launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            },
+            child: Text(
+              'View Privacy Policy',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: SizeConfig.sp(12),
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.underline,
+                color: palette.textMuted,
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
