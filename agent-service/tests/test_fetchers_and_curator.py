@@ -214,6 +214,8 @@ def test_health_openapi_and_admin_key_protection() -> None:
         "/drops/publish-scheduled",
         "/schedule/due",
         "/schedule/mark-ran",
+        "/game/today",
+        "/game/today/refresh",
         "/audio/top-briefing",
         "/audio/top-briefing/refresh",
         "/audio/synthesize",
@@ -449,6 +451,15 @@ async def test_publish_controller_triggers_autopilot_when_idle() -> None:
         async def mark_automation_job_ran(self, job: str) -> str:
             return "2026-12-15T00:00:00+00:00"
 
+        async def get_daily_game(self, edition_date: str) -> dict | None:
+            return None
+
+        async def get_recent_published_drops(self, limit: int = 5) -> list[dict]:
+            return []
+
+        async def save_daily_game(self, **_kwargs) -> dict | None:
+            return None
+
     class DummyAudioController(AudioController):
         async def get_or_generate_top_briefing(self, *, force: bool = False) -> TopBriefingResponse:
             return TopBriefingResponse(script_text="Stub briefing", provider_used="test")
@@ -531,3 +542,43 @@ def test_schedule_evaluator_handles_interval_and_fixed_times() -> None:
     res_after = evaluator.evaluate(cfg_after, now_utc=datetime(2026, 12, 15, 4, 0, tzinfo=UTC))
     assert res_after.publish_due is False
     assert res_after.publish_reason == "already_ran_for_09:00"
+
+
+@pytest.mark.asyncio
+async def test_daily_game_service_fallback_builds_real_and_myth_rounds() -> None:
+    from app.services.daily_game_service import DailyGameService
+
+    settings = get_settings().model_copy(update={"groq_api_key": ""})
+    service = DailyGameService(settings)
+    stories = [
+        {
+            "id": "drop-1",
+            "title": "OpenAI launches GPT-6.3 Astra with native reasoning",
+            "tags": ["OPENAI"],
+            "summary_bullets": ["OpenAI unveiled GPT-6.3 Astra with 2x faster reasoning."],
+        },
+        {
+            "id": "drop-2",
+            "title": "Nvidia unveils next-gen Rubin inference cluster",
+            "tags": ["NVIDIA"],
+            "summary_bullets": ["Nvidia announced Rubin GPUs cutting inference cost by 40%."],
+        },
+        {
+            "id": "drop-3",
+            "title": "IndiaAI Mission expands national GPU compute pool",
+            "tags": ["INDIA AI"],
+            "summary_bullets": ["MeitY added 10,000 subsidized GPUs for Indian AI startups."],
+        },
+        {
+            "id": "drop-4",
+            "title": "DeepSeek open-sources distilled coding model",
+            "tags": ["DEEPSEEK"],
+            "summary_bullets": ["DeepSeek released a compact coding model under MIT license."],
+        },
+    ]
+    title, rounds, provider = await service.generate_daily_rounds(stories)
+    assert title == "Catch the Drop"
+    assert provider == "deterministic:no-key"
+    assert len(rounds) == 6
+    assert any(r.is_real for r in rounds)
+    assert any(not r.is_real for r in rounds)

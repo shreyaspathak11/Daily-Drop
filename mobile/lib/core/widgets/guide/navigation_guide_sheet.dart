@@ -35,6 +35,12 @@ const List<_GuideItem> _guideItems = [
         'Swipe up/down for 60-second AI & tech drops. Tap 🔊 to listen, 🔖 to save offline, 👍 💡 ⚡ 👎 to tune your feed, 💬 for Squad Chat, and Read ↗ for the original article.',
   ),
   _GuideItem(
+    icon: LucideIcons.droplets,
+    title: 'Catch the Drop (Daily Game)',
+    description:
+        'Tap the cyan droplet icon at the top-left to play today\'s 60-second Fact vs. Myth arcade, build your daily streak, and rank up from Dewdrop → Rainmaker → Cloudburst → Tsunami.',
+  ),
+  _GuideItem(
     icon: LucideIcons.bookmark,
     title: 'Saved Vault',
     description:
@@ -191,6 +197,64 @@ class _NavigationGuideSheet extends StatelessWidget {
                         ],
                       ),
                     ),
+                  Container(
+                    margin: EdgeInsets.only(bottom: SizeConfig.h(10)),
+                    padding: EdgeInsets.all(SizeConfig.r(12)),
+                    decoration: BoxDecoration(
+                      color: palette.accentSoft,
+                      borderRadius: BorderRadius.circular(SizeConfig.r(16)),
+                      border: Border.all(color: palette.accentBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'What the Reaction Emojis Mean',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: SizeConfig.sp(12.5),
+                            fontWeight: FontWeight.w700,
+                            color: palette.textPrimary,
+                          ),
+                        ),
+                        SizeConfig.verticalSpacer(0.9),
+                        for (final row in const [
+                          ('👍', 'Useful', 'Show more stories like this'),
+                          ('💡', 'Insightful', 'Deep technical value / learned something'),
+                          ('⚡', 'Breaking', 'Must-know major industry news'),
+                          ('👎', 'Not for me', 'Private signal — show less like this'),
+                        ])
+                          Padding(
+                            padding: EdgeInsets.only(bottom: SizeConfig.h(5)),
+                            child: Row(
+                              children: [
+                                Text(
+                                  row.$1,
+                                  style: TextStyle(fontSize: SizeConfig.sp(14)),
+                                ),
+                                SizeConfig.horizontalSpacer(2.0),
+                                Text(
+                                  '${row.$2}: ',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: SizeConfig.sp(11.5),
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.textPrimary,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    row.$3,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: SizeConfig.sp(11),
+                                      color: palette.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                   Container(
                     padding: EdgeInsets.all(SizeConfig.r(12)),
                     decoration: BoxDecoration(

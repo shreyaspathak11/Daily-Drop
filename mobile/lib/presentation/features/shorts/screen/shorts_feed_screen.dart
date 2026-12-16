@@ -13,6 +13,7 @@ import 'package:daily_drop/core/widgets/sign_in_prompt_dialog.dart';
 import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/presentation/features/audio_briefing/controller/audio_controller.dart';
 import 'package:daily_drop/presentation/features/audio_briefing/widgets/audio_briefing_sheet.dart';
+import 'package:daily_drop/presentation/features/game/widgets/catch_the_drop_sheet.dart';
 import 'package:daily_drop/presentation/features/shorts/controller/shorts_controller.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/end_of_feed_page.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/short_reel_page.dart';
@@ -45,9 +46,12 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final user = ref.read(supabaseClientProvider).auth.currentUser;
+      if (user == null) return;
       final prefs = ref.read(sharedPrefsProvider);
-      if (prefs.getBool(navGuideSeenKey) != true) {
-        prefs.setBool(navGuideSeenKey, true);
+      final seenKey = '${navGuideSeenKey}_${user.id}';
+      if (prefs.getBool(seenKey) != true) {
+        prefs.setBool(seenKey, true);
         showNavigationGuideSheet(context);
       }
     });
@@ -283,11 +287,28 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                   child: ShortsTopOverlayBar(
                     hasStoryUnderHeader: hasStoryUnderHeader,
                     onAudioTap: () => _openAudioSheet(AudioBriefingMode.top5),
+                    onGameTap: () => showCatchTheDropSheet(
+                      context,
+                      onJumpToDrop: (dropId) {
+                        final idx = ref
+                            .read(shortsFeedProvider)
+                            .drops
+                            .indexWhere((d) => d.id == dropId);
+                        if (idx >= 0 && _pageController.hasClients) {
+                          _pageController.animateToPage(
+                            idx,
+                            duration: MotionCurves.pageTransition,
+                            curve: MotionCurves.smoothOut,
+                          );
+                        } else {
+                          context.push(RouteNames.dropDetailPath(dropId));
+                        }
+                      },
+                    ),
                     onTitleTap: () {
                       controller.refreshLatest();
                       _scrollToTop();
                     },
-                    onGuideTap: () => showNavigationGuideSheet(context),
                     onSettingsTap: () => context.push(RouteNames.settings),
                   ),
                 ),

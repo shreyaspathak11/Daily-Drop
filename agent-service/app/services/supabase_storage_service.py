@@ -455,3 +455,59 @@ class SupabaseStorageService:
         except Exception:
             pass
         return now_iso
+
+    async def get_daily_game(self, edition_date: str) -> dict | None:
+        if not self.enabled:
+            return None
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.get(
+                    f"{self.base_url}/daily_drop_games",
+                    headers=self.headers,
+                    params={
+                        "select": "id,edition_date,title,drop_ids,rounds,provider_used,created_at",
+                        "edition_date": f"eq.{edition_date}",
+                        "limit": "1",
+                    },
+                )
+                response.raise_for_status()
+                rows = response.json()
+                return rows[0] if rows else None
+        except Exception:
+            return None
+
+    async def save_daily_game(
+        self,
+        *,
+        edition_date: str,
+        title: str,
+        drop_ids: list[str],
+        rounds: list[dict],
+        provider_used: str,
+    ) -> dict | None:
+        if not self.enabled:
+            return None
+        headers = {
+            **self.headers,
+            "Prefer": "resolution=merge-duplicates,return=representation",
+        }
+        payload = {
+            "edition_date": edition_date,
+            "title": title,
+            "drop_ids": drop_ids,
+            "rounds": rounds,
+            "provider_used": provider_used,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                response = await client.post(
+                    f"{self.base_url}/daily_drop_games",
+                    headers=headers,
+                    params={"on_conflict": "edition_date"},
+                    json=payload,
+                )
+                response.raise_for_status()
+                rows = response.json()
+                return rows[0] if rows else None
+        except Exception:
+            return None

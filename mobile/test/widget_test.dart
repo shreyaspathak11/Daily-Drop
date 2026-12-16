@@ -8,6 +8,7 @@ import 'package:daily_drop/core/widgets/button/primary_button.dart';
 import 'package:daily_drop/core/widgets/button/reaction_chip_button.dart';
 import 'package:daily_drop/core/widgets/surface/surface_card.dart';
 import 'package:daily_drop/domain/entities/drop_entity.dart';
+import 'package:daily_drop/domain/entities/game_entity.dart';
 import 'package:daily_drop/domain/entities/preferences_entity.dart';
 
 void main() {
@@ -163,5 +164,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 180));
     await tester.pumpAndSettle();
     expect(tappedEmoji, '💡');
+  });
+
+  test('DropGameEngine computes Dewdrop -> Rainmaker -> Cloudburst -> Tsunami ranks and streak',
+      () {
+    expect(DropGameEngine.getRank(0).current.name, 'Dewdrop');
+    expect(DropGameEngine.getRank(250).current.name, 'Rainmaker');
+    expect(DropGameEngine.getRank(700).current.name, 'Cloudburst');
+    expect(DropGameEngine.getRank(1500).current.name, 'Tsunami');
+    expect(DropGameEngine.calculateRunXp(6, 6), 175);
+    expect(
+      DropGameEngine.calculateStreak(
+        ['2026-12-17', '2026-12-16', '2026-12-15', '2026-12-12'],
+        '2026-12-17',
+      ),
+      3,
+    );
   });
 }

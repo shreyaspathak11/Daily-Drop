@@ -5,6 +5,7 @@ import {
   Activity,
   Bookmark,
   Compass,
+  Droplets,
   PlusCircle,
   ShieldCheck,
   Smartphone,
@@ -24,6 +25,12 @@ const GUIDE_SECTIONS = [
     title: "Shorts Feed",
     detail:
       "Swipe up/down for 60-second AI & tech stories. Tap 🔊 to listen, 🔖 to save offline, 👍 💡 ⚡ 👎 to tune your feed, 💬 for Squad Chat, and Read ↗ for the original source.",
+  },
+  {
+    icon: Droplets,
+    title: "Catch the Drop (Daily Game)",
+    detail:
+      "Tap the cyan droplet icon at the top-left to play today's 60-second Fact vs. Myth game, build your daily streak, and rank up from Dewdrop → Rainmaker → Cloudburst → Tsunami.",
   },
   {
     icon: Bookmark,
@@ -147,6 +154,48 @@ export function NavigationGuideModal({
               </div>
             );
           })}
+
+          {/* Reaction Emoji Legend so new users immediately understand each signal */}
+          <div
+            className={`rounded-2xl border p-3 ${
+              isLight
+                ? "border-indigo-200/80 bg-indigo-50/50"
+                : "border-cyan-400/20 bg-cyan-500/10"
+            }`}
+          >
+            <h3 className="text-xs font-bold">What the Reaction Emojis Mean</h3>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {[
+                { emoji: "👍", label: "Useful", desc: "Show more like this" },
+                { emoji: "💡", label: "Insightful", desc: "Deep / learned something" },
+                { emoji: "⚡", label: "Breaking", desc: "Must-know tech news" },
+                { emoji: "👎", label: "Not for me", desc: "Private — show less" },
+              ].map((item) => (
+                <div
+                  key={item.emoji}
+                  className={`flex items-start gap-2 rounded-xl border p-2 ${
+                    isLight
+                      ? "border-slate-200/80 bg-white"
+                      : "border-white/10 bg-[#0B1224]/80"
+                  }`}
+                >
+                  <span className="text-base leading-none">{item.emoji}</span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold leading-tight">
+                      {item.label}
+                    </p>
+                    <p
+                      className={`mt-0.5 text-[10px] leading-snug ${
+                        isLight ? "text-slate-500" : "text-slate-400"
+                      }`}
+                    >
+                      {item.desc}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
 
           {/* Built-in Privacy Assurance */}
           <div

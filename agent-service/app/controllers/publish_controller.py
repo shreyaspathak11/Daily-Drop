@@ -4,6 +4,7 @@ import logging
 from app.config.settings import Settings
 from app.controllers.audio_controller import AudioController
 from app.controllers.editorial_controller import EditorialController
+from app.controllers.game_controller import GameController
 from app.models.editorial import FilterDraftsRequest
 from app.models.publish import PublishScheduledResponse
 from app.services.push_notification_service import PushNotificationService
@@ -13,10 +14,11 @@ logger = logging.getLogger("daily_drop.controller.publish")
 
 _EDITORIAL_SWEEP_TIMEOUT_SECONDS = 15.0
 _AUDIO_BRIEFING_TIMEOUT_SECONDS = 24.0
+_DAILY_GAME_TIMEOUT_SECONDS = 12.0
 
 
 class PublishController:
-    """Publishes scheduled drops (or 3h auto-pilot drafts), refreshes Top 5 audio, and notifies PWA push."""
+    """Publishes scheduled drops, refreshes Top 5 audio & daily Catch the Drop game, and notifies PWA push."""
 
     def __init__(
         self,
@@ -25,6 +27,7 @@ class PublishController:
         audio_controller: AudioController | None = None,
         push_service: PushNotificationService | None = None,
         editorial_controller: EditorialController | None = None,
+        game_controller: GameController | None = None,
     ) -> None:
         self.storage = storage or SupabaseStorageService(settings)
         self.audio_controller = audio_controller or AudioController(settings, storage=self.storage)
@@ -33,6 +36,27 @@ class PublishController:
             settings,
             storage=self.storage,
         )
+        self.game_controller = game_controller or GameController(settings, storage=self.storage)
+
+    async def _sync_daily_game_bounded(self) -> None:
+        try:
+            game = await asyncio.wait_for(
+                self.game_controller.get_or_generate_today(force=False),
+                timeout=_DAILY_GAME_TIMEOUT_SECONDS,
+            )
+            logger.info(
+                "Daily game synced: edition=%s rounds=%s cached=%s",
+                game.edition_date,
+                len(game.rounds),
+                game.cached,
+            )
+        except TimeoutError:
+            logger.warning(
+                "Daily game sync timed out after %ss; continuing publish response",
+                _DAILY_GAME_TIMEOUT_SECONDS,
+            )
+        except Exception as exc:
+            logger.warning("Daily game refresh skipped: %s", exc)
 
     async def _sync_top_briefing_bounded(self) -> None:
         try:
@@ -90,9 +114,10 @@ class PublishController:
             await self.storage.mark_automation_job_ran("publish")
         logger.info("Publish pass complete: published=%s drops", len(drop_ids))
 
-        # Run daily audio briefing sync and PWA push webhook concurrently so the request stays fast.
-        _, push_notified = await asyncio.gather(
+        # Run daily audio sync, daily Catch the Drop warm-up, and PWA push concurrently.
+        _, _, push_notified = await asyncio.gather(
             self._sync_top_briefing_bounded(),
+            self._sync_daily_game_bounded(),
             self.push_service.broadcast_new_drops(drop_ids),
         )
         return PublishScheduledResponse(

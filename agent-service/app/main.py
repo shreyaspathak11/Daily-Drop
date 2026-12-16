@@ -10,6 +10,7 @@ from app.routes.audio_routes import router as audio_router
 from app.routes.crawler_routes import router as crawler_router
 from app.routes.curation_routes import router as curation_router
 from app.routes.editorial_routes import router as editorial_router
+from app.routes.game_routes import router as game_router
 from app.routes.health_routes import router as health_router
 from app.routes.publish_routes import router as publish_router
 from app.routes.schedule_routes import router as schedule_router
@@ -42,6 +43,10 @@ OPENAPI_TAGS = [
     {
         "name": "Audio Briefings & Neural TTS",
         "description": "Pre-rendered Top 5 briefings and neural MP3 synthesis.",
+    },
+    {
+        "name": "Daily Drop Game",
+        "description": "Once-per-day gamified Catch the Drop Fact-vs-Myth news challenge.",
     },
 ]
 
@@ -94,3 +99,4 @@ app.include_router(curation_router)
 app.include_router(publish_router)
 app.include_router(schedule_router)
 app.include_router(audio_router)
+app.include_router(game_router)

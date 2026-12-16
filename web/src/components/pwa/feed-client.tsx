@@ -8,8 +8,8 @@ import {
   ArrowRight,
   ArrowUp,
   CheckCircle2,
+  Droplets,
   Headphones,
-  HelpCircle,
   Lock,
   RefreshCw,
   Settings,
@@ -17,6 +17,7 @@ import {
 
 import { useAppData } from "@/components/pwa/app-data-provider";
 import { AudioBriefingPlayer } from "@/components/pwa/audio-briefing-player";
+import { CatchTheDropModal } from "@/components/pwa/catch-the-drop-modal";
 import { DropLoader } from "@/components/pwa/drop-loader";
 import { NavigationGuideModal } from "@/components/pwa/navigation-guide-modal";
 import { ShortsNewsCard } from "@/components/pwa/shorts-news-card";
@@ -105,6 +106,7 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
   const [autoPlaySignal, setAutoPlaySignal] = useState(0);
   const [signInPromptOpen, setSignInPromptOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [gameOpen, setGameOpen] = useState(false);
 
   const deckRef = useRef<HTMLDivElement | null>(null);
   const nextOffsetRef = useRef<number>(nextOffset);
@@ -115,20 +117,27 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
     nextOffsetRef.current = nextOffset;
   }, [nextOffset]);
 
-  // Show the quick navigation guide once for first-time visitors
+  // Show the quick navigation guide ONLY the first time after the user signs in
   useEffect(() => {
+    const email = session?.user?.email?.toLowerCase();
+    if (sessionStatus !== "authenticated" || !email) return;
     try {
-      if (window.localStorage.getItem("dd_nav_guide_seen_v1") !== "1") {
+      const seenKey = `dd_nav_guide_seen_v1_${email}`;
+      if (window.localStorage.getItem(seenKey) !== "1") {
         setGuideOpen(true);
       }
     } catch {
       // Ignore storage errors
     }
-  }, []);
+  }, [session?.user?.email, sessionStatus]);
 
   const closeGuide = () => {
     setGuideOpen(false);
+    const email = session?.user?.email?.toLowerCase();
     try {
+      if (email) {
+        window.localStorage.setItem(`dd_nav_guide_seen_v1_${email}`, "1");
+      }
       window.localStorage.setItem("dd_nav_guide_seen_v1", "1");
     } catch {
       // Ignore storage errors
@@ -342,15 +351,27 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
           paddingTop: "max(0.5rem, env(safe-area-inset-top, 0px))",
         }}
       >
-        <button
-          type="button"
-          onClick={() => openAudioBriefing("top5", undefined, true)}
-          aria-label="Listen to Top News"
-          title="Top News Audio"
-          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-[#6366F1] via-[#38BDF8] to-[#EC4899] text-white shadow-[0_4px_16px_rgba(99,102,241,0.45)] ring-1 ring-white/35 transition hover:brightness-110 active:scale-95"
-        >
-          <Headphones className="h-[18px] w-[18px] stroke-[2.2]" />
-        </button>
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => openAudioBriefing("top5", undefined, true)}
+            aria-label="Listen to Top News"
+            title="Top News Audio"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-[#6366F1] via-[#38BDF8] to-[#EC4899] text-white shadow-[0_4px_16px_rgba(99,102,241,0.45)] ring-1 ring-white/35 transition hover:brightness-110 active:scale-95"
+          >
+            <Headphones className="h-[18px] w-[18px] stroke-[2.2]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setGameOpen(true)}
+            aria-label="Play Catch the Drop daily game"
+            title="Catch the Drop — Daily Game"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-sky-500 via-cyan-400 to-emerald-400 text-slate-950 shadow-[0_4px_16px_rgba(14,165,233,0.45)] ring-1 ring-white/40 transition hover:brightness-110 active:scale-95"
+          >
+            <Droplets className="h-[18px] w-[18px] stroke-[2.4]" />
+          </button>
+        </div>
 
         <button
           type="button"
@@ -364,27 +385,15 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
           )}
         </button>
 
-        <div className="pointer-events-auto flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setGuideOpen(true)}
-            aria-label="Navigation Guide"
-            title="Navigation Guide"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur-md transition hover:bg-black/50 active:scale-95"
-          >
-            <HelpCircle className="h-[18px] w-[18px] stroke-[2]" />
-          </button>
-
-          <Link
-            href="/settings"
-            prefetch
-            aria-label="Settings"
-            title="Settings"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur-md transition hover:bg-black/50 active:scale-95"
-          >
-            <Settings className="h-[18px] w-[18px] stroke-[2]" />
-          </Link>
-        </div>
+        <Link
+          href="/settings"
+          prefetch
+          aria-label="Settings"
+          title="Settings"
+          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur-md transition hover:bg-black/50 active:scale-95"
+        >
+          <Settings className="h-[18px] w-[18px] stroke-[2]" />
+        </Link>
       </header>
 
       {/* Full-bleed snap-scroll Shorts deck */}
@@ -599,6 +608,12 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
       />
 
       <NavigationGuideModal open={guideOpen} onClose={closeGuide} />
+
+      <CatchTheDropModal
+        open={gameOpen}
+        onClose={() => setGameOpen(false)}
+        onJumpToDrop={(dropId) => scrollToDrop(dropId)}
+      />
     </div>
   );
 }

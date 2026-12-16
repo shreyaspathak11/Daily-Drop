@@ -14,6 +14,7 @@ import 'package:daily_drop/data/repositories/bookmarks_repository_impl.dart';
 import 'package:daily_drop/data/repositories/community_repository_impl.dart';
 import 'package:daily_drop/data/repositories/drops_repository_impl.dart';
 import 'package:daily_drop/data/repositories/feedback_repository_impl.dart';
+import 'package:daily_drop/data/repositories/game_repository_impl.dart';
 import 'package:daily_drop/data/repositories/preferences_repository_impl.dart';
 import 'package:daily_drop/domain/entities/preferences_entity.dart';
 import 'package:daily_drop/domain/entities/saved_drop_entity.dart';
@@ -23,6 +24,7 @@ import 'package:daily_drop/domain/repositories/bookmarks_repository.dart';
 import 'package:daily_drop/domain/repositories/community_repository.dart';
 import 'package:daily_drop/domain/repositories/drops_repository.dart';
 import 'package:daily_drop/domain/repositories/feedback_repository.dart';
+import 'package:daily_drop/domain/repositories/game_repository.dart';
 import 'package:daily_drop/domain/repositories/preferences_repository.dart';
 
 // ==================== CORE INFRASTRUCTURE PROVIDERS ====================
@@ -103,6 +105,13 @@ final preferencesRepositoryProvider = Provider<PreferencesRepository>((ref) {
 final bookmarksRepositoryProvider = Provider<BookmarksRepository>((ref) {
   return BookmarksRepositoryImpl(
     ref.watch(sharedPrefsLocalDataSourceProvider),
+  );
+});
+
+final gameRepositoryProvider = Provider<GameRepository>((ref) {
+  return GameRepositoryImpl(
+    ref.watch(supabaseRemoteDataSourceProvider),
+    ref.watch(sharedPrefsProvider),
   );
 });
 

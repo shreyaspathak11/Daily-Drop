@@ -12,6 +12,7 @@ class ShortsTopOverlayBar extends StatelessWidget {
     required this.onAudioTap,
     required this.onTitleTap,
     required this.onSettingsTap,
+    this.onGameTap,
     this.onGuideTap,
   });
 
@@ -19,6 +20,7 @@ class ShortsTopOverlayBar extends StatelessWidget {
   final VoidCallback onAudioTap;
   final VoidCallback onTitleTap;
   final VoidCallback onSettingsTap;
+  final VoidCallback? onGameTap;
   final VoidCallback? onGuideTap;
 
   @override
@@ -40,43 +42,91 @@ class ShortsTopOverlayBar extends StatelessWidget {
             children: [
               Align(
                 alignment: Alignment.centerLeft,
-                child: GestureDetector(
-                  onTap: () {
-                    MotionCurves.tapTick();
-                    onAudioTap();
-                  },
-                  child: Container(
-                    width: SizeConfig.r(36),
-                    height: SizeConfig.r(36),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: const LinearGradient(
-                        begin: Alignment.bottomLeft,
-                        end: Alignment.topRight,
-                        colors: [
-                          Color(0xFF6366F1),
-                          Color(0xFF38BDF8),
-                          Color(0xFFEC4899),
-                        ],
-                      ),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.38),
-                        width: 1,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF6366F1).withValues(alpha: 0.42),
-                          blurRadius: SizeConfig.r(14),
-                          offset: Offset(0, SizeConfig.h(4)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        MotionCurves.tapTick();
+                        onAudioTap();
+                      },
+                      child: Container(
+                        width: SizeConfig.r(36),
+                        height: SizeConfig.r(36),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                            begin: Alignment.bottomLeft,
+                            end: Alignment.topRight,
+                            colors: [
+                              Color(0xFF6366F1),
+                              Color(0xFF38BDF8),
+                              Color(0xFFEC4899),
+                            ],
+                          ),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.38),
+                            width: 1,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color:
+                                  const Color(0xFF6366F1).withValues(alpha: 0.42),
+                              blurRadius: SizeConfig.r(14),
+                              offset: Offset(0, SizeConfig.h(4)),
+                            ),
+                          ],
                         ),
-                      ],
+                        child: Icon(
+                          LucideIcons.headphones,
+                          size: SizeConfig.r(18),
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
-                    child: Icon(
-                      LucideIcons.headphones,
-                      size: SizeConfig.r(18),
-                      color: Colors.white,
-                    ),
-                  ),
+                    if (onGameTap != null) ...[
+                      SizedBox(width: SizeConfig.w(8)),
+                      GestureDetector(
+                        onTap: () {
+                          MotionCurves.tapTick();
+                          onGameTap!();
+                        },
+                        child: Container(
+                          width: SizeConfig.r(36),
+                          height: SizeConfig.r(36),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              begin: Alignment.bottomLeft,
+                              end: Alignment.topRight,
+                              colors: [
+                                Color(0xFF0EA5E9),
+                                Color(0xFF22D3EE),
+                                Color(0xFF34D399),
+                              ],
+                            ),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.42),
+                              width: 1,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF0EA5E9)
+                                    .withValues(alpha: 0.42),
+                                blurRadius: SizeConfig.r(14),
+                                offset: Offset(0, SizeConfig.h(4)),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            LucideIcons.droplets,
+                            size: SizeConfig.r(18),
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               GestureDetector(
