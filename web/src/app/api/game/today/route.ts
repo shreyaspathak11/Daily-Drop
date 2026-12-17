@@ -1,14 +1,41 @@
 import { NextResponse } from "next/server";
 
 import {
+  calculateNetXpAndPenalty,
   calculateRunXp,
   calculateStreak,
   getTodayIstEditionDate,
   type DailyGameStats,
   type GameRound,
+  type LeaderboardEntry,
 } from "@/lib/game-ranks";
 import { getActiveProfile } from "@/lib/session";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
+
+async function loadLeaderboard(
+  editionDate: string,
+  currentUserId: string | null
+): Promise<LeaderboardEntry[]> {
+  const supabase = createServiceSupabaseClient();
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase.rpc("get_game_leaderboard", {
+      p_today: editionDate,
+    });
+    if (error || !Array.isArray(data)) return [];
+    return (data as LeaderboardEntry[]).map((row) => ({
+      user_id: String(row.user_id),
+      display_name: String(row.display_name || "Player"),
+      avatar_url: row.avatar_url ?? null,
+      total_xp: Number(row.total_xp) || 0,
+      streak: Number(row.streak) || 0,
+      games_played: Number(row.games_played) || 0,
+      is_me: Boolean(currentUserId && String(row.user_id) === currentUserId),
+    }));
+  } catch {
+    return [];
+  }
+}
 
 async function loadUserStats(
   userId: string | null,
@@ -17,6 +44,7 @@ async function loadUserStats(
   const empty: DailyGameStats = {
     streak: 0,
     totalXp: 0,
+    missedDaysPenalty: 0,
     gamesPlayed: 0,
     playedToday: false,
     todayScore: null,
@@ -32,7 +60,7 @@ async function loadUserStats(
     .select("edition_date, score, total_rounds, xp_earned, results")
     .eq("user_id", userId)
     .order("edition_date", { ascending: false })
-    .limit(120);
+    .limit(365);
 
   const list = (rows ?? []) as Array<{
     edition_date: string;
@@ -47,7 +75,14 @@ async function loadUserStats(
   const todayRow = list.find(
     (r) => String(r.edition_date).slice(0, 10) === editionDate
   );
-  const totalXp = list.reduce((sum, r) => sum + (Number(r.xp_earned) || 0), 0);
+  const { totalXp, missedDaysPenalty } = calculateNetXpAndPenalty(
+    list.map((r) => ({
+      editionDate: r.edition_date,
+      score: Number(r.score) || 0,
+      totalRounds: Number(r.total_rounds) || 6,
+    })),
+    editionDate
+  );
   const streak = calculateStreak(
     list.map((r) => r.edition_date),
     editionDate
@@ -56,6 +91,7 @@ async function loadUserStats(
   return {
     streak,
     totalXp,
+    missedDaysPenalty,
     gamesPlayed: list.length,
     playedToday: Boolean(todayRow),
     todayScore: todayRow ? Number(todayRow.score) : null,
@@ -193,12 +229,16 @@ export async function GET() {
     }
   }
 
-  const stats = await loadUserStats(profile?.id ?? null, editionDate);
+  const [stats, leaderboard] = await Promise.all([
+    loadUserStats(profile?.id ?? null, editionDate),
+    loadLeaderboard(editionDate, profile?.id ?? null),
+  ]);
   return NextResponse.json({
     edition_date: editionDate,
     title,
     rounds,
     stats,
+    leaderboard,
   });
 }
 
@@ -240,11 +280,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const stats = await loadUserStats(profile?.id ?? null, editionDate);
+    const [stats, leaderboard] = await Promise.all([
+      loadUserStats(profile?.id ?? null, editionDate),
+      loadLeaderboard(editionDate, profile?.id ?? null),
+    ]);
     return NextResponse.json({
       saved: Boolean(profile?.id),
       xpEarned,
       stats,
+      leaderboard,
     });
   } catch {
     return NextResponse.json(

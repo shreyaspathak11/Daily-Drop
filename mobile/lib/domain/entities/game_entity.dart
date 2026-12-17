@@ -27,10 +27,84 @@ class GameRound {
   }
 }
 
+class ScoreHistoryItem {
+  const ScoreHistoryItem({
+    required this.editionDate,
+    required this.score,
+    required this.totalRounds,
+  });
+
+  final String editionDate;
+  final int score;
+  final int totalRounds;
+}
+
+class NetXpResult {
+  const NetXpResult({
+    required this.totalXp,
+    required this.missedDaysPenalty,
+  });
+
+  final int totalXp;
+  final int missedDaysPenalty;
+}
+
+class LeaderboardEntry {
+  const LeaderboardEntry({
+    required this.userId,
+    required this.displayName,
+    this.avatarUrl,
+    required this.totalXp,
+    required this.streak,
+    required this.gamesPlayed,
+    this.isMe = false,
+  });
+
+  final String userId;
+  final String displayName;
+  final String? avatarUrl;
+  final int totalXp;
+  final int streak;
+  final int gamesPlayed;
+  final bool isMe;
+
+  factory LeaderboardEntry.fromJson(
+    Map<String, dynamic> json, {
+    String? currentUserId,
+  }) {
+    final uid = json['user_id']?.toString() ?? '';
+    return LeaderboardEntry(
+      userId: uid,
+      displayName: (json['display_name']?.toString() ?? '').trim().isEmpty
+          ? 'Drop Reader'
+          : json['display_name'].toString().trim(),
+      avatarUrl: json['avatar_url']?.toString(),
+      totalXp: (json['total_xp'] as num?)?.toInt() ?? 0,
+      streak: (json['streak'] as num?)?.toInt() ?? 0,
+      gamesPlayed: (json['games_played'] as num?)?.toInt() ?? 0,
+      isMe: json['is_me'] == true ||
+          (currentUserId != null && uid.isNotEmpty && uid == currentUserId),
+    );
+  }
+}
+
+class SavedDayProgress {
+  const SavedDayProgress({
+    required this.editionDate,
+    required this.roundIdx,
+    required this.results,
+  });
+
+  final String editionDate;
+  final int roundIdx;
+  final List<bool> results;
+}
+
 class DailyGameStats {
   const DailyGameStats({
     this.streak = 0,
     this.totalXp = 0,
+    this.missedDaysPenalty = 0,
     this.gamesPlayed = 0,
     this.playedToday = false,
     this.todayScore,
@@ -39,10 +113,21 @@ class DailyGameStats {
 
   final int streak;
   final int totalXp;
+  final int missedDaysPenalty;
   final int gamesPlayed;
   final bool playedToday;
   final int? todayScore;
   final List<bool> todayResults;
+}
+
+class GameSaveResult {
+  const GameSaveResult({
+    required this.stats,
+    required this.leaderboard,
+  });
+
+  final DailyGameStats stats;
+  final List<LeaderboardEntry> leaderboard;
 }
 
 class DailyGameData {
@@ -51,12 +136,14 @@ class DailyGameData {
     required this.title,
     required this.rounds,
     required this.stats,
+    this.leaderboard = const [],
   });
 
   final String editionDate;
   final String title;
   final List<GameRound> rounds;
   final DailyGameStats stats;
+  final List<LeaderboardEntry> leaderboard;
 }
 
 class DropRankTier {
@@ -80,43 +167,56 @@ class DropRankProgress {
     required this.current,
     required this.next,
     required this.progress,
+    required this.overallProgress,
     required this.xpToNext,
   });
 
   final DropRankTier current;
   final DropRankTier? next;
   final double progress;
+  final double overallProgress;
   final int xpToNext;
 }
 
 class DropGameEngine {
+  static const int dailyCompletionXp = 5;
+  static const int perfectMythBustBonusXp = 1;
+  static const int missedDayPenaltyXp = 2;
+
   static const List<DropRankTier> tiers = [
     DropRankTier(
       id: 'dewdrop',
       name: 'Dewdrop',
       emoji: '💧',
       minXp: 0,
-      nextMinXp: 250,
+      nextMinXp: 100,
     ),
     DropRankTier(
       id: 'rainmaker',
       name: 'Rainmaker',
       emoji: '🌧️',
+      minXp: 100,
+      nextMinXp: 250,
+    ),
+    DropRankTier(
+      id: 'hailstorm',
+      name: 'Hailstorm',
+      emoji: '🌨️',
       minXp: 250,
-      nextMinXp: 700,
+      nextMinXp: 500,
     ),
     DropRankTier(
       id: 'cloudburst',
       name: 'Cloudburst',
       emoji: '⛈️',
-      minXp: 700,
-      nextMinXp: 1500,
+      minXp: 500,
+      nextMinXp: 1000,
     ),
     DropRankTier(
-      id: 'tsunami',
-      name: 'Tsunami',
-      emoji: '🌊',
-      minXp: 1500,
+      id: 'hurricane',
+      name: 'Hurricane',
+      emoji: '🌀',
+      minXp: 1000,
     ),
   ];
 
@@ -130,28 +230,105 @@ class DropGameEngine {
     }
     final current = tiers[index];
     final next = index + 1 < tiers.length ? tiers[index + 1] : null;
+    final tierSegments = tiers.length - 1;
+
     if (next == null) {
       return DropRankProgress(
         current: current,
         next: null,
         progress: 1.0,
+        overallProgress: 1.0,
         xpToNext: 0,
       );
     }
+
     final span = (next.minXp - current.minXp).clamp(1, 100000);
     final earned = safeXp - current.minXp;
+    final segmentFill = (earned / span).clamp(0.0, 1.0);
+    final overallProgress =
+        ((index + segmentFill) / tierSegments).clamp(0.04, 1.0);
+
     return DropRankProgress(
       current: current,
       next: next,
-      progress: (earned / span).clamp(0.04, 1.0),
+      progress: segmentFill.clamp(0.04, 1.0),
+      overallProgress: overallProgress,
       xpToNext: (next.minXp - safeXp).clamp(0, 100000),
     );
   }
 
+  /// Rules:
+  /// - Complete today's game: +5 XP
+  /// - All rounds / myths correct: +1 XP bonus (max +6 XP/day)
+  /// - No points added/reduced mid-round
   static int calculateRunXp(int score, int totalRounds) {
-    final safeScore = score < 0 ? 0 : score;
-    final perfectBonus = totalRounds > 0 && safeScore >= totalRounds ? 25 : 0;
-    return safeScore * 20 + 30 + perfectBonus;
+    final allCorrect = totalRounds > 0 && score >= totalRounds;
+    return dailyCompletionXp + (allCorrect ? perfectMythBustBonusXp : 0);
+  }
+
+  static int _daysBetween(String olderDate, String newerDate) {
+    final older = DateTime.tryParse('${olderDate.substring(0, 10)}T00:00:00Z');
+    final newer = DateTime.tryParse('${newerDate.substring(0, 10)}T00:00:00Z');
+    if (older == null || newer == null) return 0;
+    final diff = newer.difference(older).inDays;
+    return diff > 0 ? diff : 0;
+  }
+
+  /// Deterministic net XP calculation across play history:
+  /// - Each completed day: +5 XP (+1 XP if all correct)
+  /// - Each missed day between played days (or strictly before today): -2 XP (floored at 0)
+  static NetXpResult calculateNetXpAndPenalty(
+    List<ScoreHistoryItem> history,
+    String todayDate,
+  ) {
+    if (history.isEmpty) {
+      return const NetXpResult(totalXp: 0, missedDaysPenalty: 0);
+    }
+
+    final byDate = <String, ScoreHistoryItem>{};
+    for (final item in history) {
+      final key = item.editionDate.length >= 10
+          ? item.editionDate.substring(0, 10)
+          : item.editionDate;
+      if (key.length == 10) {
+        byDate[key] = ScoreHistoryItem(
+          editionDate: key,
+          score: item.score,
+          totalRounds: item.totalRounds,
+        );
+      }
+    }
+
+    final sortedAsc = byDate.values.toList()
+      ..sort((a, b) => a.editionDate.compareTo(b.editionDate));
+
+    var xp = 0;
+    var totalPenalty = 0;
+    String? prevDate;
+
+    for (final entry in sortedAsc) {
+      if (prevDate != null) {
+        final gap = (_daysBetween(prevDate, entry.editionDate) - 1);
+        if (gap > 0) {
+          final penalty = gap * missedDayPenaltyXp;
+          totalPenalty += penalty;
+          xp = (xp - penalty).clamp(0, 1000000);
+        }
+      }
+      xp += calculateRunXp(entry.score, entry.totalRounds);
+      prevDate = entry.editionDate;
+    }
+
+    if (prevDate != null && prevDate.compareTo(todayDate) < 0) {
+      final missedSinceLast = _daysBetween(prevDate, todayDate) - 1;
+      if (missedSinceLast > 0) {
+        final penalty = missedSinceLast * missedDayPenaltyXp;
+        totalPenalty += penalty;
+        xp = (xp - penalty).clamp(0, 1000000);
+      }
+    }
+
+    return NetXpResult(totalXp: xp, missedDaysPenalty: totalPenalty);
   }
 
   static String todayIstDate() {

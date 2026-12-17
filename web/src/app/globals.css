@@ -597,7 +597,109 @@ html[data-theme="amoled"] body {
   .animate-dd-react-ring,
   .animate-dd-react-spark,
   .animate-dd-react-float,
-  .animate-dd-react-count {
+  .animate-dd-react-count,
+  .animate-dd-game-bubble,
+  .animate-dd-game-wave,
+  .animate-dd-game-crown,
+  .animate-dd-game-starburst,
+  .animate-dd-game-flash {
     animation: none !important;
   }
+}
+
+/* Catch the Drop — Video-Inspired Liquid Glass & Arcade Effects */
+@keyframes ddGameBubbleRise {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.75);
+  }
+  15% {
+    opacity: 0.45;
+  }
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-280px) scale(1.08);
+  }
+}
+
+@keyframes ddGameWaveSlosh {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-25%);
+  }
+}
+
+@keyframes ddGameCrownSplash {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.45, 0.25);
+  }
+  32% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.06, 1.05);
+  }
+  70% {
+    opacity: 0.85;
+    transform: translateY(-4px) scale(1.14, 0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(12px) scale(1.22, 0.4);
+  }
+}
+
+@keyframes ddGameStarburstRay {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--ray-deg)) translateY(0) scaleY(0.3);
+  }
+  55% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) rotate(var(--ray-deg)) translateY(-44px) scaleY(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--ray-deg)) translateY(-68px) scaleY(0.35);
+  }
+}
+
+@keyframes ddGameBannerPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translateY(8px);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.06) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-dd-game-bubble {
+  animation: ddGameBubbleRise var(--bubble-dur, 7s) linear infinite;
+}
+
+.animate-dd-game-wave {
+  animation: ddGameWaveSlosh 3.6s ease-in-out infinite;
+}
+
+.animate-dd-game-crown {
+  animation: ddGameCrownSplash 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-dd-game-starburst {
+  animation: ddGameStarburstRay 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-dd-game-flash {
+  animation: ddGameBannerPop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

@@ -166,13 +166,43 @@ void main() {
     expect(tappedEmoji, '💡');
   });
 
-  test('DropGameEngine computes Dewdrop -> Rainmaker -> Cloudburst -> Tsunami ranks and streak',
+  test(
+      'DropGameEngine computes 5-tier ranks, +5/+6 XP rules, missed-day -2 XP penalty, and streak',
       () {
     expect(DropGameEngine.getRank(0).current.name, 'Dewdrop');
-    expect(DropGameEngine.getRank(250).current.name, 'Rainmaker');
-    expect(DropGameEngine.getRank(700).current.name, 'Cloudburst');
-    expect(DropGameEngine.getRank(1500).current.name, 'Tsunami');
-    expect(DropGameEngine.calculateRunXp(6, 6), 175);
+    expect(DropGameEngine.getRank(99).current.name, 'Dewdrop');
+    expect(DropGameEngine.getRank(100).current.name, 'Rainmaker');
+    expect(DropGameEngine.getRank(250).current.name, 'Hailstorm');
+    expect(DropGameEngine.getRank(500).current.name, 'Cloudburst');
+    expect(DropGameEngine.getRank(1000).current.name, 'Hurricane');
+
+    // +5 XP for completing today's game; +1 XP bonus only when all rounds correct
+    expect(DropGameEngine.calculateRunXp(0, 6), 5);
+    expect(DropGameEngine.calculateRunXp(5, 6), 5);
+    expect(DropGameEngine.calculateRunXp(6, 6), 6);
+
+    // Missed day penalty: played Dec 14 (6/6 => +6), missed Dec 15 (-2 => 4),
+    // played Dec 16 (4/6 => +5 => 9), today is Dec 17 (not yet missed => 9)
+    final net = DropGameEngine.calculateNetXpAndPenalty(
+      const [
+        ScoreHistoryItem(editionDate: '2026-12-14', score: 6, totalRounds: 6),
+        ScoreHistoryItem(editionDate: '2026-12-16', score: 4, totalRounds: 6),
+      ],
+      '2026-12-17',
+    );
+    expect(net.totalXp, 9);
+    expect(net.missedDaysPenalty, 2);
+
+    // Floored at 0 XP when many days missed
+    final floored = DropGameEngine.calculateNetXpAndPenalty(
+      const [
+        ScoreHistoryItem(editionDate: '2026-12-01', score: 3, totalRounds: 6),
+      ],
+      '2026-12-17',
+    );
+    expect(floored.totalXp, 0);
+    expect(floored.missedDaysPenalty, 30);
+
     expect(
       DropGameEngine.calculateStreak(
         ['2026-12-17', '2026-12-16', '2026-12-15', '2026-12-12'],

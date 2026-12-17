@@ -30,7 +30,7 @@ const GUIDE_SECTIONS = [
     icon: Droplets,
     title: "Catch the Drop (Daily Game)",
     detail:
-      "Tap the cyan droplet icon at the top-left to play today's 60-second Fact vs. Myth game, build your daily streak, and rank up from Dewdrop → Rainmaker → Cloudburst → Tsunami.",
+      "Tap the cyan droplet icon at the top-left to play today's 60-second Fact vs. Myth game (+5 XP/day, +1 XP perfect bonus), build your streak, compete in the Top 10 leaderboard, and rank up from Dewdrop → Rainmaker → Hailstorm → Cloudburst → Hurricane.",
   },
   {
     icon: Bookmark,

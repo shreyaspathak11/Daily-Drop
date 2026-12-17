@@ -38,7 +38,7 @@ const List<_GuideItem> _guideItems = [
     icon: LucideIcons.droplets,
     title: 'Catch the Drop (Daily Game)',
     description:
-        'Tap the cyan droplet icon at the top-left to play today\'s 60-second Fact vs. Myth arcade, build your daily streak, and rank up from Dewdrop → Rainmaker → Cloudburst → Tsunami.',
+        'Tap the cyan droplet icon at the top-left to play today\'s 60-second Fact vs. Myth arcade (+5 XP/day, +1 XP perfect bonus), compete in the Top 10 leaderboard, and rank up from Dewdrop → Rainmaker → Hailstorm → Cloudburst → Hurricane.',
   ),
   _GuideItem(
     icon: LucideIcons.bookmark,
