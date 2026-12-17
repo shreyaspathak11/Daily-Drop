@@ -23,6 +23,7 @@ import { NavigationGuideModal } from "@/components/pwa/navigation-guide-modal";
 import { ShortsNewsCard } from "@/components/pwa/shorts-news-card";
 import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { usePreferences } from "@/components/settings/preferences-provider";
+import { useDailyGameQuery } from "@/hooks/use-daily-queries";
 import type { AudioBriefingMode } from "@/lib/audio-briefing";
 import { applyOptimisticReactionToggle } from "@/lib/reactions";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -107,6 +108,8 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
   const [signInPromptOpen, setSignInPromptOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [gameOpen, setGameOpen] = useState(false);
+  const { data: dailyGame } = useDailyGameQuery(true);
+  const gameStreak = dailyGame?.stats?.streak ?? 0;
 
   const deckRef = useRef<HTMLDivElement | null>(null);
   const nextOffsetRef = useRef<number>(nextOffset);
@@ -367,9 +370,14 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
             onClick={() => setGameOpen(true)}
             aria-label="Play Catch the Drop daily game"
             title="Catch the Drop — Daily Game"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-sky-500 via-cyan-400 to-emerald-400 text-slate-950 shadow-[0_4px_16px_rgba(14,165,233,0.45)] ring-1 ring-white/40 transition hover:brightness-110 active:scale-95"
+            className="relative flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-sky-500 via-cyan-400 to-emerald-400 text-slate-950 shadow-[0_4px_16px_rgba(14,165,233,0.45)] ring-1 ring-white/40 transition hover:brightness-110 active:scale-95"
           >
             <Droplets className="h-[18px] w-[18px] stroke-[2.4]" />
+            {gameStreak > 0 && (
+              <span className="absolute -bottom-1 -right-1.5 rounded-full border border-orange-400/80 bg-slate-950 px-1 py-[1px] text-[8.5px] font-extrabold leading-none text-orange-200 shadow">
+                🔥{gameStreak}
+              </span>
+            )}
           </button>
         </div>
 

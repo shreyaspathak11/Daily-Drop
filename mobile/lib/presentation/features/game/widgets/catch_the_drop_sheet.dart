@@ -10,8 +10,8 @@ import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/config/env_config.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
-import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/domain/entities/game_entity.dart';
+import 'package:daily_drop/presentation/features/game/controller/game_controller.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_arcade_painters.dart';
 
 Future<void> showCatchTheDropSheet(
@@ -45,16 +45,10 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
   late final AnimationController _fallController;
   late final AnimationController _fxController;
 
-  bool _loading = true;
-  String _editionDate = DropGameEngine.todayIstDate();
-  List<GameRound> _rounds = const [];
-  DailyGameStats _stats = const DailyGameStats();
-  List<LeaderboardEntry> _leaderboard = const [];
-  SavedDayProgress? _savedProgress;
-
   _GamePhase _phase = _GamePhase.intro;
   _SummaryTab _summaryTab = _SummaryTab.score;
   bool _showIntroLeaderboard = false;
+  bool _syncedInitialPhase = false;
 
   int _roundIdx = 0;
   List<bool> _results = [];
@@ -86,7 +80,37 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
       duration: const Duration(milliseconds: 680),
     );
 
-    _loadGame();
+    final initial = ref.read(dailyGameProvider);
+    if (initial.hasLoaded && initial.rounds.isNotEmpty) {
+      _syncPhaseFromState(initial);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(dailyGameProvider.notifier).loadIfNeeded().then((_) {
+        if (!mounted) return;
+        if (!_syncedInitialPhase) {
+          setState(() => _syncPhaseFromState(ref.read(dailyGameProvider)));
+        }
+      });
+    });
+  }
+
+  void _syncPhaseFromState(DailyGameState gameState) {
+    if (!gameState.hasLoaded || gameState.rounds.isEmpty) return;
+    _syncedInitialPhase = true;
+    if (gameState.stats.playedToday && gameState.stats.todayResults.isNotEmpty) {
+      _results = List<bool>.from(gameState.stats.todayResults);
+      _phase = _GamePhase.summary;
+      _summaryTab = _SummaryTab.score;
+    } else if (gameState.canResume && gameState.savedProgress != null) {
+      _roundIdx = gameState.savedProgress!.roundIdx;
+      _results = List<bool>.from(gameState.savedProgress!.results);
+      _phase = _GamePhase.intro;
+    } else {
+      _roundIdx = 0;
+      _results = [];
+      _phase = _GamePhase.intro;
+    }
   }
 
   @override
@@ -97,69 +121,25 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
     super.dispose();
   }
 
-  Future<void> _loadGame() async {
-    setState(() => _loading = true);
-    try {
-      final repo = ref.read(gameRepositoryProvider);
-      final data = await repo.fetchTodayGame();
-      if (!mounted) return;
-
-      final saved = data.stats.playedToday
-          ? null
-          : repo.readSameDayProgress(data.editionDate);
-      final validSaved = saved != null &&
-              saved.roundIdx > 0 &&
-              saved.roundIdx < data.rounds.length
-          ? saved
-          : null;
-
-      setState(() {
-        _editionDate = data.editionDate;
-        _rounds = data.rounds;
-        _stats = data.stats;
-        _leaderboard = data.leaderboard;
-        _savedProgress = validSaved;
-
-        if (data.stats.playedToday && data.stats.todayResults.isNotEmpty) {
-          _results = List<bool>.from(data.stats.todayResults);
-          _phase = _GamePhase.summary;
-          _summaryTab = _SummaryTab.score;
-        } else {
-          if (validSaved != null) {
-            _roundIdx = validSaved.roundIdx;
-            _results = List<bool>.from(validSaved.results);
-          }
-          _phase = _GamePhase.intro;
-        }
-        _loading = false;
-      });
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
   void _startOrResumeRun({bool forceFresh = false}) {
     MotionCurves.impactLight();
-    final repo = ref.read(gameRepositoryProvider);
-    final shouldResume = !forceFresh &&
-        _savedProgress != null &&
-        _savedProgress!.roundIdx > 0 &&
-        _savedProgress!.roundIdx < _rounds.length;
+    final gameState = ref.read(dailyGameProvider);
+    final controller = ref.read(dailyGameProvider.notifier);
+    final shouldResume = !forceFresh && gameState.canResume;
 
     if (forceFresh) {
-      repo.saveSameDayProgress(null);
+      controller.clearMidGameProgress();
     }
 
     setState(() {
-      _isPracticeReplay = _stats.playedToday;
+      _isPracticeReplay = gameState.stats.playedToday;
       _showIntroLeaderboard = false;
-      if (shouldResume) {
-        _roundIdx = _savedProgress!.roundIdx;
-        _results = List<bool>.from(_savedProgress!.results);
+      if (shouldResume && gameState.savedProgress != null) {
+        _roundIdx = gameState.savedProgress!.roundIdx;
+        _results = List<bool>.from(gameState.savedProgress!.results);
       } else {
         _roundIdx = 0;
         _results = [];
-        _savedProgress = null;
       }
       _lastRound = null;
       _phase = _GamePhase.playing;
@@ -170,8 +150,9 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
 
   void _submitAnswer(String action) {
     _fallController.stop();
-    if (_roundIdx >= _rounds.length) return;
-    final round = _rounds[_roundIdx];
+    final gameState = ref.read(dailyGameProvider);
+    if (_roundIdx >= gameState.rounds.length) return;
+    final round = gameState.rounds[_roundIdx];
     final correct = action == 'timeout'
         ? false
         : action == 'catch'
@@ -186,15 +167,12 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
 
     final nextResults = [..._results, correct];
 
-    // Persist same-day mid-game progress so user can resume anytime today
-    if (!_isPracticeReplay && _roundIdx + 1 < _rounds.length) {
-      final progress = SavedDayProgress(
-        editionDate: _editionDate,
-        roundIdx: _roundIdx + 1,
-        results: nextResults,
-      );
-      _savedProgress = progress;
-      ref.read(gameRepositoryProvider).saveSameDayProgress(progress);
+    // Persist same-day mid-game progress via Riverpod GameController
+    if (!_isPracticeReplay && _roundIdx + 1 < gameState.rounds.length) {
+      ref.read(dailyGameProvider.notifier).recordMidGameProgress(
+            nextRoundIdx: _roundIdx + 1,
+            results: nextResults,
+          );
     }
 
     setState(() {
@@ -209,32 +187,24 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
 
   Future<void> _advanceRound() async {
     MotionCurves.tapTick();
+    final gameState = ref.read(dailyGameProvider);
     final nextIdx = _roundIdx + 1;
-    if (nextIdx >= _rounds.length) {
+    if (nextIdx >= gameState.rounds.length) {
       final score = _results.where((ok) => ok).length;
-      final total = _rounds.isEmpty ? _results.length : _rounds.length;
+      final total =
+          gameState.rounds.isEmpty ? _results.length : gameState.rounds.length;
 
       setState(() {
-        _savedProgress = null;
         _summaryTab = _SummaryTab.score;
         _phase = _GamePhase.summary;
       });
 
       if (!_isPracticeReplay) {
-        final saveResult = await ref.read(gameRepositoryProvider).saveRunScore(
-              editionDate: _editionDate,
+        await ref.read(dailyGameProvider.notifier).completeRun(
               score: score,
               totalRounds: total,
               results: _results,
             );
-        if (mounted) {
-          setState(() {
-            _stats = saveResult.stats;
-            if (saveResult.leaderboard.isNotEmpty) {
-              _leaderboard = saveResult.leaderboard;
-            }
-          });
-        }
       }
     } else {
       setState(() {
@@ -249,14 +219,16 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
 
   Future<void> _shareScorecard() async {
     MotionCurves.tapTick();
+    final gameState = ref.read(dailyGameProvider);
     final score = _results.where((ok) => ok).length;
-    final rankInfo = DropGameEngine.getRank(_stats.totalXp);
+    final rankInfo = gameState.rankInfo;
     final text = DropGameEngine.buildShareScorecard(
-      editionDate: _editionDate,
+      editionDate: gameState.editionDate,
       score: score,
-      totalRounds: _rounds.isEmpty ? _results.length : _rounds.length,
+      totalRounds:
+          gameState.rounds.isEmpty ? _results.length : gameState.rounds.length,
       results: _results,
-      streak: _stats.streak < 1 ? 1 : _stats.streak,
+      streak: gameState.stats.streak < 1 ? 1 : gameState.stats.streak,
       rank: rankInfo.current,
       appUrl: EnvConfig.webAppUrl,
     );
@@ -265,8 +237,10 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
 
   @override
   Widget build(BuildContext context) {
-    final rankInfo = DropGameEngine.getRank(_stats.totalXp);
-    final totalRounds = _rounds.isEmpty ? 6 : _rounds.length;
+    final gameState = ref.watch(dailyGameProvider);
+    final rankInfo = gameState.rankInfo;
+    final rounds = gameState.rounds;
+    final totalRounds = rounds.isEmpty ? 6 : rounds.length;
     final correctSoFar = _results.where((ok) => ok).length;
     final fillRatio = _phase == _GamePhase.summary
         ? (0.36 + (correctSoFar / totalRounds) * 0.54)
@@ -328,18 +302,21 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
             // Foreground layout
             Column(
               children: [
-                _buildTopHudBar(rankInfo, totalRounds),
+                _buildTopHudBar(gameState, rankInfo, totalRounds),
                 Expanded(
-                  child: _loading
+                  child: gameState.isLoading && rounds.isEmpty
                       ? _buildLoadingState()
-                      : _rounds.isEmpty
+                      : rounds.isEmpty
                           ? _buildEmptyState()
                           : switch (_phase) {
-                              _GamePhase.intro => _buildIntro(rankInfo),
+                              _GamePhase.intro => _buildIntro(gameState, rankInfo),
                               _GamePhase.playing || _GamePhase.feedback =>
-                                _buildPlayArena(fillRatio),
-                              _GamePhase.summary =>
-                                _buildVictorySummary(rankInfo, correctSoFar),
+                                _buildPlayArena(gameState, fillRatio),
+                              _GamePhase.summary => _buildVictorySummary(
+                                  gameState,
+                                  rankInfo,
+                                  correctSoFar,
+                                ),
                             },
                 ),
               ],
@@ -352,7 +329,11 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
 
   /// Single floating frosted-glass HUD bar matching the video:
   /// [ 🔥 5 ]   💧💧💧💧💧💧   RankName  ×
-  Widget _buildTopHudBar(DropRankProgress rankInfo, int totalRounds) {
+  Widget _buildTopHudBar(
+    DailyGameState gameState,
+    DropRankProgress rankInfo,
+    int totalRounds,
+  ) {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         SizeConfig.w(12),
@@ -402,7 +383,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
                       Text('🔥', style: TextStyle(fontSize: SizeConfig.sp(12))),
                       SizedBox(width: SizeConfig.w(3)),
                       Text(
-                        '${_stats.streak}',
+                        '${gameState.stats.streak}',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: SizeConfig.sp(12),
                           fontWeight: FontWeight.w800,
@@ -512,10 +493,10 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
     );
   }
 
-  Widget _buildIntro(DropRankProgress rankInfo) {
-    final canResume = _savedProgress != null &&
-        _savedProgress!.roundIdx > 0 &&
-        _savedProgress!.roundIdx < _rounds.length;
+  Widget _buildIntro(DailyGameState gameState, DropRankProgress rankInfo) {
+    final rounds = gameState.rounds;
+    final canResume = gameState.canResume;
+    final savedProgress = gameState.savedProgress;
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -565,7 +546,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
 
           if (_showIntroLeaderboard)
             _buildFrostedCard(
-              child: _buildLeaderboardList(),
+              child: _buildLeaderboardList(gameState.leaderboard),
             )
           else ...[
             _buildFrostedCard(
@@ -595,7 +576,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
                   SizeConfig.verticalSpacer(1.6),
                   VideoRankTrackBar(
                     rankInfo: rankInfo,
-                    totalXp: _stats.totalXp,
+                    totalXp: gameState.stats.totalXp,
                   ),
                 ],
               ),
@@ -605,7 +586,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
               animation: _ambientController,
               builder: (context, _) => CrystalTumblerGlass(
                 fillRatio: canResume
-                    ? (0.20 + (_results.where((r) => r).length / _rounds.length) * 0.6)
+                    ? (0.20 + (_results.where((r) => r).length / rounds.length) * 0.6)
                     : 0.34,
                 wavePhase: _ambientController.value,
                 glowIntensity: 0.65,
@@ -635,9 +616,9 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
                   ),
                   alignment: Alignment.center,
                   child: Text(
-                    canResume
-                        ? 'Resume Drop ${_savedProgress!.roundIdx + 1} / ${_rounds.length}'
-                        : 'Play Today\'s ${_rounds.length} Drops',
+                    canResume && savedProgress != null
+                        ? 'Resume Drop ${savedProgress.roundIdx + 1} / ${rounds.length}'
+                        : 'Play Today\'s ${rounds.length} Drops',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: SizeConfig.sp(14.5),
                       fontWeight: FontWeight.w800,
@@ -669,9 +650,10 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
 
   /// Active falling droplet + curved crystal glass + Catch/Pop pill controls
   /// + stylized splash / MYTH BUSTED starburst feedback matching the video.
-  Widget _buildPlayArena(double fillRatio) {
+  Widget _buildPlayArena(DailyGameState gameState, double fillRatio) {
+    final rounds = gameState.rounds;
     final isFeedback = _phase == _GamePhase.feedback;
-    final round = isFeedback ? (_lastRound ?? _rounds[_roundIdx]) : _rounds[_roundIdx];
+    final round = isFeedback ? (_lastRound ?? rounds[_roundIdx]) : rounds[_roundIdx];
 
     final isCatchSplash = isFeedback && _lastAction == 'catch';
     final isPopBurst = isFeedback && _lastAction == 'pop';
@@ -763,7 +745,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
                                       child: Column(
                                         children: [
                                           Text(
-                                            'DROP ${_roundIdx + 1} / ${_rounds.length} · ${round.sourceTag}',
+                                            'DROP ${_roundIdx + 1} / ${rounds.length} · ${round.sourceTag}',
                                             style: GoogleFonts.plusJakartaSans(
                                               fontSize: SizeConfig.sp(9.8),
                                               fontWeight: FontWeight.w800,
@@ -970,7 +952,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
                   ),
                   alignment: Alignment.center,
                   child: Text(
-                    _roundIdx + 1 >= _rounds.length
+                    _roundIdx + 1 >= rounds.length
                         ? 'Claim Daily XP →'
                         : 'Next Drop →',
                     style: GoogleFonts.plusJakartaSans(
@@ -1036,8 +1018,13 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
 
   /// Victory screen faithfully matching frame 00:09 of the concept video
   /// plus Score | Top 10 | Stories tabs above the radiant turquoise glass.
-  Widget _buildVictorySummary(DropRankProgress rankInfo, int score) {
-    final total = _rounds.isEmpty ? _results.length : _rounds.length;
+  Widget _buildVictorySummary(
+    DailyGameState gameState,
+    DropRankProgress rankInfo,
+    int score,
+  ) {
+    final rounds = gameState.rounds;
+    final total = rounds.isEmpty ? _results.length : rounds.length;
     final isPerfect = total > 0 && score >= total;
     final xpAwarded = DropGameEngine.calculateRunXp(score, total);
 
@@ -1145,12 +1132,12 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
                     SizeConfig.verticalSpacer(1.6),
                     VideoRankTrackBar(
                       rankInfo: rankInfo,
-                      totalXp: _stats.totalXp,
+                      totalXp: gameState.stats.totalXp,
                     ),
-                    if (_stats.missedDaysPenalty > 0) ...[
+                    if (gameState.stats.missedDaysPenalty > 0) ...[
                       SizeConfig.verticalSpacer(0.8),
                       Text(
-                        'Includes -${_stats.missedDaysPenalty} XP from missed days (-2 XP/day)',
+                        'Includes -${gameState.stats.missedDaysPenalty} XP from missed days (-2 XP/day)',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: SizeConfig.sp(10),
                           color: const Color(0xFFFDA4AF),
@@ -1215,8 +1202,9 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
                     ),
                   ],
                 ),
-              _SummaryTab.leaderboard => _buildLeaderboardList(),
-              _SummaryTab.stories => _buildStoriesRecap(),
+              _SummaryTab.leaderboard =>
+                _buildLeaderboardList(gameState.leaderboard),
+              _SummaryTab.stories => _buildStoriesRecap(rounds),
             },
           ),
 
@@ -1238,8 +1226,8 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
     );
   }
 
-  Widget _buildLeaderboardList() {
-    if (_leaderboard.isEmpty) {
+  Widget _buildLeaderboardList(List<LeaderboardEntry> leaderboard) {
+    if (leaderboard.isEmpty) {
       return Padding(
         padding: EdgeInsets.symmetric(vertical: SizeConfig.h(20)),
         child: Text(
@@ -1277,8 +1265,8 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
           ],
         ),
         SizeConfig.verticalSpacer(1.0),
-        ...List.generate(_leaderboard.length, (i) {
-          final entry = _leaderboard[i];
+        ...List.generate(leaderboard.length, (i) {
+          final entry = leaderboard[i];
           final entryRank = DropGameEngine.getRank(entry.totalXp).current;
           final badge = switch (i) {
             0 => '🥇',
@@ -1371,11 +1359,11 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
     );
   }
 
-  Widget _buildStoriesRecap() {
+  Widget _buildStoriesRecap(List<GameRound> rounds) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: List.generate(_rounds.length, (idx) {
-        final round = _rounds[idx];
+      children: List.generate(rounds.length, (idx) {
+        final round = rounds[idx];
         final ok = idx < _results.length ? _results[idx] : false;
         return Container(
           margin: EdgeInsets.only(bottom: SizeConfig.h(8)),

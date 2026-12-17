@@ -13,6 +13,7 @@ class ShortsTopOverlayBar extends StatelessWidget {
     required this.onTitleTap,
     required this.onSettingsTap,
     this.onGameTap,
+    this.gameStreak = 0,
     this.onGuideTap,
   });
 
@@ -21,6 +22,7 @@ class ShortsTopOverlayBar extends StatelessWidget {
   final VoidCallback onTitleTap;
   final VoidCallback onSettingsTap;
   final VoidCallback? onGameTap;
+  final int gameStreak;
   final VoidCallback? onGuideTap;
 
   @override
@@ -91,38 +93,71 @@ class ShortsTopOverlayBar extends StatelessWidget {
                           MotionCurves.tapTick();
                           onGameTap!();
                         },
-                        child: Container(
-                          width: SizeConfig.r(36),
-                          height: SizeConfig.r(36),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              begin: Alignment.bottomLeft,
-                              end: Alignment.topRight,
-                              colors: [
-                                Color(0xFF0EA5E9),
-                                Color(0xFF22D3EE),
-                                Color(0xFF34D399),
-                              ],
-                            ),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.42),
-                              width: 1,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF0EA5E9)
-                                    .withValues(alpha: 0.42),
-                                blurRadius: SizeConfig.r(14),
-                                offset: Offset(0, SizeConfig.h(4)),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: SizeConfig.r(36),
+                              height: SizeConfig.r(36),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: const LinearGradient(
+                                  begin: Alignment.bottomLeft,
+                                  end: Alignment.topRight,
+                                  colors: [
+                                    Color(0xFF0EA5E9),
+                                    Color(0xFF22D3EE),
+                                    Color(0xFF34D399),
+                                  ],
+                                ),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.42),
+                                  width: 1,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF0EA5E9)
+                                        .withValues(alpha: 0.42),
+                                    blurRadius: SizeConfig.r(14),
+                                    offset: Offset(0, SizeConfig.h(4)),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                          child: Icon(
-                            LucideIcons.droplets,
-                            size: SizeConfig.r(18),
-                            color: const Color(0xFF0F172A),
-                          ),
+                              child: Icon(
+                                LucideIcons.droplets,
+                                size: SizeConfig.r(18),
+                                color: const Color(0xFF0F172A),
+                              ),
+                            ),
+                            if (gameStreak > 0)
+                              Positioned(
+                                right: -SizeConfig.w(4),
+                                bottom: -SizeConfig.h(3),
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: SizeConfig.w(4),
+                                    vertical: SizeConfig.h(1),
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF0F172A),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: const Color(0xFFFB923C),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '🔥$gameStreak',
+                                    style: TextStyle(
+                                      fontSize: SizeConfig.sp(8.5),
+                                      fontWeight: FontWeight.w800,
+                                      color: const Color(0xFFFED7AA),
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ],

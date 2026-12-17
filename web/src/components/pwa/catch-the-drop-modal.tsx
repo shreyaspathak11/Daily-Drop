@@ -14,6 +14,10 @@ import {
 } from "lucide-react";
 
 import {
+  useDailyGameQuery,
+  useSubmitGameScoreMutation,
+} from "@/hooks/use-daily-queries";
+import {
   buildShareScorecard,
   calculateNetXpAndPenalty,
   calculateRunXp,
@@ -21,7 +25,6 @@ import {
   DROP_RANK_TIERS,
   getPlayerRank,
   getTodayIstEditionDate,
-  type DailyGameResponse,
   type DailyGameStats,
   type GameRound,
   type LeaderboardEntry,
@@ -376,7 +379,9 @@ export function CatchTheDropModal({
   onClose,
   onJumpToDrop,
 }: CatchTheDropModalProps) {
-  const [loading, setLoading] = useState(false);
+  const { data: gameData, isPending: gamePending } = useDailyGameQuery(open);
+  const submitScoreMutation = useSubmitGameScoreMutation();
+
   const [editionDate, setEditionDate] = useState(getTodayIstEditionDate());
   const [rounds, setRounds] = useState<GameRound[]>([]);
   const [stats, setStats] = useState<DailyGameStats>({
@@ -407,6 +412,9 @@ export function CatchTheDropModal({
 
   const rafRef = useRef<number | null>(null);
   const roundStartRef = useRef<number>(0);
+  const initializedOpenRef = useRef<boolean>(false);
+
+  const loading = gamePending && rounds.length === 0;
 
   const stopFallLoop = useCallback(() => {
     if (rafRef.current !== null) {
@@ -417,59 +425,49 @@ export function CatchTheDropModal({
 
   useEffect(() => {
     if (!open) {
+      initializedOpenRef.current = false;
       stopFallLoop();
       return;
     }
-    let cancelled = false;
-    setLoading(true);
-    fetch("/api/game/today", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: DailyGameResponse | null) => {
-        if (cancelled || !data) return;
-        const today = data.edition_date;
-        const loadedRounds = data.rounds || [];
-        setEditionDate(today);
-        setRounds(loadedRounds);
-        setLeaderboard(data.leaderboard || []);
+    if (!gameData) return;
 
-        const local = readLocalStats(today);
-        const merged: DailyGameStats =
-          data.stats.gamesPlayed >= local.gamesPlayed ? data.stats : local;
-        setStats(merged);
+    const today = gameData.edition_date;
+    const loadedRounds = gameData.rounds || [];
+    setEditionDate(today);
+    setRounds(loadedRounds);
+    setLeaderboard(gameData.leaderboard || []);
 
-        if (merged.playedToday && merged.todayResults.length > 0) {
-          saveSameDayProgress(null);
-          setResults(merged.todayResults);
-          setEarnedXp(
-            calculateRunXp(merged.todayScore ?? 0, loadedRounds.length || 6)
-          );
-          setSummaryTab("victory");
-          setPhase("summary");
-          return;
-        }
+    const local = readLocalStats(today);
+    const merged: DailyGameStats =
+      gameData.stats.gamesPlayed >= local.gamesPlayed ? gameData.stats : local;
+    setStats(merged);
 
-        // Same-day resume check: if user left mid-game today, restore exact position!
-        const partial = readSameDayProgress(today);
-        if (partial && partial.roundIdx < loadedRounds.length) {
-          setRoundIdx(partial.roundIdx);
-          setResults(partial.results);
-          setPhase("intro");
-        } else {
-          setRoundIdx(0);
-          setResults([]);
-          setPhase("intro");
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    if (initializedOpenRef.current) return;
+    initializedOpenRef.current = true;
 
-    return () => {
-      cancelled = true;
-      stopFallLoop();
-    };
-  }, [open, stopFallLoop]);
+    if (merged.playedToday && merged.todayResults.length > 0) {
+      saveSameDayProgress(null);
+      setResults(merged.todayResults);
+      setEarnedXp(
+        calculateRunXp(merged.todayScore ?? 0, loadedRounds.length || 6)
+      );
+      setSummaryTab("victory");
+      setPhase("summary");
+      return;
+    }
+
+    // Same-day resume check: if user left mid-game today, restore exact position!
+    const partial = readSameDayProgress(today);
+    if (partial && partial.roundIdx < loadedRounds.length) {
+      setRoundIdx(partial.roundIdx);
+      setResults(partial.results);
+      setPhase("intro");
+    } else {
+      setRoundIdx(0);
+      setResults([]);
+      setPhase("intro");
+    }
+  }, [open, gameData, stopFallLoop]);
 
   const finishGame = useCallback(
     async (finalResults: boolean[]) => {
@@ -490,34 +488,23 @@ export function CatchTheDropModal({
       setStats(localUpdated);
 
       try {
-        const resp = await fetch("/api/game/today", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            editionDate,
-            score,
-            totalRounds,
-            results: finalResults,
-          }),
+        const saved = await submitScoreMutation.mutateAsync({
+          editionDate,
+          score,
+          totalRounds,
+          results: finalResults,
         });
-        if (resp.ok) {
-          const saved = (await resp.json()) as {
-            saved?: boolean;
-            stats?: DailyGameStats;
-            leaderboard?: LeaderboardEntry[];
-          };
-          if (saved.saved && saved.stats) {
-            setStats(saved.stats);
-          }
-          if (Array.isArray(saved.leaderboard)) {
-            setLeaderboard(saved.leaderboard);
-          }
+        if (saved.saved && saved.stats) {
+          setStats(saved.stats);
+        }
+        if (Array.isArray(saved.leaderboard)) {
+          setLeaderboard(saved.leaderboard);
         }
       } catch {
         // Local stats already updated
       }
     },
-    [editionDate, rounds.length]
+    [editionDate, rounds.length, submitScoreMutation]
   );
 
   const handleAnswer = useCallback(

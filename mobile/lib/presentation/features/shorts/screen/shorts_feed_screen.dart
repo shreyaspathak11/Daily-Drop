@@ -13,6 +13,7 @@ import 'package:daily_drop/core/widgets/sign_in_prompt_dialog.dart';
 import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/presentation/features/audio_briefing/controller/audio_controller.dart';
 import 'package:daily_drop/presentation/features/audio_briefing/widgets/audio_briefing_sheet.dart';
+import 'package:daily_drop/presentation/features/game/controller/game_controller.dart';
 import 'package:daily_drop/presentation/features/game/widgets/catch_the_drop_sheet.dart';
 import 'package:daily_drop/presentation/features/shorts/controller/shorts_controller.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/end_of_feed_page.dart';
@@ -46,6 +47,8 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Pre-warm today's Catch the Drop game in Riverpod so opening it is instant
+      ref.read(dailyGameProvider.notifier).loadIfNeeded();
       final user = ref.read(supabaseClientProvider).auth.currentUser;
       if (user == null) return;
       final prefs = ref.read(sharedPrefsProvider);
@@ -68,6 +71,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
       if (pausedAt != null &&
           DateTime.now().difference(pausedAt) >= const Duration(minutes: 3)) {
         ref.read(shortsFeedProvider.notifier).refreshLatest();
+        ref.read(dailyGameProvider.notifier).loadIfNeeded();
       }
     }
   }
@@ -145,6 +149,8 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
             ref.read(supabaseClientProvider).auth.currentUser) !=
         null;
     final audioState = ref.watch(audioBriefingProvider);
+    final gameStreak =
+        ref.watch(dailyGameProvider.select((s) => s.stats.streak));
     final controller = ref.read(shortsFeedProvider.notifier);
 
     const freeGuestLimit = 2;
@@ -286,6 +292,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                   right: 0,
                   child: ShortsTopOverlayBar(
                     hasStoryUnderHeader: hasStoryUnderHeader,
+                    gameStreak: gameStreak,
                     onAudioTap: () => _openAudioSheet(AudioBriefingMode.top5),
                     onGameTap: () => showCatchTheDropSheet(
                       context,

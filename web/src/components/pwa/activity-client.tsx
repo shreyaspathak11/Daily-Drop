@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
 import Link from "next/link";
 import { MessageSquare } from "lucide-react";
 
-import { useAppData } from "@/components/pwa/app-data-provider";
 import { SectionGuideTip } from "@/components/pwa/section-guide-tip";
 import { usePreferences } from "@/components/settings/preferences-provider";
+import { useActivityFeedQuery } from "@/hooks/use-daily-queries";
 import { formatRelativeTime } from "@/lib/format";
 import type { ActivityEvent } from "@/types/database";
 
@@ -16,15 +15,11 @@ interface ActivityClientProps {
 
 export function ActivityClient({ initialEvents = [] }: ActivityClientProps) {
   const { preferences } = usePreferences();
-  const { activity, activityLoading, ensureActivityLoaded } = useAppData();
+  const { data: activity, isPending } = useActivityFeedQuery();
   const isLight = preferences.theme === "light";
 
-  useEffect(() => {
-    void ensureActivityLoaded(false);
-  }, [ensureActivityLoaded]);
-
   const events = activity?.events ?? initialEvents;
-  const showInlineSkeleton = activityLoading && events.length === 0;
+  const showInlineSkeleton = isPending && events.length === 0;
 
   return (
     <div className="space-y-4">
