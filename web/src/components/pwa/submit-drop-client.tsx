@@ -8,7 +8,6 @@ import {
   Link2,
   Loader2,
   Rocket,
-  X,
 } from "lucide-react";
 
 import { SectionGuideTip } from "@/components/pwa/section-guide-tip";
@@ -101,35 +100,28 @@ export function SubmitDropClient() {
   };
 
   return (
-    <div className="flex min-h-[calc(100dvh-2rem)] flex-col">
-      {/* Header */}
-      <div
-        className={`mb-6 flex items-center justify-between border-b pb-3.5 ${
-          isLight ? "border-slate-200" : "border-white/[0.06]"
-        }`}
-      >
-        <div className="w-8" />
-        <h1
-          className={`flex items-center gap-2 text-[17px] font-bold tracking-tight ${
-            isLight ? "text-slate-900" : "text-white"
-          }`}
-        >
-          <span>Drop a Link</span>
-          <Link2
-            className={`h-4 w-4 ${isLight ? "text-indigo-600" : "text-cyan-400"}`}
-          />
-        </h1>
-        <Link
-          href="/"
-          aria-label="Close"
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition ${
-            isLight
-              ? "border-slate-300 bg-white text-slate-600 hover:border-blue-400 hover:text-slate-900"
-              : "border-white/10 bg-white/[0.04] text-slate-300 hover:text-white"
-          }`}
-        >
-          <X className="h-4 w-4" />
-        </Link>
+    <div className="flex flex-col space-y-4 pb-6">
+      {/* Section Heading (stays inside persistent MobileShell top + bottom nav) */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1
+            className={`flex items-center gap-2 text-[22px] font-extrabold tracking-tight ${
+              isLight ? "text-slate-900" : "text-white"
+            }`}
+          >
+            <span>Drop a Link</span>
+            <Link2
+              className={`h-4 w-4 ${isLight ? "text-indigo-600" : "text-cyan-400"}`}
+            />
+          </h1>
+          <p
+            className={`mt-0.5 text-xs ${
+              isLight ? "text-slate-500" : "text-slate-400"
+            }`}
+          >
+            Share a tech or AI story for the community feed
+          </p>
+        </div>
       </div>
 
       <SectionGuideTip

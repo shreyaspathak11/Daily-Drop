@@ -22,7 +22,9 @@ import 'package:daily_drop/presentation/features/contribute/widgets/submit_link_
 import 'package:daily_drop/presentation/features/contribute/widgets/submit_success_view.dart';
 
 class SubmitStoryScreen extends ConsumerStatefulWidget {
-  const SubmitStoryScreen({super.key});
+  const SubmitStoryScreen({super.key, this.embeddedInShell = false});
+
+  final bool embeddedInShell;
 
   @override
   ConsumerState<SubmitStoryScreen> createState() => _SubmitStoryScreenState();
@@ -116,9 +118,14 @@ class _SubmitStoryScreenState extends ConsumerState<SubmitStoryScreen> {
       child: Scaffold(
         backgroundColor: palette.background,
         body: SafeArea(
+          top: !widget.embeddedInShell,
+          bottom: !widget.embeddedInShell,
           child: Column(
             children: [
-              const PrimaryAppBar(title: 'Contribute a Story'),
+              PrimaryAppBar(
+                title: 'Contribute a Story',
+                showBackButton: !widget.embeddedInShell,
+              ),
               Expanded(
                 child: _submittedTitle != null
                     ? SubmitSuccessView(

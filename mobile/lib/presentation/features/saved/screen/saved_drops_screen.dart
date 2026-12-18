@@ -23,7 +23,9 @@ import 'package:daily_drop/presentation/features/saved/widgets/saved_shelf_card.
 import 'package:daily_drop/presentation/features/saved/widgets/saved_spotlight_card.dart';
 
 class SavedDropsScreen extends ConsumerStatefulWidget {
-  const SavedDropsScreen({super.key});
+  const SavedDropsScreen({super.key, this.embeddedInShell = false});
+
+  final bool embeddedInShell;
 
   @override
   ConsumerState<SavedDropsScreen> createState() => _SavedDropsScreenState();
@@ -127,10 +129,13 @@ class _SavedDropsScreenState extends ConsumerState<SavedDropsScreen> {
       child: Scaffold(
         backgroundColor: palette.background,
         body: SafeArea(
+          top: !widget.embeddedInShell,
+          bottom: !widget.embeddedInShell,
           child: Column(
             children: [
               PrimaryAppBar(
                 title: 'Saved',
+                showBackButton: !widget.embeddedInShell,
                 subtitle: saved.isEmpty
                     ? 'Your personal tech reading vault'
                     : '${saved.length} ${saved.length == 1 ? 'story' : 'stories'} · ~$estMins min read',

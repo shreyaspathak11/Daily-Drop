@@ -13,12 +13,14 @@ class PrimaryAppBar extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.onBack,
+    this.showBackButton = true,
     this.actions = const [],
   });
 
   final String title;
   final String? subtitle;
   final VoidCallback? onBack;
+  final bool showBackButton;
   final List<Widget> actions;
 
   @override
@@ -27,25 +29,29 @@ class PrimaryAppBar extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        SizeConfig.relativeWidth(3.0),
+        showBackButton
+            ? SizeConfig.relativeWidth(3.0)
+            : SizeConfig.relativeWidth(4.8),
         SizeConfig.relativeHeight(1.0),
         SizeConfig.relativeWidth(4.2),
         SizeConfig.relativeHeight(1.0),
       ),
       child: Row(
         children: [
-          IconButton(
-            onPressed: onBack ??
-                () => context.canPop()
-                    ? context.pop()
-                    : context.go(RouteNames.home),
-            icon: Icon(
-              LucideIcons.arrowLeft,
-              size: SizeConfig.r(21),
-              color: palette.textPrimary,
+          if (showBackButton) ...[
+            IconButton(
+              onPressed: onBack ??
+                  () => context.canPop()
+                      ? context.pop()
+                      : context.go(RouteNames.home),
+              icon: Icon(
+                LucideIcons.arrowLeft,
+                size: SizeConfig.r(21),
+                color: palette.textPrimary,
+              ),
             ),
-          ),
-          SizeConfig.horizontalSpacer(1.2),
+            SizeConfig.horizontalSpacer(1.2),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -10,6 +10,7 @@ import 'package:daily_drop/presentation/features/feedback/screen/feedback_screen
 import 'package:daily_drop/presentation/features/onboarding/screen/onboarding_screen.dart';
 import 'package:daily_drop/presentation/features/saved/screen/saved_drops_screen.dart';
 import 'package:daily_drop/presentation/features/settings/screen/options_screen.dart';
+import 'package:daily_drop/presentation/features/shell/screen/main_shell_screen.dart';
 import 'package:daily_drop/presentation/features/shorts/screen/shorts_feed_screen.dart';
 import 'package:daily_drop/presentation/features/splash/screen/splash_screen.dart';
 import 'package:daily_drop/presentation/features/squad_chat/screen/drop_detail_screen.dart';
@@ -70,12 +71,53 @@ final GoRouter appRouter = GoRouter(
         slideUp: true,
       ),
     ),
-    GoRoute(
-      path: RouteNames.home,
-      pageBuilder: (context, state) => _smoothPage(
-        state: state,
-        child: const ShortsFeedScreen(),
-      ),
+    // Persistent Shell: Home, Saved, Contribute (Drop), and Activity share one fixed
+    // top bar & bottom navigation bar without pushing back-button sub-pages.
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          MainShellScreen(navigationShell: navigationShell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: RouteNames.home,
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: ShortsFeedScreen(embeddedInShell: true),
+              ),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: RouteNames.saved,
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: SavedDropsScreen(embeddedInShell: true),
+              ),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: RouteNames.submit,
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: SubmitStoryScreen(embeddedInShell: true),
+              ),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: RouteNames.activity,
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: ActivityScreen(embeddedInShell: true),
+              ),
+            ),
+          ],
+        ),
+      ],
     ),
     GoRoute(
       path: RouteNames.dropDetail,
@@ -86,28 +128,6 @@ final GoRouter appRouter = GoRouter(
           child: DropDetailScreen(dropId: dropId),
         );
       },
-    ),
-    GoRoute(
-      path: RouteNames.submit,
-      pageBuilder: (context, state) => _smoothPage(
-        state: state,
-        child: const SubmitStoryScreen(),
-        slideUp: true,
-      ),
-    ),
-    GoRoute(
-      path: RouteNames.saved,
-      pageBuilder: (context, state) => _smoothPage(
-        state: state,
-        child: const SavedDropsScreen(),
-      ),
-    ),
-    GoRoute(
-      path: RouteNames.activity,
-      pageBuilder: (context, state) => _smoothPage(
-        state: state,
-        child: const ActivityScreen(),
-      ),
     ),
     GoRoute(
       path: RouteNames.settings,

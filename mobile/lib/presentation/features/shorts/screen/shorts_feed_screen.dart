@@ -14,6 +14,7 @@ import 'package:daily_drop/presentation/features/audio_briefing/controller/audio
 import 'package:daily_drop/presentation/features/audio_briefing/widgets/audio_briefing_sheet.dart';
 import 'package:daily_drop/presentation/features/game/controller/game_controller.dart';
 import 'package:daily_drop/presentation/features/game/widgets/catch_the_drop_sheet.dart';
+import 'package:daily_drop/presentation/features/shell/screen/main_shell_screen.dart';
 import 'package:daily_drop/presentation/features/shorts/controller/shorts_controller.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/end_of_feed_page.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/short_reel_page.dart';
@@ -24,7 +25,9 @@ import 'package:daily_drop/presentation/features/shorts/widgets/shorts_top_overl
 import 'package:daily_drop/presentation/features/shorts/widgets/sign_in_gate_page.dart';
 
 class ShortsFeedScreen extends ConsumerStatefulWidget {
-  const ShortsFeedScreen({super.key});
+  const ShortsFeedScreen({super.key, this.embeddedInShell = false});
+
+  final bool embeddedInShell;
 
   @override
   ConsumerState<ShortsFeedScreen> createState() => _ShortsFeedScreenState();
@@ -154,6 +157,25 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
         ref.watch(dailyGameProvider.select((s) => s.stats.streak));
     final controller = ref.read(shortsFeedProvider.notifier);
 
+    if (widget.embeddedInShell) {
+      ref.listen<int>(feedScrollToTopSignalProvider, (_, __) => _scrollToTop());
+      ref.listen<String?>(feedJumpToDropSignalProvider, (_, dropId) {
+        if (dropId == null) return;
+        ref.read(feedJumpToDropSignalProvider.notifier).state = null;
+        final idx = ref
+            .read(shortsFeedProvider)
+            .drops
+            .indexWhere((d) => d.id == dropId);
+        if (idx >= 0 && _pageController.hasClients) {
+          _pageController.animateToPage(
+            idx,
+            duration: MotionCurves.pageTransition,
+            curve: MotionCurves.smoothOut,
+          );
+        }
+      });
+    }
+
     const freeGuestLimit = 2;
     final visibleDrops = isSignedIn
         ? feed.drops
@@ -162,6 +184,16 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
     final hasStoryUnderHeader = !feed.isLoadingInitial &&
         visibleDrops.isNotEmpty &&
         _currentPage < visibleDrops.length - 0.5;
+
+    if (widget.embeddedInShell &&
+        ref.read(feedHasStoryUnderHeaderProvider) != hasStoryUnderHeader) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(feedHasStoryUnderHeaderProvider.notifier).state =
+              hasStoryUnderHeader;
+        }
+      });
+    }
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -249,7 +281,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                                     ? SnackBarAction(
                                         label: 'View',
                                         onPressed: () =>
-                                            context.push(RouteNames.saved),
+                                            context.go(RouteNames.saved),
                                       )
                                     : null,
                               ),
@@ -277,39 +309,40 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                       );
                     },
                   ),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: ShortsTopOverlayBar(
-                    hasStoryUnderHeader: hasStoryUnderHeader,
-                    gameStreak: gameStreak,
-                    onAudioTap: () => _openAudioSheet(AudioBriefingMode.top5),
-                    onGameTap: () => showCatchTheDropSheet(
-                      context,
-                      onJumpToDrop: (dropId) {
-                        final idx = ref
-                            .read(shortsFeedProvider)
-                            .drops
-                            .indexWhere((d) => d.id == dropId);
-                        if (idx >= 0 && _pageController.hasClients) {
-                          _pageController.animateToPage(
-                            idx,
-                            duration: MotionCurves.pageTransition,
-                            curve: MotionCurves.smoothOut,
-                          );
-                        } else {
-                          context.push(RouteNames.dropDetailPath(dropId));
-                        }
+                if (!widget.embeddedInShell)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: ShortsTopOverlayBar(
+                      hasStoryUnderHeader: hasStoryUnderHeader,
+                      gameStreak: gameStreak,
+                      onAudioTap: () => _openAudioSheet(AudioBriefingMode.top5),
+                      onGameTap: () => showCatchTheDropSheet(
+                        context,
+                        onJumpToDrop: (dropId) {
+                          final idx = ref
+                              .read(shortsFeedProvider)
+                              .drops
+                              .indexWhere((d) => d.id == dropId);
+                          if (idx >= 0 && _pageController.hasClients) {
+                            _pageController.animateToPage(
+                              idx,
+                              duration: MotionCurves.pageTransition,
+                              curve: MotionCurves.smoothOut,
+                            );
+                          } else {
+                            context.push(RouteNames.dropDetailPath(dropId));
+                          }
+                        },
+                      ),
+                      onTitleTap: () {
+                        controller.refreshLatest();
+                        _scrollToTop();
                       },
+                      onSettingsTap: () => context.push(RouteNames.settings),
                     ),
-                    onTitleTap: () {
-                      controller.refreshLatest();
-                      _scrollToTop();
-                    },
-                    onSettingsTap: () => context.push(RouteNames.settings),
                   ),
-                ),
                 if (feed.pendingNewDrops.isNotEmpty && visibleDrops.isNotEmpty)
                   Positioned(
                     top: MediaQuery.paddingOf(context).top + SizeConfig.h(56),
@@ -364,7 +397,8 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                       ),
                     ),
                   ),
-                if (audioState.isPlaying || audioState.hasActiveSession)
+                if (!widget.embeddedInShell &&
+                    (audioState.isPlaying || audioState.hasActiveSession))
                   Positioned(
                     left: SizeConfig.relativeWidth(4.2),
                     right: SizeConfig.relativeWidth(4.2),
@@ -383,13 +417,14 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
               ],
             ),
           ),
-          ShortsBottomNavBar(
-            hasSavedDrops: savedDrops.isNotEmpty,
-            onFeedTap: _scrollToTop,
-            onSavedTap: () => context.push(RouteNames.saved),
-            onContributeTap: () => context.push(RouteNames.submit),
-            onActivityTap: () => context.push(RouteNames.activity),
-          ),
+          if (!widget.embeddedInShell)
+            ShortsBottomNavBar(
+              hasSavedDrops: savedDrops.isNotEmpty,
+              onFeedTap: _scrollToTop,
+              onSavedTap: () => context.go(RouteNames.saved),
+              onContributeTap: () => context.go(RouteNames.submit),
+              onActivityTap: () => context.go(RouteNames.activity),
+            ),
         ],
       ),
     );

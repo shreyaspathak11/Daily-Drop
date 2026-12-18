@@ -3,7 +3,7 @@ import { SubmitDropClient } from "@/components/pwa/submit-drop-client";
 
 export default function SubmitPage() {
   return (
-    <MobileShell hideHeader hideBottomNav>
+    <MobileShell>
       <SubmitDropClient />
     </MobileShell>
   );

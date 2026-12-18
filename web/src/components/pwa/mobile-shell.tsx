@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
   Bookmark,
+  Droplets,
+  Headphones,
   Newspaper,
   Plus,
   Settings,
@@ -12,9 +15,14 @@ import {
   Users,
 } from "lucide-react";
 
+import { useAppData } from "@/components/pwa/app-data-provider";
 import { AppSplashScreen } from "@/components/pwa/app-splash-screen";
+import { AudioBriefingPlayer } from "@/components/pwa/audio-briefing-player";
 import { useBookmarks } from "@/components/pwa/bookmarks-provider";
+import { CatchTheDropModal } from "@/components/pwa/catch-the-drop-modal";
+import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { usePreferences } from "@/components/settings/preferences-provider";
+import { useDailyGameQuery } from "@/hooks/use-daily-queries";
 import { isAdminEmail } from "@/lib/auth/admin-policy";
 
 interface MobileShellProps {
@@ -37,16 +45,36 @@ export function MobileShell({
   isAdmin = false,
 }: MobileShellProps) {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const router = useRouter();
+  const { data: session, status: sessionStatus } = useSession();
   const { preferences } = usePreferences();
   const { savedDrops } = useBookmarks();
+  const { drops } = useAppData();
+  const { data: dailyGame } = useDailyGameQuery(!hideHeader);
 
-  const resolvedDisplayName =
-    userDisplayName ?? session?.user?.name ?? null;
-  const resolvedAvatarUrl =
-    userAvatarUrl ?? session?.user?.image ?? null;
+  const [audioOpen, setAudioOpen] = useState(false);
+  const [autoPlaySignal, setAutoPlaySignal] = useState(0);
+  const [gameOpen, setGameOpen] = useState(false);
+  const [signInPromptOpen, setSignInPromptOpen] = useState(false);
+
+  const gameStreak = dailyGame?.stats?.streak ?? 0;
+  const isSignedIn = sessionStatus === "authenticated";
+
   const resolvedIsAdmin =
     isAdmin || Boolean(session?.user?.email && isAdminEmail(session.user.email));
+
+  // Keep optional props accepted for backwards compatibility
+  void userDisplayName;
+  void userAvatarUrl;
+
+  const openShellAudio = () => {
+    if (!isSignedIn) {
+      setSignInPromptOpen(true);
+      return;
+    }
+    setAudioOpen(true);
+    setAutoPlaySignal((n) => n + 1);
+  };
 
   const isLight = preferences.theme === "light";
   const isAmoled = preferences.theme === "amoled";
@@ -92,60 +120,56 @@ export function MobileShell({
             style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
             className={`sticky top-0 z-20 flex min-h-14 shrink-0 items-center justify-between border-b px-4 transition-colors ${headerBg}`}
           >
-            <Link href="/" className="flex items-center gap-2.5">
-              <img
-                src="/logo.png"
-                alt="Daily Drop"
-                className="h-7 w-7 rounded-full border border-white/15 object-cover shadow-sm"
-              />
-              <span
-                className={`text-[17px] font-bold tracking-tight ${
-                  isLight ? "text-slate-900" : "text-white"
-                }`}
+            {/* Left: identical Audio & Catch the Drop actions as Home feed */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={openShellAudio}
+                aria-label="Listen to Top News"
+                title="Top News Audio"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-[#6366F1] via-[#38BDF8] to-[#EC4899] text-white shadow-[0_4px_14px_rgba(99,102,241,0.38)] ring-1 ring-white/30 transition hover:brightness-110 active:scale-95"
               >
-                Daily Drop
-              </span>
+                <Headphones className="h-[18px] w-[18px] stroke-[2.2]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setGameOpen(true)}
+                aria-label="Play Catch the Drop daily game"
+                title="Catch the Drop — Daily Game"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-sky-500 via-cyan-400 to-emerald-400 text-slate-950 shadow-[0_4px_14px_rgba(14,165,233,0.38)] ring-1 ring-white/35 transition hover:brightness-110 active:scale-95"
+              >
+                <Droplets className="h-[18px] w-[18px] stroke-[2.4]" />
+                {gameStreak > 0 && (
+                  <span className="absolute -bottom-1 -right-1.5 rounded-full border border-orange-400/80 bg-slate-950 px-1 py-[1px] text-[8.5px] font-extrabold leading-none text-orange-200 shadow">
+                    🔥{gameStreak}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            <Link
+              href="/"
+              prefetch
+              className={`text-[17px] font-extrabold tracking-tight ${
+                isLight ? "text-slate-900" : "text-white"
+              }`}
+            >
+              Daily Drop
             </Link>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               {resolvedIsAdmin && (
                 <Link
                   href="/admin"
                   title="Admin Control Center"
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-semibold transition ${
                     isLight
                       ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                       : "border-emerald-400/30 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25"
                   }`}
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  Admin
-                </Link>
-              )}
-
-              {resolvedDisplayName && (
-                <Link
-                  href="/login"
-                  aria-label="Account"
-                  className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-slate-200/80 dark:border-white/10"
-                >
-                  {resolvedAvatarUrl ? (
-                    <img
-                      src={resolvedAvatarUrl}
-                      alt={resolvedDisplayName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span
-                      className={`flex h-full w-full items-center justify-center text-xs font-bold ${
-                        isLight
-                          ? "bg-indigo-50 text-indigo-600"
-                          : "bg-cyan-500/20 text-cyan-300"
-                      }`}
-                    >
-                      {resolvedDisplayName.slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
                 </Link>
               )}
 
@@ -316,6 +340,28 @@ export function MobileShell({
               </span>
             </Link>
           </nav>
+        )}
+        {!hideHeader && (
+          <>
+            <AudioBriefingPlayer
+              drops={drops}
+              open={audioOpen}
+              mode="top5"
+              autoPlaySignal={autoPlaySignal}
+              onClose={() => setAudioOpen(false)}
+              onJumpToDrop={(dropId) => router.push(`/drop/${dropId}`)}
+            />
+            <CatchTheDropModal
+              open={gameOpen}
+              onClose={() => setGameOpen(false)}
+              onJumpToDrop={(dropId) => router.push(`/drop/${dropId}`)}
+            />
+            <SignInPromptDialog
+              open={signInPromptOpen}
+              onClose={() => setSignInPromptOpen(false)}
+              callbackPath={pathname || "/"}
+            />
+          </>
         )}
       </div>
     </div>

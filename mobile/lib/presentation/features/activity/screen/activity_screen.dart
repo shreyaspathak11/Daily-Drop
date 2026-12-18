@@ -15,7 +15,9 @@ import 'package:daily_drop/presentation/features/activity/controller/activity_co
 import 'package:daily_drop/presentation/features/activity/widgets/activity_event_card.dart';
 
 class ActivityScreen extends ConsumerStatefulWidget {
-  const ActivityScreen({super.key});
+  const ActivityScreen({super.key, this.embeddedInShell = false});
+
+  final bool embeddedInShell;
 
   @override
   ConsumerState<ActivityScreen> createState() => _ActivityScreenState();
@@ -39,10 +41,13 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     return Scaffold(
       backgroundColor: palette.background,
       body: SafeArea(
+        top: !widget.embeddedInShell,
+        bottom: !widget.embeddedInShell,
         child: Column(
           children: [
             PrimaryAppBar(
               title: 'Activity',
+              showBackButton: !widget.embeddedInShell,
               actions: [
                 IconButton(
                   onPressed: () => controller.loadIfNeeded(force: true),

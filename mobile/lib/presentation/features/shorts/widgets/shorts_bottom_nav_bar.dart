@@ -8,6 +8,7 @@ import 'package:daily_drop/core/utils/size_config.dart';
 class ShortsBottomNavBar extends StatelessWidget {
   const ShortsBottomNavBar({
     super.key,
+    this.activeIndex = 0,
     required this.hasSavedDrops,
     required this.onFeedTap,
     required this.onSavedTap,
@@ -15,6 +16,7 @@ class ShortsBottomNavBar extends StatelessWidget {
     required this.onActivityTap,
   });
 
+  final int activeIndex;
   final bool hasSavedDrops;
   final VoidCallback onFeedTap;
   final VoidCallback onSavedTap;
@@ -46,13 +48,17 @@ class ShortsBottomNavBar extends StatelessWidget {
           _NavTabItem(
             icon: LucideIcons.layers,
             label: 'Feed',
-            isActive: true,
-            onTap: onFeedTap,
+            isActive: activeIndex == 0,
+            onTap: () {
+              MotionCurves.tapTick();
+              onFeedTap();
+            },
           ),
           _NavTabItem(
             icon: LucideIcons.bookmark,
             label: 'Saved',
-            showBadgeDot: hasSavedDrops,
+            isActive: activeIndex == 1,
+            showBadgeDot: hasSavedDrops && activeIndex != 1,
             onTap: () {
               MotionCurves.tapTick();
               onSavedTap();
@@ -74,10 +80,16 @@ class ShortsBottomNavBar extends StatelessWidget {
                     decoration: BoxDecoration(
                       gradient: DailyDropColors.brandGradient,
                       shape: BoxShape.circle,
+                      border: activeIndex == 2
+                          ? Border.all(
+                              color: palette.accent,
+                              width: 2,
+                            )
+                          : null,
                       boxShadow: [
                         BoxShadow(
                           color: DailyDropColors.neuralIndigo
-                              .withValues(alpha: 0.28),
+                              .withValues(alpha: activeIndex == 2 ? 0.5 : 0.28),
                           blurRadius: SizeConfig.r(10),
                           offset: Offset(0, SizeConfig.h(3)),
                         ),
@@ -94,8 +106,10 @@ class ShortsBottomNavBar extends StatelessWidget {
                     'Drop',
                     style: AppFonts.label(
                       size: SizeConfig.sp(11),
-                      weight: FontWeight.w600,
-                      color: palette.textPrimary,
+                      weight: activeIndex == 2 ? FontWeight.w700 : FontWeight.w600,
+                      color: activeIndex == 2
+                          ? palette.accent
+                          : palette.textPrimary,
                       letterSpacing: 0,
                     ),
                   ),
@@ -106,6 +120,7 @@ class ShortsBottomNavBar extends StatelessWidget {
           _NavTabItem(
             icon: LucideIcons.activity,
             label: 'Activity',
+            isActive: activeIndex == 3,
             onTap: () {
               MotionCurves.tapTick();
               onActivityTap();
