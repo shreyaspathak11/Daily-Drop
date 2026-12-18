@@ -25,6 +25,7 @@ import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import { useDailyGameQuery } from "@/hooks/use-daily-queries";
 import type { AudioBriefingMode } from "@/lib/audio-briefing";
+import { compareByDayAndPriority } from "@/lib/priority";
 import { applyOptimisticReactionToggle } from "@/lib/reactions";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type { DropWithMeta, ReactionEmoji } from "@/types/database";
@@ -41,38 +42,6 @@ interface DropsPageResponse {
 
 const PAGE_SIZE = 10;
 const FREE_GUEST_LIMIT = 2;
-const SEEN_STORAGE_KEY = "dd_seen_drop_ids";
-const MAX_SEEN_IDS = 200;
-
-function readSeenIds(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(SEEN_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map(String) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveSeenIds(ids: string[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(
-      SEEN_STORAGE_KEY,
-      JSON.stringify(ids.slice(-MAX_SEEN_IDS))
-    );
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-function getDropTimestamp(drop: DropWithMeta): number {
-  const raw = drop.published_at ?? drop.created_at;
-  const parsed = Date.parse(raw);
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
 
 export function FeedClient({ demoMode = false }: FeedClientProps) {
   const router = useRouter();
@@ -85,6 +54,8 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
   const {
     drops,
     setDrops,
+    pendingNewDrops,
+    applyPendingNewDrops,
     hasMore,
     setHasMore,
     nextOffset,
@@ -95,6 +66,7 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
     setFeedScrollTop,
     resumeVersion,
     ensureFeedLoaded,
+    checkForNewDrops,
   } = useAppData();
 
   const [loadingMore, setLoadingMore] = useState(false);
@@ -114,11 +86,16 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
   const deckRef = useRef<HTMLDivElement | null>(null);
   const nextOffsetRef = useRef<number>(nextOffset);
   const loadingMoreRef = useRef<boolean>(false);
-  const seenIdsRef = useRef<string[]>([]);
 
   useEffect(() => {
     nextOffsetRef.current = nextOffset;
   }, [nextOffset]);
+
+  // Clear any stuck pagination lock after returning from long background suspension
+  useEffect(() => {
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+  }, [resumeVersion]);
 
   // Show the quick navigation guide ONLY the first time after the user signs in
   useEffect(() => {
@@ -147,9 +124,8 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
     }
   };
 
-  // Load feed into persistent AppDataProvider once (or silently refresh if stale — never blanks on tab switch)
+  // Load deterministic feed queue once (never shuffles or jumps on tab switch)
   useEffect(() => {
-    seenIdsRef.current = readSeenIds();
     void ensureFeedLoaded({
       limit: isSignedIn ? 12 : FREE_GUEST_LIMIT,
     });
@@ -162,38 +138,6 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
       el.scrollTop = feedScrollTop;
     }
   }, [drops.length, feedScrollTop]);
-
-  // Mark stories as seen as the user reads/swipes past them
-  useEffect(() => {
-    const deck = deckRef.current;
-    if (!deck || drops.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        let changed = false;
-        const currentSeen = new Set(seenIdsRef.current);
-        for (const entry of entries) {
-          if (!entry.isIntersecting || entry.intersectionRatio < 0.6) continue;
-          const id = entry.target.getAttribute("data-drop-id");
-          if (id && !currentSeen.has(id)) {
-            currentSeen.add(id);
-            changed = true;
-          }
-        }
-        if (changed) {
-          const updated = Array.from(currentSeen).slice(-MAX_SEEN_IDS);
-          seenIdsRef.current = updated;
-          saveSeenIds(updated);
-        }
-      },
-      { root: deck, threshold: [0.6] }
-    );
-
-    const cards = deck.querySelectorAll("[data-drop-id]");
-    cards.forEach((node) => observer.observe(node));
-
-    return () => observer.disconnect();
-  }, [drops]);
 
   const loadMoreDrops = useCallback(async () => {
     if (!isSignedIn || loadingMoreRef.current || !hasMore) return;
@@ -209,11 +153,12 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
       if (!response.ok) return;
       const data = (await response.json()) as DropsPageResponse;
 
+      // Append strictly newer-offset older items to the tail — never reorder existing items!
       setDrops((prev) => {
         const existing = new Set(prev.map((item) => item.id));
         const uniqueNext = data.drops
           .filter((item) => !existing.has(item.id))
-          .sort((a, b) => getDropTimestamp(b) - getDropTimestamp(a));
+          .sort(compareByDayAndPriority);
         return [...prev, ...uniqueNext];
       });
       setHasMore(data.hasMore);
@@ -239,7 +184,8 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
     }
   }, [hasMore, loadMoreDrops, setFeedScrollTop]);
 
-  // Realtime sync for new drops and reactions (cleanly reconnects after background resume)
+  // Non-disruptive Realtime sync: stage new drops into the floating "New Drops" pill
+  // without ever replacing or shifting the user's current reading position.
   useEffect(() => {
     if (demoMode) return;
     const supabase = createBrowserSupabaseClient();
@@ -249,20 +195,15 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
       .channel(`daily-drop-feed-${resumeVersion}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "drops" },
-        () => void ensureFeedLoaded({ force: false })
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "reactions" },
-        () => void ensureFeedLoaded({ force: true, rotateIfAllSeen: false })
+        { event: "INSERT", schema: "public", table: "drops" },
+        () => void checkForNewDrops(isSignedIn ? 12 : FREE_GUEST_LIMIT)
       )
       .subscribe();
 
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [demoMode, ensureFeedLoaded, resumeVersion]);
+  }, [checkForNewDrops, demoMode, isSignedIn, resumeVersion]);
 
   const handleToggleReaction = async (dropId: string, emoji: ReactionEmoji) => {
     if (sessionStatus !== "loading" && !session?.user) {
@@ -308,12 +249,20 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      await ensureFeedLoaded({ force: true, rotateIfAllSeen: true, limit: 20 });
+      await ensureFeedLoaded({ force: true, limit: 20 });
       setFeedScrollTop(0);
       deckRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setRefreshing(false);
     }
+  };
+
+  const handleApplyPendingNewDrops = () => {
+    applyPendingNewDrops();
+    setFeedScrollTop(0);
+    requestAnimationFrame(() => {
+      deckRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    });
   };
 
   const openAudioBriefing = (
@@ -403,6 +352,28 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
           <Settings className="h-[18px] w-[18px] stroke-[2]" />
         </Link>
       </header>
+
+      {/* Non-disruptive floating pill when newer stories arrive while reading */}
+      {pendingNewDrops.length > 0 && drops.length > 0 && (
+        <div
+          className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
+          style={{
+            top: "calc(max(0.5rem, env(safe-area-inset-top, 0px)) + 3.4rem)",
+          }}
+        >
+          <button
+            type="button"
+            onClick={handleApplyPendingNewDrops}
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-sky-300/45 bg-slate-950/90 px-3.5 py-1.5 text-xs font-bold text-sky-200 shadow-[0_8px_24px_rgba(14,165,233,0.35)] backdrop-blur-md transition hover:bg-slate-900 active:scale-95"
+          >
+            <ArrowUp className="h-3.5 w-3.5 stroke-[2.6] text-cyan-300" />
+            <span>
+              {pendingNewDrops.length} New{" "}
+              {pendingNewDrops.length === 1 ? "Drop" : "Drops"}
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Full-bleed snap-scroll Shorts deck */}
       {drops.length === 0 && (feedLoading || !feedLoaded) ? (

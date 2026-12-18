@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -14,6 +12,7 @@ import 'package:daily_drop/domain/repositories/drops_repository.dart';
 class ShortsFeedState {
   const ShortsFeedState({
     this.drops = const [],
+    this.pendingNewDrops = const [],
     this.activeCategory = 'all',
     this.isLoadingInitial = true,
     this.isLoadingMore = false,
@@ -24,6 +23,7 @@ class ShortsFeedState {
   });
 
   final List<DropItem> drops;
+  final List<DropItem> pendingNewDrops;
   final String activeCategory;
   final bool isLoadingInitial;
   final bool isLoadingMore;
@@ -34,6 +34,7 @@ class ShortsFeedState {
 
   ShortsFeedState copyWith({
     List<DropItem>? drops,
+    List<DropItem>? pendingNewDrops,
     String? activeCategory,
     bool? isLoadingInitial,
     bool? isLoadingMore,
@@ -45,6 +46,7 @@ class ShortsFeedState {
   }) {
     return ShortsFeedState(
       drops: drops ?? this.drops,
+      pendingNewDrops: pendingNewDrops ?? this.pendingNewDrops,
       activeCategory: activeCategory ?? this.activeCategory,
       isLoadingInitial: isLoadingInitial ?? this.isLoadingInitial,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
@@ -73,7 +75,7 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
   final SharedPreferences _prefs;
   RealtimeChannel? _channel;
 
-  static const int _initialPageSize = 18;
+  static const int _initialPageSize = 15;
   static const int _pageSize = 6;
   static const String _kSeenIds = StorageKeys.seenDropIds;
   static const int _maxSeenHistory = 200;
@@ -82,11 +84,11 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
     _channel = _client
         .channel('flutter-daily-drop-feed')
         .onPostgresChanges(
-          event: PostgresChangeEvent.all,
+          event: PostgresChangeEvent.insert,
           schema: 'public',
           table: 'drops',
           callback: (payload) async {
-            await refreshLatest(notifyIfNewer: true);
+            await checkForNewDrops(notifyIfNewer: true);
           },
         )
         .subscribe();
@@ -100,11 +102,7 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
     super.dispose();
   }
 
-  Set<String> _getSeenIds() {
-    return (_prefs.getStringList(_kSeenIds) ?? const <String>[]).toSet();
-  }
-
-  /// Records a story as viewed so subsequent app launches surface fresh unread news on top.
+  /// Tracks viewed drop IDs purely for analytics/history (never reorders the feed queue).
   Future<void> markDropSeen(String dropId) async {
     if (dropId.isEmpty) return;
     final list = List<String>.from(
@@ -123,6 +121,7 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
     return '${ist.year}-${ist.month.toString().padLeft(2, '0')}-${ist.day.toString().padLeft(2, '0')}';
   }
 
+  /// Deterministic newest-first queue ordering (latest day + priority + newest timestamp).
   int _compareNewestFirst(DropItem a, DropItem b) {
     final aTime = (a.publishedAt ?? a.createdAt).toUtc();
     final bTime = (b.publishedAt ?? b.createdAt).toUtc();
@@ -137,32 +136,9 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
     return b.createdAt.toUtc().compareTo(a.createdAt.toUtc());
   }
 
-  /// Strict newest-first ordering with unseen stories always prioritized on top.
-  /// If the user has already read every story in the current window, rotates fresh recent stories
-  /// so opening the app still feels fresh instead of repeating the exact same first card.
-  List<DropItem> _rankLatestWithFreshness(List<DropItem> raw) {
+  List<DropItem> _sortQueue(List<DropItem> raw) {
     if (raw.length <= 1) return raw;
-    final sorted = List<DropItem>.from(raw)..sort(_compareNewestFirst);
-    final seen = _getSeenIds();
-
-    final unseen = sorted.where((d) => !seen.contains(d.id)).toList();
-    final alreadySeen = sorted.where((d) => seen.contains(d.id)).toList();
-
-    if (unseen.isNotEmpty) {
-      return [...unseen, ...alreadySeen];
-    }
-
-    // All stories in the latest batch were already viewed:
-    // keep the newest pool at the top, rotated freshly for this launch so card 0 varies.
-    final recentWindow = min(alreadySeen.length, 8);
-    final recentPool = alreadySeen.sublist(0, recentWindow);
-    final rest = alreadySeen.sublist(recentWindow);
-    final shift = Random().nextInt(recentPool.length);
-    final rotatedRecent = [
-      ...recentPool.sublist(shift),
-      ...recentPool.sublist(0, shift),
-    ];
-    return [...rotatedRecent, ...rest];
+    return List<DropItem>.from(raw)..sort(_compareNewestFirst);
   }
 
   Future<void> loadInitial({String? category}) async {
@@ -170,35 +146,34 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
     state = state.copyWith(
       activeCategory: targetCat,
       isLoadingInitial: true,
+      pendingNewDrops: const [],
       hasMore: true,
       nextOffset: 0,
       clearError: true,
     );
 
     try {
-      final page = await _repo.fetchPublishedDropsPage(
-        limit: _initialPageSize,
-        offset: 0,
-        source: targetCat,
-      );
+      final page = await _repo
+          .fetchPublishedDropsPage(
+            limit: _initialPageSize,
+            offset: 0,
+            source: targetCat,
+          )
+          .timeout(const Duration(seconds: 12));
       if (state.activeCategory != targetCat) return;
 
-      final ranked = _rankLatestWithFreshness(page.drops);
+      final ordered = _sortQueue(page.drops);
       state = state.copyWith(
-        drops: ranked,
+        drops: ordered,
+        pendingNewDrops: const [],
         hasMore: page.hasMore,
         nextOffset: page.nextOffset,
         isLoadingInitial: false,
       );
 
-      if (page.drops.isNotEmpty) {
-        final newest = (List<DropItem>.from(page.drops)
-              ..sort(_compareNewestFirst))
-            .first;
-        NewsNotificationService.instance.markLatestSeen(newest);
-      }
-      if (ranked.isNotEmpty) {
-        markDropSeen(ranked.first.id);
+      if (ordered.isNotEmpty) {
+        NewsNotificationService.instance.markLatestSeen(ordered.first);
+        markDropSeen(ordered.first.id);
       }
     } catch (_) {
       state = state.copyWith(
@@ -208,55 +183,108 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
     }
   }
 
-  Future<void> refreshLatest({bool notifyIfNewer = false}) async {
+  /// Explicit user-initiated refresh (resets cleanly to latest queue at top).
+  Future<void> refreshLatest() async {
     if (state.isRefreshing) return;
     state = state.copyWith(isRefreshing: true, clearError: true);
     try {
-      final page = await _repo.fetchPublishedDropsPage(
-        limit: _initialPageSize,
-        offset: 0,
-        source: state.activeCategory,
-      );
-      final ranked = _rankLatestWithFreshness(page.drops);
+      final page = await _repo
+          .fetchPublishedDropsPage(
+            limit: _initialPageSize,
+            offset: 0,
+            source: state.activeCategory,
+          )
+          .timeout(const Duration(seconds: 12));
+      final ordered = _sortQueue(page.drops);
       state = state.copyWith(
-        drops: ranked,
+        drops: ordered,
+        pendingNewDrops: const [],
         hasMore: page.hasMore,
         nextOffset: page.nextOffset,
         isRefreshing: false,
         isLoadingInitial: false,
       );
-      if (page.drops.isNotEmpty) {
-        final newest = (List<DropItem>.from(page.drops)
-              ..sort(_compareNewestFirst))
-            .first;
-        if (notifyIfNewer) {
-          await NewsNotificationService.instance.notifyIfNewDrop(newest);
-        } else {
-          await NewsNotificationService.instance.markLatestSeen(newest);
-        }
+      if (ordered.isNotEmpty) {
+        await NewsNotificationService.instance.markLatestSeen(ordered.first);
       }
     } catch (_) {
       state = state.copyWith(isRefreshing: false);
     }
   }
 
+  /// Non-disruptive background check (used when resuming after 5 hours or on Realtime insert).
+  /// Stages newly arrived stories into `pendingNewDrops` without jumping the user's current page!
+  Future<void> checkForNewDrops({bool notifyIfNewer = false}) async {
+    // Always clear any stuck loading lock on resume so scrolling never freezes
+    if (state.isLoadingMore) {
+      state = state.copyWith(isLoadingMore: false);
+    }
+    if (state.drops.isEmpty) {
+      await loadInitial();
+      return;
+    }
+
+    try {
+      final page = await _repo
+          .fetchPublishedDropsPage(
+            limit: _initialPageSize,
+            offset: 0,
+            source: state.activeCategory,
+          )
+          .timeout(const Duration(seconds: 10));
+
+      final existingIds = state.drops.map((d) => d.id).toSet();
+      final freshNew = _sortQueue(
+        page.drops.where((d) => !existingIds.contains(d.id)).toList(),
+      );
+
+      if (freshNew.isNotEmpty) {
+        state = state.copyWith(pendingNewDrops: freshNew);
+        if (notifyIfNewer) {
+          await NewsNotificationService.instance.notifyIfNewDrop(freshNew.first);
+        }
+      }
+    } catch (_) {
+      // Silently ignore offline/transient errors on resume
+    }
+  }
+
+  /// Prepends staged new drops cleanly when user taps "↑ N New Drops".
+  void applyPendingNewDrops() {
+    if (state.pendingNewDrops.isEmpty) return;
+    final staged = state.pendingNewDrops;
+    final stagedIds = staged.map((d) => d.id).toSet();
+    final remaining =
+        state.drops.where((d) => !stagedIds.contains(d.id)).toList();
+    state = state.copyWith(
+      drops: [...staged, ...remaining],
+      pendingNewDrops: const [],
+      nextOffset: state.nextOffset + staged.length,
+    );
+    NewsNotificationService.instance.markLatestSeen(staged.first);
+  }
+
+  /// Appends older stories strictly to the end of the queue without reordering existing items.
   Future<void> loadMore() async {
     if (state.isLoadingMore || !state.hasMore || state.isLoadingInitial) return;
     final targetCat = state.activeCategory;
     state = state.copyWith(isLoadingMore: true);
     try {
-      final page = await _repo.fetchPublishedDropsPage(
-        limit: _pageSize,
-        offset: state.nextOffset,
-        source: targetCat,
-      );
+      final page = await _repo
+          .fetchPublishedDropsPage(
+            limit: _pageSize,
+            offset: state.nextOffset,
+            source: targetCat,
+          )
+          .timeout(const Duration(seconds: 10));
       if (state.activeCategory != targetCat) return;
+
       final existingIds = state.drops.map((d) => d.id).toSet();
-      final uniqueNew =
-          page.drops.where((d) => !existingIds.contains(d.id)).toList()
-            ..sort(_compareNewestFirst);
+      final uniqueOlder = _sortQueue(
+        page.drops.where((d) => !existingIds.contains(d.id)).toList(),
+      );
       state = state.copyWith(
-        drops: [...state.drops, ...uniqueNew],
+        drops: [...state.drops, ...uniqueOlder],
         hasMore: page.hasMore,
         nextOffset: page.nextOffset,
         isLoadingMore: false,

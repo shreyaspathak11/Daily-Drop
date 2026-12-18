@@ -69,8 +69,9 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
       final pausedAt = _pausedAt;
       _pausedAt = null;
       if (pausedAt != null &&
-          DateTime.now().difference(pausedAt) >= const Duration(minutes: 3)) {
-        ref.read(shortsFeedProvider.notifier).refreshLatest();
+          DateTime.now().difference(pausedAt) >= const Duration(minutes: 2)) {
+        // Non-disruptive check: never jumps the user off their current story!
+        ref.read(shortsFeedProvider.notifier).checkForNewDrops();
         ref.read(dailyGameProvider.notifier).loadIfNeeded();
       }
     }
@@ -319,6 +320,60 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                     onSettingsTap: () => context.push(RouteNames.settings),
                   ),
                 ),
+                if (feed.pendingNewDrops.isNotEmpty && visibleDrops.isNotEmpty)
+                  Positioned(
+                    top: MediaQuery.paddingOf(context).top + SizeConfig.h(56),
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: GestureDetector(
+                        onTap: () {
+                          MotionCurves.impactLight();
+                          controller.applyPendingNewDrops();
+                          _scrollToTop();
+                        },
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: SizeConfig.w(14),
+                            vertical: SizeConfig.h(7),
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0B1426).withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: const Color(0xFF38BDF8).withValues(alpha: 0.55),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF0EA5E9).withValues(alpha: 0.32),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.arrow_upward_rounded,
+                                size: SizeConfig.r(14),
+                                color: const Color(0xFF67E8F9),
+                              ),
+                              SizedBox(width: SizeConfig.w(5)),
+                              Text(
+                                '${feed.pendingNewDrops.length} New ${feed.pendingNewDrops.length == 1 ? 'Drop' : 'Drops'}',
+                                style: TextStyle(
+                                  fontSize: SizeConfig.sp(12),
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFFE0F2FE),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (audioState.isPlaying || audioState.hasActiveSession)
                   Positioned(
                     left: SizeConfig.relativeWidth(4.2),
