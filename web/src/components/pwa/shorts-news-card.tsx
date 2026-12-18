@@ -15,6 +15,7 @@ import { useBookmarks } from "@/components/pwa/bookmarks-provider";
 import { ReactionButton } from "@/components/pwa/reaction-button";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import { formatRelativeTime } from "@/lib/format";
+import { buildPostShareText } from "@/lib/share-copy";
 import type { DropWithMeta, ReactionEmoji } from "@/types/database";
 
 interface ShortsNewsCardProps {
@@ -138,18 +139,17 @@ export function ShortsNewsCard({
 
   const handleShare = async () => {
     const appStoryUrl = `${window.location.origin}/drop/${drop.id}`;
-    const shareText = summaryParagraph
-      ? `${summaryParagraph.slice(0, 180)}\n\nRead on Daily Drop:`
-      : "Read on Daily Drop:";
     try {
       if (navigator.share) {
         await navigator.share({
           title: drop.title,
-          text: shareText,
+          text: buildPostShareText(drop.title, appStoryUrl, false),
           url: appStoryUrl,
         });
       } else {
-        await navigator.clipboard.writeText(`${drop.title}\n${appStoryUrl}`);
+        await navigator.clipboard.writeText(
+          buildPostShareText(drop.title, appStoryUrl, true)
+        );
         setSharedFeedback(true);
         setTimeout(() => setSharedFeedback(false), 1800);
       }

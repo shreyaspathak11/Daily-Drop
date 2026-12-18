@@ -24,6 +24,7 @@ import { SectionGuideTip } from "@/components/pwa/section-guide-tip";
 import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import { formatRelativeTime } from "@/lib/format";
+import { buildPostShareText } from "@/lib/share-copy";
 import type { DropSource, DropWithMeta } from "@/types/database";
 
 function getSourceLabel(source: DropSource): string {
@@ -121,16 +122,17 @@ export function SavedDropsClient() {
 
   const handleShareDrop = async (drop: DropWithMeta) => {
     const appUrl = `${window.location.origin}/drop/${drop.id}`;
-    const snippet = buildSnippet(drop);
     try {
       if (navigator.share) {
         await navigator.share({
           title: drop.title,
-          text: snippet || drop.title,
+          text: buildPostShareText(drop.title, appUrl, false),
           url: appUrl,
         });
       } else {
-        await navigator.clipboard.writeText(`${drop.title}\n${appUrl}`);
+        await navigator.clipboard.writeText(
+          buildPostShareText(drop.title, appUrl, true)
+        );
         setCopiedId(drop.id);
         setTimeout(() => setCopiedId(null), 1800);
       }

@@ -11,6 +11,7 @@ import 'package:daily_drop/core/constants/route_names.dart';
 import 'package:daily_drop/core/errors/app_failure.dart';
 import 'package:daily_drop/core/extensions/build_context_x.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/utils/share_copy.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/core/widgets/app_bar/primary_app_bar.dart';
 import 'package:daily_drop/core/widgets/dialog/confirmation_dialog.dart';
@@ -179,7 +180,7 @@ class OptionsScreen extends ConsumerWidget {
                         title: 'Share Daily Drop',
                         onTap: () {
                           Share.share(
-                            'Daily Drop — 60-second AI & Tech Shorts: ${EnvConfig.webAppUrl}',
+                            ShareCopy.appInvite(url: EnvConfig.webAppUrl),
                           );
                         },
                       ),

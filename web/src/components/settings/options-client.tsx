@@ -32,6 +32,7 @@ import {
 } from "@/components/settings/preferences-provider";
 import { isAdminEmail } from "@/lib/auth/admin-policy";
 import type { ConfiguredOAuthProviders } from "@/lib/auth/options";
+import { buildAppShareText } from "@/lib/share-copy";
 
 interface OptionsClientProps {
   configuredProviders?: ConfiguredOAuthProviders;
@@ -198,11 +199,11 @@ export function OptionsClient(_props: OptionsClientProps) {
       if (navigator.share) {
         await navigator.share({
           title: "Daily Drop — 60-second AI & Tech Shorts",
-          text: `Daily Drop — 60-second AI & Tech Shorts: ${shareUrl}`,
+          text: buildAppShareText(shareUrl, false),
           url: shareUrl,
         });
       } else {
-        await navigator.clipboard.writeText(shareUrl);
+        await navigator.clipboard.writeText(buildAppShareText(shareUrl, true));
         setSharedCopied(true);
         setTimeout(() => setSharedCopied(false), 2000);
       }

@@ -12,6 +12,7 @@ import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/constants/api_constants.dart';
 import 'package:daily_drop/core/constants/route_names.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/utils/share_copy.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/core/widgets/app_bar/primary_app_bar.dart';
 import 'package:daily_drop/core/widgets/button/primary_button.dart';
@@ -207,7 +208,11 @@ class _DropDetailScreenState extends ConsumerState<DropDetailScreen> {
                     IconButton(
                       onPressed: () {
                         Share.share(
-                          '${drop.title}\n${ApiConstants.dropShareUrl(drop.id)}',
+                          ShareCopy.post(
+                            title: drop.title,
+                            url: ApiConstants.dropShareUrl(drop.id),
+                          ),
+                          subject: drop.title,
                         );
                       },
                       icon: Icon(

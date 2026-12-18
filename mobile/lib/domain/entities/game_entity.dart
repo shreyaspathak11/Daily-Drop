@@ -376,11 +376,13 @@ class DropGameEngine {
     required String appUrl,
   }) {
     final icons = results.map((ok) => ok ? '💧' : '❌').join();
+    final xpEarned = calculateRunXp(score, totalRounds);
     return [
-      'Daily Drop · Catch the Drop ($editionDate)',
-      '$icons  $score/$totalRounds',
-      '${rank.emoji} Rank: ${rank.name} · 🔥 $streak-day streak',
-      'Play today\'s 60s tech news game: $appUrl',
+      'Yay! I scored +$xpEarned XP ($score/$totalRounds) today on Catch the Drop! Let\'s see how much you can earn — let\'s compete! 💧🔥',
+      '$icons · ${rank.emoji} ${rank.name} · 🔥 $streak-day streak',
+      '',
+      'Play today\'s 60s tech news game:',
+      appUrl,
     ].join('\n');
   }
 }

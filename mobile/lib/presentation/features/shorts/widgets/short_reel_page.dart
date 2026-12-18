@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/config/env_config.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/utils/share_copy.dart';
 import 'package:daily_drop/core/widgets/button/reaction_chip_button.dart';
 import 'package:daily_drop/domain/entities/drop_entity.dart';
 import 'package:daily_drop/domain/entities/preferences_entity.dart';
@@ -67,13 +68,8 @@ class _ShortReelPageState extends State<ShortReelPage> {
   Future<void> _shareStory() async {
     MotionCurves.tapTick();
     final appStoryUrl = '${EnvConfig.webAppUrl}/drop/${widget.drop.id}';
-    final summary =
-        widget.drop.cleanBullets.isNotEmpty ? widget.drop.cleanBullets.first : '';
-    final shareText = summary.isNotEmpty
-        ? '${widget.drop.title}\n\n$summary\n\nRead on Daily Drop: $appStoryUrl'
-        : '${widget.drop.title}\n\nRead on Daily Drop: $appStoryUrl';
     await Share.share(
-      shareText,
+      ShareCopy.post(title: widget.drop.title, url: appStoryUrl),
       subject: widget.drop.title,
     );
   }

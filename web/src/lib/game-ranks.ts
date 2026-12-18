@@ -263,10 +263,12 @@ export function buildShareScorecard(params: {
   appUrl: string;
 }): string {
   const droplets = params.results.map((ok) => (ok ? "💧" : "❌")).join("");
+  const xpEarned = calculateRunXp(params.score, params.totalRounds);
   return [
-    `Daily Drop · Catch the Drop (${params.editionDate})`,
-    `${droplets}  ${params.score}/${params.totalRounds}`,
-    `${params.rank.emoji} Rank: ${params.rank.name} · 🔥 ${params.streak}-day streak`,
-    `Play today's 60s tech news game: ${params.appUrl}`,
+    `Yay! I scored +${xpEarned} XP (${params.score}/${params.totalRounds}) today on Catch the Drop! Let's see how much you can earn — let's compete! 💧🔥`,
+    `${droplets} · ${params.rank.emoji} ${params.rank.name} · 🔥 ${params.streak}-day streak`,
+    "",
+    `Play today's 60s tech news game:`,
+    params.appUrl,
   ].join("\n");
 }

@@ -8,6 +8,7 @@ import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/config/env_config.dart';
 import 'package:daily_drop/core/constants/route_names.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
+import 'package:daily_drop/core/utils/share_copy.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/core/widgets/app_bar/primary_app_bar.dart';
 import 'package:daily_drop/core/widgets/guide/section_guide_tip_card.dart';
@@ -64,11 +65,10 @@ class _SavedDropsScreenState extends ConsumerState<SavedDropsScreen> {
   Future<void> _shareStory(DropItem drop) async {
     MotionCurves.tapTick();
     final appUrl = '${EnvConfig.webAppUrl}/drop/${drop.id}';
-    final summary = drop.cleanBullets.isNotEmpty ? drop.cleanBullets.first : '';
-    final text = summary.isNotEmpty
-        ? '${drop.title}\n\n$summary\n\nRead on Daily Drop: $appUrl'
-        : '${drop.title}\n\nRead on Daily Drop: $appUrl';
-    await Share.share(text, subject: drop.title);
+    await Share.share(
+      ShareCopy.post(title: drop.title, url: appUrl),
+      subject: drop.title,
+    );
   }
 
   void _listenStory(DropItem drop) {
