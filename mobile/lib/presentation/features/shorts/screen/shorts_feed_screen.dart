@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:daily_drop/core/animations/drop_loader.dart';
 import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/constants/route_names.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
@@ -18,6 +17,7 @@ import 'package:daily_drop/presentation/features/game/widgets/catch_the_drop_she
 import 'package:daily_drop/presentation/features/shorts/controller/shorts_controller.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/end_of_feed_page.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/short_reel_page.dart';
+import 'package:daily_drop/presentation/features/shorts/widgets/short_reel_skeleton.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/shorts_bottom_nav_bar.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/shorts_status_view.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/shorts_top_overlay_bar.dart';
@@ -171,12 +171,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
             child: Stack(
               children: [
                 if (feed.isLoadingInitial)
-                  const Center(
-                    child: DropLoader(
-                      label: "Brewing today's AI & tech shorts...",
-                      sublabel: 'Fetching the latest curated stories',
-                    ),
-                  )
+                  const ShortReelSkeleton()
                 else if (feed.error != null && feed.drops.isEmpty)
                   ShortsStatusView(
                     message: feed.error!,
@@ -216,12 +211,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                           );
                         }
                         if (feed.hasMore) {
-                          return const Center(
-                            child: DropLoader(
-                              compact: true,
-                              label: 'Dropping more stories...',
-                            ),
-                          );
+                          return const ShortReelSkeleton();
                         }
                         return EndOfFeedPage(
                           isRefreshing: feed.isRefreshing,

@@ -18,8 +18,8 @@ import {
 import { useAppData } from "@/components/pwa/app-data-provider";
 import { AudioBriefingPlayer } from "@/components/pwa/audio-briefing-player";
 import { CatchTheDropModal } from "@/components/pwa/catch-the-drop-modal";
-import { DropLoader } from "@/components/pwa/drop-loader";
 import { NavigationGuideModal } from "@/components/pwa/navigation-guide-modal";
+import { PostSkeletonCard } from "@/components/pwa/post-skeleton-card";
 import { ShortsNewsCard } from "@/components/pwa/shorts-news-card";
 import { SignInPromptDialog } from "@/components/pwa/sign-in-prompt-dialog";
 import { usePreferences } from "@/components/settings/preferences-provider";
@@ -377,20 +377,8 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
 
       {/* Full-bleed snap-scroll Shorts deck */}
       {drops.length === 0 && (feedLoading || !feedLoaded) ? (
-        <div
-          className={`flex flex-1 flex-col items-center justify-center px-6 text-center ${
-            isLight
-              ? "bg-white text-slate-900"
-              : isAmoled
-              ? "bg-black text-slate-100"
-              : "bg-[#0B1120] text-slate-100"
-          }`}
-        >
-          <DropLoader
-            compact
-            label="Brewing today's tech drops..."
-            sublabel="Your feed stays cached as you switch tabs"
-          />
+        <div className="flex-1 overflow-hidden">
+          <PostSkeletonCard />
         </div>
       ) : drops.length === 0 ? (
         <div
@@ -499,9 +487,7 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
               </div>
             </div>
           ) : loadingMore ? (
-            <div className="flex h-32 snap-start items-center justify-center py-4">
-              <DropLoader compact label="Loading more..." />
-            </div>
+            <PostSkeletonCard />
           ) : !hasMore ? (
             <div
               className={`flex h-full w-full snap-start snap-always flex-col items-center justify-center px-8 text-center ${
