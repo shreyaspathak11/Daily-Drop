@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
 
 from app.config.auth import verify_admin_api_key
+from app.config.constants import DEFAULT_ANCHOR_VOICE
 from app.config.settings import Settings, get_settings
 from app.controllers.audio_controller import AudioController
 from app.models.audio import (
@@ -8,6 +10,7 @@ from app.models.audio import (
     SynthesizeAudioResponse,
     TopBriefingResponse,
 )
+from app.services.neural_tts_service import NeuralTTSService
 
 router = APIRouter(prefix="/audio", tags=["Audio Briefings & Neural TTS"])
 
@@ -64,3 +67,32 @@ async def synthesize_audio(
     current_settings: Settings = Depends(get_settings),
 ) -> SynthesizeAudioResponse:
     return await AudioController(current_settings).synthesize_audio(payload)
+
+
+@router.post(
+    "/stream",
+    summary="Stream neural MP3 audio progressively",
+    description=(
+        "Streams raw audio/mpeg bytes directly as Edge Neural TTS generates them so clients "
+        "begin playback immediately instead of waiting for full-file Base64 buffering."
+    ),
+)
+async def stream_audio(
+    payload: SynthesizeAudioRequest,
+) -> StreamingResponse:
+    text = (payload.text or "").strip()
+    if not text:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Text is required for audio streaming.",
+        )
+    voice = payload.voice_name or DEFAULT_ANCHOR_VOICE
+    tts = NeuralTTSService()
+    return StreamingResponse(
+        tts.stream_mp3_chunks(text, voice_name=voice),
+        media_type="audio/mpeg",
+        headers={
+            "Cache-Control": "public, max-age=86400",
+            "X-Audio-Mode": "progressive-stream",
+        },
+    )

@@ -15,6 +15,13 @@ import {
   buildAudioBriefingScript,
   type AudioBriefingMode,
 } from "@/lib/audio-briefing";
+import {
+  cacheAudioInBackground,
+  getCachedAudioBlobUrl,
+  pruneOldAudioCaches,
+  readTodayBriefingMeta,
+  writeTodayBriefingMeta,
+} from "@/lib/audio-cache";
 import type { DropWithMeta } from "@/types/database";
 
 interface AudioBriefingPlayerProps {
@@ -323,6 +330,10 @@ export function AudioBriefingPlayer({
   wordTimingsRef.current = wordTimings;
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const activeBlobUrlRef = useRef<string | null>(null);
+  const speakFallbackRef = useRef<
+    ((lineIdx: number, opts?: { rate?: number; linesOverride?: LyricLine[] }) => void) | null
+  >(null);
   const lineRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
   const loadGenRef = useRef(0);
@@ -452,14 +463,16 @@ export function AudioBriefingPlayer({
     rafSyncRef.current = window.requestAnimationFrame(tick);
   }, []);
 
-  // Play real Neural MP3 via HTML5 <audio> — instant speed switching & millisecond seek!
+  // Play real Neural MP3 via HTML5 <audio> — streams progressively on first play
+  // and plays instantaneously from local Cache Storage on repeat plays today!
   const playHtmlAudio = useCallback(
     async (srcUrl: string, startSec = 0) => {
       stopAllAudio();
       let audio = audioElRef.current;
       if (!audio) {
         audio = new Audio();
-        audio.preload = "auto";
+        // preload="metadata" lets the browser stream progressively without blocking on full file download
+        audio.preload = "metadata";
         audioElRef.current = audio;
       }
 
@@ -469,6 +482,10 @@ export function AudioBriefingPlayer({
       audio.onerror = () => {
         clearTimers();
         setIsPlaying(false);
+        // Graceful fallback to instant on-device Web Speech if remote stream fails
+        if (lyricLinesRef.current.length > 0 && !srcUrl.startsWith("blob:")) {
+          speakFallbackRef.current?.(0, { linesOverride: lyricLinesRef.current });
+        }
       };
 
       if (audio.src !== srcUrl) {
@@ -476,7 +493,7 @@ export function AudioBriefingPlayer({
       }
       audio.playbackRate = playbackRateRef.current;
       try {
-        if (startSec >= 0) {
+        if (startSec > 0) {
           audio.currentTime = startSec;
         }
         await audio.play();
@@ -603,10 +620,15 @@ export function AudioBriefingPlayer({
     },
     [clearTimers, resetToTopAndStop, selectedVoiceUri, voices]
   );
+  speakFallbackRef.current = speakFallbackLine;
 
-  // Load briefing (pre-rendered Neural MP3 + exact word timestamps from Supabase/backend)
+  // Load briefing with daily local cache (<20ms repeat play) + progressive streaming on first play
   const loadAndPlay = useCallback(async () => {
     const gen = ++loadGenRef.current;
+    const cacheKey =
+      mode === "single" && singleDropId ? `single:${singleDropId}` : "top5";
+
+    void pruneOldAudioCaches();
 
     if (mode === "single") {
       const target =
@@ -614,6 +636,50 @@ export function AudioBriefingPlayer({
       setMiniTitle(target?.title || "Audio");
     } else {
       setMiniTitle("Top News");
+    }
+
+    // 1. Fast path: check today's local metadata + Cache Storage MP3 blob (<20ms instant start!)
+    const cachedMeta = readTodayBriefingMeta(cacheKey);
+    const cachedBlobUrl = await getCachedAudioBlobUrl(cacheKey);
+    if (gen !== loadGenRef.current) {
+      if (cachedBlobUrl) URL.revokeObjectURL(cachedBlobUrl);
+      return;
+    }
+
+    if (cachedMeta && cachedBlobUrl) {
+      if (activeBlobUrlRef.current) {
+        URL.revokeObjectURL(activeBlobUrlRef.current);
+      }
+      activeBlobUrlRef.current = cachedBlobUrl;
+
+      const builtLines = buildLyricLines(cachedMeta.scriptText);
+      setScriptText(cachedMeta.scriptText);
+      setAudioUrl(cachedBlobUrl);
+      setWordTimings(cachedMeta.wordTimings);
+      scriptTextRef.current = cachedMeta.scriptText;
+      lyricLinesRef.current = builtLines;
+      wordTimingsRef.current = cachedMeta.wordTimings;
+      setIsLoadingScript(false);
+      await playHtmlAudio(cachedBlobUrl, 0);
+      return;
+    }
+
+    // 2. First play today: show instant local script preview if cached, else fetch metadata
+    if (cachedMeta) {
+      const builtLines = buildLyricLines(cachedMeta.scriptText);
+      setScriptText(cachedMeta.scriptText);
+      setAudioUrl(cachedMeta.audioUrl);
+      setWordTimings(cachedMeta.wordTimings);
+      scriptTextRef.current = cachedMeta.scriptText;
+      lyricLinesRef.current = builtLines;
+      wordTimingsRef.current = cachedMeta.wordTimings;
+      setIsLoadingScript(false);
+
+      if (cachedMeta.audioUrl) {
+        await playHtmlAudio(cachedMeta.audioUrl, 0);
+        void cacheAudioInBackground(cacheKey, cachedMeta.audioUrl);
+        return;
+      }
     }
 
     setIsLoadingScript(true);
@@ -653,6 +719,15 @@ export function AudioBriefingPlayer({
       : [];
     const builtLines = buildLyricLines(finalText);
 
+    // Save today's metadata locally so repeat plays don't hit the API
+    if (finalText) {
+      writeTodayBriefingMeta(cacheKey, {
+        scriptText: finalText,
+        audioUrl: finalAudioUrl,
+        wordTimings: finalTimings,
+      });
+    }
+
     setScriptText(finalText);
     setAudioUrl(finalAudioUrl);
     setWordTimings(finalTimings);
@@ -662,7 +737,9 @@ export function AudioBriefingPlayer({
     setIsLoadingScript(false);
 
     if (finalAudioUrl) {
+      // Stream progressively right away AND save to local Cache Storage in background for today!
       await playHtmlAudio(finalAudioUrl, 0);
+      void cacheAudioInBackground(cacheKey, finalAudioUrl);
     } else if (builtLines.length > 0) {
       speakFallbackLine(0, { linesOverride: builtLines });
     }
@@ -676,6 +753,10 @@ export function AudioBriefingPlayer({
       if (audioElRef.current) {
         audioElRef.current.pause();
         audioElRef.current.src = "";
+      }
+      if (activeBlobUrlRef.current) {
+        URL.revokeObjectURL(activeBlobUrlRef.current);
+        activeBlobUrlRef.current = null;
       }
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();

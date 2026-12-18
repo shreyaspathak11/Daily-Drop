@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import AsyncIterator
 import logging
 import re
 
@@ -83,3 +84,17 @@ class NeuralTTSService:
         except Exception as exc:
             logger.warning("Neural TTS synthesis failed: %s", exc)
             return None
+
+    async def stream_mp3_chunks(
+        self,
+        script_text: str,
+        voice_name: str = DEFAULT_ANCHOR_VOICE,
+    ) -> AsyncIterator[bytes]:
+        """Yields raw MP3 chunks progressively as Edge TTS generates them (low TTFB)."""
+        cleaned = re.sub(r"\s+", " ", (script_text or "")).strip()
+        if not cleaned:
+            return
+        communicate = edge_tts.Communicate(cleaned, voice_name)
+        async for chunk in communicate.stream():
+            if chunk.get("type") == "audio" and chunk.get("data"):
+                yield bytes(chunk["data"])

@@ -93,6 +93,7 @@ final audioBriefingRepositoryProvider =
     Provider<AudioBriefingRepository>((ref) {
   return AudioBriefingRepositoryImpl(
     ref.watch(audioBriefingRemoteDataSourceProvider),
+    ref.watch(sharedPrefsProvider),
   );
 });
 

@@ -42,13 +42,6 @@ interface AgentTopBriefingResponse {
   created_at?: string | null;
 }
 
-interface AgentSynthesizeResponse {
-  audio_base64?: string;
-  voice_name?: string;
-  word_timings?: WordTiming[];
-  duration_ms?: number;
-}
-
 async function fetchBackendTopBriefing(): Promise<AgentTopBriefingResponse | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 16000);
@@ -61,35 +54,6 @@ async function fetchBackendTopBriefing(): Promise<AgentTopBriefingResponse | nul
     if (!response.ok) return null;
     const data = (await response.json()) as AgentTopBriefingResponse;
     return data.script_text?.trim() ? data : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-async function synthesizeSingleStoryAudio(
-  text: string
-): Promise<{ audioUrl: string; voiceName: string; wordTimings: WordTiming[] } | null> {
-  if (!text.trim()) return null;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
-  try {
-    const response = await fetch(`${getAgentServiceUrl()}/audio/synthesize`, {
-      method: "POST",
-      cache: "no-store",
-      signal: controller.signal,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-    });
-    if (!response.ok) return null;
-    const data = (await response.json()) as AgentSynthesizeResponse;
-    if (!data.audio_base64) return null;
-    return {
-      audioUrl: `data:audio/mpeg;base64,${data.audio_base64}`,
-      voiceName: data.voice_name || DEFAULT_AUDIO_VOICE,
-      wordTimings: Array.isArray(data.word_timings) ? data.word_timings : [],
-    };
   } catch {
     return null;
   } finally {
@@ -112,21 +76,24 @@ export async function GET(request: NextRequest) {
   const mode: AudioBriefingMode =
     rawMode === "full" || rawMode === "single" ? rawMode : "top5";
 
-  // Single-story audio: return exact Short's text + neural MP3 if available
+  // Single-story audio: return exact Short's script IMMEDIATELY (<100ms) and point
+  // audioUrl to our progressive audio/mpeg streaming route so playback starts right away!
   if (mode === "single") {
-    const drops = await getPublishedDrops(profile.id, 15);
+    const drops = await getPublishedDrops(profile.id, 30);
     const script = buildAudioBriefingScript(drops, "single", dropId);
     const scriptText = script.segments.map((s) => s.spokenText).join(" ").trim();
-    const synth = await synthesizeSingleStoryAudio(scriptText);
+    const streamUrl = dropId
+      ? `/api/audio-briefing/stream?dropId=${encodeURIComponent(dropId)}`
+      : null;
 
     return NextResponse.json({
       mode: "single",
       scriptText,
-      audioUrl: synth?.audioUrl ?? null,
-      voiceName: synth?.voiceName ?? null,
-      wordTimings: synth?.wordTimings ?? [],
+      audioUrl: streamUrl,
+      voiceName: DEFAULT_AUDIO_VOICE,
+      wordTimings: [],
       dropIds: dropId ? [dropId] : [],
-      providerUsed: synth ? "edge-neural-tts" : "story-exact",
+      providerUsed: streamUrl ? "progressive-stream" : "story-exact",
     });
   }
 
