@@ -4,12 +4,10 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:daily_drop/core/config/env_config.dart';
+import 'package:daily_drop/core/constants/storage_keys.dart';
 import 'package:daily_drop/data/datasources/remote/supabase_remote_datasource.dart';
 import 'package:daily_drop/domain/entities/game_entity.dart';
 import 'package:daily_drop/domain/repositories/game_repository.dart';
-
-const String _localHistoryKey = 'dd_catch_drop_history_v1';
-const String _sameDayProgressKey = 'dd_catch_drop_progress_v2';
 
 class GameRepositoryImpl implements GameRepository {
   GameRepositoryImpl(this._remote, this._prefs);
@@ -20,12 +18,12 @@ class GameRepositoryImpl implements GameRepository {
   @override
   SavedDayProgress? readSameDayProgress(String editionDate) {
     try {
-      final raw = _prefs.getString(_sameDayProgressKey);
+      final raw = _prefs.getString(StorageKeys.gameSameDayProgress);
       if (raw == null || raw.isEmpty) return null;
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       final savedDate = decoded['editionDate']?.toString() ?? '';
       if (savedDate != editionDate) {
-        _prefs.remove(_sameDayProgressKey);
+        _prefs.remove(StorageKeys.gameSameDayProgress);
         return null;
       }
       final roundIdx = (decoded['roundIdx'] as num?)?.toInt() ?? 0;
@@ -46,11 +44,11 @@ class GameRepositoryImpl implements GameRepository {
   Future<void> saveSameDayProgress(SavedDayProgress? progress) async {
     try {
       if (progress == null) {
-        await _prefs.remove(_sameDayProgressKey);
+        await _prefs.remove(StorageKeys.gameSameDayProgress);
         return;
       }
       await _prefs.setString(
-        _sameDayProgressKey,
+        StorageKeys.gameSameDayProgress,
         jsonEncode({
           'editionDate': progress.editionDate,
           'roundIdx': progress.roundIdx,
@@ -62,7 +60,7 @@ class GameRepositoryImpl implements GameRepository {
 
   DailyGameStats _readLocalStats(String editionDate) {
     try {
-      final raw = _prefs.getString(_localHistoryKey);
+      final raw = _prefs.getString(StorageKeys.gameHistory);
       if (raw == null || raw.isEmpty) return const DailyGameStats();
       final decoded = jsonDecode(raw) as List<dynamic>;
       final entries = decoded.whereType<Map<String, dynamic>>().toList();
@@ -111,7 +109,7 @@ class GameRepositoryImpl implements GameRepository {
     required List<bool> results,
   }) async {
     try {
-      final raw = _prefs.getString(_localHistoryKey);
+      final raw = _prefs.getString(StorageKeys.gameHistory);
       final existing = raw != null && raw.isNotEmpty
           ? (jsonDecode(raw) as List<dynamic>)
               .whereType<Map<String, dynamic>>()
@@ -130,7 +128,7 @@ class GameRepositoryImpl implements GameRepository {
         ...existing,
       ].take(180).toList();
 
-      await _prefs.setString(_localHistoryKey, jsonEncode(next));
+      await _prefs.setString(StorageKeys.gameHistory, jsonEncode(next));
     } catch (_) {}
     return _readLocalStats(editionDate);
   }

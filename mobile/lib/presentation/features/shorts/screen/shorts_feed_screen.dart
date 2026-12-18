@@ -13,15 +13,12 @@ import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/presentation/features/audio_briefing/controller/audio_controller.dart';
 import 'package:daily_drop/presentation/features/audio_briefing/widgets/audio_briefing_sheet.dart';
 import 'package:daily_drop/presentation/features/game/controller/game_controller.dart';
-import 'package:daily_drop/presentation/features/game/widgets/catch_the_drop_sheet.dart';
 import 'package:daily_drop/presentation/features/shell/screen/main_shell_screen.dart';
 import 'package:daily_drop/presentation/features/shorts/controller/shorts_controller.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/end_of_feed_page.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/short_reel_page.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/short_reel_skeleton.dart';
-import 'package:daily_drop/presentation/features/shorts/widgets/shorts_bottom_nav_bar.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/shorts_status_view.dart';
-import 'package:daily_drop/presentation/features/shorts/widgets/shorts_top_overlay_bar.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/sign_in_gate_page.dart';
 
 class ShortsFeedScreen extends ConsumerStatefulWidget {
@@ -152,9 +149,6 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
     final isSignedIn = (authAsync.valueOrNull?.session?.user ??
             ref.read(supabaseClientProvider).auth.currentUser) !=
         null;
-    final audioState = ref.watch(audioBriefingProvider);
-    final gameStreak =
-        ref.watch(dailyGameProvider.select((s) => s.stats.streak));
     final controller = ref.read(shortsFeedProvider.notifier);
 
     if (widget.embeddedInShell) {
@@ -309,40 +303,6 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                       );
                     },
                   ),
-                if (!widget.embeddedInShell)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: ShortsTopOverlayBar(
-                      hasStoryUnderHeader: hasStoryUnderHeader,
-                      gameStreak: gameStreak,
-                      onAudioTap: () => _openAudioSheet(AudioBriefingMode.top5),
-                      onGameTap: () => showCatchTheDropSheet(
-                        context,
-                        onJumpToDrop: (dropId) {
-                          final idx = ref
-                              .read(shortsFeedProvider)
-                              .drops
-                              .indexWhere((d) => d.id == dropId);
-                          if (idx >= 0 && _pageController.hasClients) {
-                            _pageController.animateToPage(
-                              idx,
-                              duration: MotionCurves.pageTransition,
-                              curve: MotionCurves.smoothOut,
-                            );
-                          } else {
-                            context.push(RouteNames.dropDetailPath(dropId));
-                          }
-                        },
-                      ),
-                      onTitleTap: () {
-                        controller.refreshLatest();
-                        _scrollToTop();
-                      },
-                      onSettingsTap: () => context.push(RouteNames.settings),
-                    ),
-                  ),
                 if (feed.pendingNewDrops.isNotEmpty && visibleDrops.isNotEmpty)
                   Positioned(
                     top: MediaQuery.paddingOf(context).top + SizeConfig.h(56),
@@ -397,34 +357,9 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                       ),
                     ),
                   ),
-                if (!widget.embeddedInShell &&
-                    (audioState.isPlaying || audioState.hasActiveSession))
-                  Positioned(
-                    left: SizeConfig.relativeWidth(4.2),
-                    right: SizeConfig.relativeWidth(4.2),
-                    bottom: SizeConfig.h(8),
-                    child: AudioMiniPlayerBar(
-                      onExpand: () {
-                        showModalBottomSheet<void>(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (_) => const AudioBriefingSheet(),
-                        );
-                      },
-                    ),
-                  ),
               ],
             ),
           ),
-          if (!widget.embeddedInShell)
-            ShortsBottomNavBar(
-              hasSavedDrops: savedDrops.isNotEmpty,
-              onFeedTap: _scrollToTop,
-              onSavedTap: () => context.go(RouteNames.saved),
-              onContributeTap: () => context.go(RouteNames.submit),
-              onActivityTap: () => context.go(RouteNames.activity),
-            ),
         ],
       ),
     );

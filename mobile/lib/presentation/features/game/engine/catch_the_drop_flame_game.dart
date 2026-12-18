@@ -103,7 +103,7 @@ class CatchTheDropFlameGame extends FlameGame {
   double _dropX = 0;
   double _dropY = 0;
   double _fallSpeed = 48;
-  double _dropRadius = 32;
+  final double _dropRadius = 32;
 
   // Pointer / gesture state
   bool _pointerDown = false;

@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/config/env_config.dart';
+import 'package:daily_drop/core/constants/storage_keys.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/data/providers/app_providers.dart';
@@ -20,8 +21,6 @@ import 'package:daily_drop/presentation/features/game/widgets/game_hud_bar.dart'
 import 'package:daily_drop/presentation/features/game/widgets/game_intro_overlay.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_tutorial_overlay.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_victory_overlay.dart';
-
-const String _tutorialSeenKey = 'dd_game_tutorial_seen_v1';
 
 Future<void> showCatchTheDropSheet(
   BuildContext context, {
@@ -121,7 +120,8 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet> {
     final controller = ref.read(dailyGameProvider.notifier);
     final shouldResume = !forceFresh && gameState.canResume;
     final tutorialSeen =
-        ref.read(sharedPrefsProvider).getBool(_tutorialSeenKey) == true;
+        ref.read(sharedPrefsProvider).getBool(StorageKeys.gameTutorialSeen) ==
+            true;
 
     if (forceFresh) {
       controller.clearMidGameProgress();
@@ -149,7 +149,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet> {
 
   void _dismissTutorial() {
     MotionCurves.tapTick();
-    ref.read(sharedPrefsProvider).setBool(_tutorialSeenKey, true);
+    ref.read(sharedPrefsProvider).setBool(StorageKeys.gameTutorialSeen, true);
     setState(() => _showTutorial = false);
     _flameGame.setPaused(false);
   }
