@@ -28,6 +28,7 @@ dependencies:
   any_link_preview: ^3.0.3
   timeago: ^3.7.1
   flutter_local_notifications: ^20.1.0
+  flame: ^1.35.1
 
 dev_dependencies:
   flutter_test:
