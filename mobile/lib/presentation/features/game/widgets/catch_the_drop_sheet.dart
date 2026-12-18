@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -10,9 +11,14 @@ import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/config/env_config.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
+import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/domain/entities/game_entity.dart';
 import 'package:daily_drop/presentation/features/game/controller/game_controller.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_arcade_painters.dart';
+
+const String _tutorialSeenKey = 'dd_game_tutorial_seen_v1';
+const double _swipeBurstThresholdPx = 54.0;
+const double _pullCatchThresholdPx = 46.0;
 
 Future<void> showCatchTheDropSheet(
   BuildContext context, {
@@ -48,6 +54,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
   _GamePhase _phase = _GamePhase.intro;
   _SummaryTab _summaryTab = _SummaryTab.score;
   bool _showIntroLeaderboard = false;
+  bool _showTutorial = false;
   bool _syncedInitialPhase = false;
 
   int _roundIdx = 0;
@@ -56,6 +63,8 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
   String _lastAction = 'catch';
   GameRound? _lastRound;
   bool _isPracticeReplay = false;
+  Offset _dragOffset = Offset.zero;
+  Timer? _autoAdvanceTimer;
 
   @override
   void initState() {
@@ -115,6 +124,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
 
   @override
   void dispose() {
+    _autoAdvanceTimer?.cancel();
     _ambientController.dispose();
     _fallController.dispose();
     _fxController.dispose();
@@ -123,9 +133,12 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
 
   void _startOrResumeRun({bool forceFresh = false}) {
     MotionCurves.impactLight();
+    _autoAdvanceTimer?.cancel();
     final gameState = ref.read(dailyGameProvider);
     final controller = ref.read(dailyGameProvider.notifier);
     final shouldResume = !forceFresh && gameState.canResume;
+    final tutorialSeen =
+        ref.read(sharedPrefsProvider).getBool(_tutorialSeenKey) == true;
 
     if (forceFresh) {
       controller.clearMidGameProgress();
@@ -134,6 +147,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
     setState(() {
       _isPracticeReplay = gameState.stats.playedToday;
       _showIntroLeaderboard = false;
+      _dragOffset = Offset.zero;
       if (shouldResume && gameState.savedProgress != null) {
         _roundIdx = gameState.savedProgress!.roundIdx;
         _results = List<bool>.from(gameState.savedProgress!.results);
@@ -143,13 +157,28 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
       }
       _lastRound = null;
       _phase = _GamePhase.playing;
+      _showTutorial = !tutorialSeen;
     });
     _fxController.reset();
-    _fallController.forward(from: 0);
+    if (tutorialSeen) {
+      _fallController.forward(from: 0);
+    } else {
+      _fallController.reset();
+    }
+  }
+
+  void _dismissTutorial() {
+    MotionCurves.tapTick();
+    ref.read(sharedPrefsProvider).setBool(_tutorialSeenKey, true);
+    setState(() => _showTutorial = false);
+    if (_phase == _GamePhase.playing) {
+      _fallController.forward(from: 0);
+    }
   }
 
   void _submitAnswer(String action) {
     _fallController.stop();
+    _autoAdvanceTimer?.cancel();
     final gameState = ref.read(dailyGameProvider);
     if (_roundIdx >= gameState.rounds.length) return;
     final round = gameState.rounds[_roundIdx];
@@ -180,13 +209,19 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
       _lastCorrect = correct;
       _lastAction = action;
       _lastRound = round;
+      _dragOffset = Offset.zero;
       _phase = _GamePhase.feedback;
     });
     _fxController.forward(from: 0);
+
+    // Auto-advance cleanly after brief punchy flash — no explanation wall mid-game!
+    _autoAdvanceTimer = Timer(const Duration(milliseconds: 900), () {
+      if (!mounted) return;
+      _advanceRound();
+    });
   }
 
   Future<void> _advanceRound() async {
-    MotionCurves.tapTick();
     final gameState = ref.read(dailyGameProvider);
     final nextIdx = _roundIdx + 1;
     if (nextIdx >= gameState.rounds.length) {
@@ -210,6 +245,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
       setState(() {
         _roundIdx = nextIdx;
         _lastRound = null;
+        _dragOffset = Offset.zero;
         _phase = _GamePhase.playing;
       });
       _fxController.reset();
@@ -321,6 +357,9 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
                 ),
               ],
             ),
+
+            // Interactive First-Time Gesture Tutorial Overlay
+            if (_showTutorial) Positioned.fill(child: _buildTutorialOverlay()),
           ],
         ),
       ),
@@ -553,12 +592,49 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
               child: Column(
                 children: [
                   Text(
-                    'Catch real tech headlines into your crystal glass. Pop clever myths before they fall.',
+                    'Pull Down ↓ to Catch Real News · Swipe ↔ to Burst Myths',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: SizeConfig.sp(12.8),
+                      fontSize: SizeConfig.sp(12.6),
+                      fontWeight: FontWeight.w600,
                       height: 1.45,
-                      color: Colors.white.withValues(alpha: 0.90),
+                      color: Colors.white.withValues(alpha: 0.92),
+                    ),
+                  ),
+                  SizeConfig.verticalSpacer(0.9),
+                  GestureDetector(
+                    onTap: () => setState(() => _showTutorial = true),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: SizeConfig.w(12),
+                        vertical: SizeConfig.h(5),
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.16),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.helpCircle,
+                            size: SizeConfig.r(13),
+                            color: const Color(0xFF7DD3FC),
+                          ),
+                          SizedBox(width: SizeConfig.w(5)),
+                          Text(
+                            'How to Play',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: SizeConfig.sp(11),
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFFBAE6FD),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   SizeConfig.verticalSpacer(1.4),
@@ -655,8 +731,13 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
     final isFeedback = _phase == _GamePhase.feedback;
     final round = isFeedback ? (_lastRound ?? rounds[_roundIdx]) : rounds[_roundIdx];
 
-    final isCatchSplash = isFeedback && _lastAction == 'catch';
-    final isPopBurst = isFeedback && _lastAction == 'pop';
+    final isCatchSplash = isFeedback && _lastAction == 'catch' && _lastCorrect;
+    final isPopBurst = isFeedback && _lastAction == 'pop' && _lastCorrect;
+    final isPullIntent =
+        !isFeedback && _dragOffset.dy > 18 && _dragOffset.dy >= _dragOffset.dx.abs();
+    final isBurstIntent = !isFeedback &&
+        _dragOffset.dx.abs() > 18 &&
+        _dragOffset.dx.abs() > _dragOffset.dy * 0.85;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -683,185 +764,265 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
             ),
           ),
 
-          // Main Falling Stage + Crystal Glass
+          // Main Gesture-First Falling Stage + Crystal Glass
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final stageH = constraints.maxHeight;
-                final glassH = (stageH * 0.31).clamp(95.0, 140.0);
-                final glassW = glassH * 1.48;
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanUpdate: isFeedback || _showTutorial
+                  ? null
+                  : (details) {
+                      setState(() {
+                        _dragOffset = Offset(
+                          (_dragOffset.dx + details.delta.dx).clamp(-135.0, 135.0),
+                          (_dragOffset.dy + details.delta.dy).clamp(-24.0, 135.0),
+                        );
+                      });
+                    },
+              onPanEnd: isFeedback || _showTutorial
+                  ? null
+                  : (details) {
+                      final vx = details.velocity.pixelsPerSecond.dx;
+                      final vy = details.velocity.pixelsPerSecond.dy;
+                      final dx = _dragOffset.dx;
+                      final dy = _dragOffset.dy;
 
-                return Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Falling Headline Pill + 3D Translucent Droplet (during play)
-                    if (!isFeedback)
-                      AnimatedBuilder(
-                        animation: _fallController,
-                        builder: (context, _) {
-                          final maxFall = (stageH - glassH - 135).clamp(24.0, 220.0);
-                          final top = 12.0 + _fallController.value * maxFall;
-                          return Positioned(
-                            top: top,
-                            left: SizeConfig.w(6),
-                            right: SizeConfig.w(6),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // Dark frosted-glass headline pill
-                                ClipRRect(
-                                  borderRadius:
-                                      BorderRadius.circular(SizeConfig.r(22)),
-                                  child: BackdropFilter(
-                                    filter: ImageFilter.blur(
-                                      sigmaX: 14,
-                                      sigmaY: 14,
-                                    ),
-                                    child: Container(
-                                      width: double.infinity,
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: SizeConfig.w(16),
-                                        vertical: SizeConfig.h(12),
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF0F1F3D)
-                                            .withValues(alpha: 0.78),
+                      if ((dx.abs() >= _swipeBurstThresholdPx || vx.abs() > 420) &&
+                          dx.abs() > dy * 0.85) {
+                        _submitAnswer('pop');
+                        return;
+                      }
+                      if ((dy >= _pullCatchThresholdPx || vy > 420) &&
+                          dy >= dx.abs()) {
+                        _submitAnswer('catch');
+                        return;
+                      }
+                      setState(() => _dragOffset = Offset.zero);
+                    },
+              onPanCancel: () {
+                if (mounted) setState(() => _dragOffset = Offset.zero);
+              },
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final stageH = constraints.maxHeight;
+                  final glassH = (stageH * 0.31).clamp(95.0, 140.0);
+                  final glassW = glassH * 1.48;
+
+                  return Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Live directional gesture intent badge
+                      if (isBurstIntent)
+                        Positioned(
+                          top: SizeConfig.h(10),
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: SizeConfig.w(12),
+                              vertical: SizeConfig.h(4),
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF43F5E).withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: const Color(0xFFFB7185).withValues(alpha: 0.55),
+                              ),
+                            ),
+                            child: Text(
+                              '← RELEASE TO BURST →',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: SizeConfig.sp(10.5),
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFFFECDD3),
+                              ),
+                            ),
+                          ),
+                        )
+                      else if (isPullIntent)
+                        Positioned(
+                          top: SizeConfig.h(10),
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: SizeConfig.w(12),
+                              vertical: SizeConfig.h(4),
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981).withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: const Color(0xFF34D399).withValues(alpha: 0.55),
+                              ),
+                            ),
+                            child: Text(
+                              '↓ RELEASE TO CATCH',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: SizeConfig.sp(10.5),
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFFA7F3D0),
+                              ),
+                            ),
+                          ),
+                        ),
+
+                      // Falling Headline Pill + 3D Translucent Droplet following finger drag
+                      if (!isFeedback)
+                        AnimatedBuilder(
+                          animation: _fallController,
+                          builder: (context, _) {
+                            final maxFall =
+                                (stageH - glassH - 135).clamp(24.0, 220.0);
+                            final top = 12.0 + _fallController.value * maxFall;
+                            return Positioned(
+                              top: top,
+                              left: SizeConfig.w(6),
+                              right: SizeConfig.w(6),
+                              child: Transform.translate(
+                                offset: _dragOffset,
+                                child: Transform.rotate(
+                                  angle: _dragOffset.dx * 0.0018,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ClipRRect(
                                         borderRadius: BorderRadius.circular(
                                           SizeConfig.r(22),
                                         ),
-                                        border: Border.all(
-                                          color: const Color(0xFF38BDF8)
-                                              .withValues(alpha: 0.36),
+                                        child: BackdropFilter(
+                                          filter: ImageFilter.blur(
+                                            sigmaX: 14,
+                                            sigmaY: 14,
+                                          ),
+                                          child: Container(
+                                            width: double.infinity,
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: SizeConfig.w(16),
+                                              vertical: SizeConfig.h(12),
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: isBurstIntent
+                                                  ? const Color(0xFFF43F5E)
+                                                      .withValues(alpha: 0.24)
+                                                  : isPullIntent
+                                                      ? const Color(0xFF10B981)
+                                                          .withValues(alpha: 0.24)
+                                                      : const Color(0xFF0F1F3D)
+                                                          .withValues(alpha: 0.78),
+                                              borderRadius: BorderRadius.circular(
+                                                SizeConfig.r(22),
+                                              ),
+                                              border: Border.all(
+                                                color: isBurstIntent
+                                                    ? const Color(0xFFFB7185)
+                                                    : isPullIntent
+                                                        ? const Color(0xFF34D399)
+                                                        : const Color(0xFF38BDF8)
+                                                            .withValues(alpha: 0.36),
+                                              ),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: const Color(0xFF0EA5E9)
+                                                      .withValues(alpha: 0.18),
+                                                  blurRadius: 20,
+                                                  offset: const Offset(0, 8),
+                                                ),
+                                              ],
+                                            ),
+                                            child: Column(
+                                              children: [
+                                                Text(
+                                                  'DROP ${_roundIdx + 1} / ${rounds.length} · ${round.sourceTag}',
+                                                  style: GoogleFonts.plusJakartaSans(
+                                                    fontSize: SizeConfig.sp(9.8),
+                                                    fontWeight: FontWeight.w800,
+                                                    letterSpacing: 0.9,
+                                                    color: const Color(0xFF7DD3FC),
+                                                  ),
+                                                ),
+                                                SizedBox(height: SizeConfig.h(5)),
+                                                Text(
+                                                  round.claim,
+                                                  textAlign: TextAlign.center,
+                                                  style: GoogleFonts.plusJakartaSans(
+                                                    fontSize: SizeConfig.sp(14.2),
+                                                    fontWeight: FontWeight.w700,
+                                                    height: 1.32,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                         ),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(0xFF0EA5E9)
-                                                .withValues(alpha: 0.18),
-                                            blurRadius: 20,
-                                            offset: const Offset(0, 8),
-                                          ),
-                                        ],
                                       ),
-                                      child: Column(
-                                        children: [
-                                          Text(
-                                            'DROP ${_roundIdx + 1} / ${rounds.length} · ${round.sourceTag}',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: SizeConfig.sp(9.8),
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: 0.9,
-                                              color: const Color(0xFF7DD3FC),
-                                            ),
-                                          ),
-                                          SizedBox(height: SizeConfig.h(5)),
-                                          Text(
-                                            round.claim,
-                                            textAlign: TextAlign.center,
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: SizeConfig.sp(14.2),
-                                              fontWeight: FontWeight.w700,
-                                              height: 1.32,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ],
+                                      SizedBox(height: SizeConfig.h(10)),
+                                      GlossyTeardropIcon(
+                                        size: SizeConfig.r(44),
+                                        state: TeardropVisualState.active,
                                       ),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(height: SizeConfig.h(10)),
-                                // Glossy 3D translucent water droplet underneath
-                                GlossyTeardropIcon(
-                                  size: SizeConfig.r(44),
-                                  state: TeardropVisualState.active,
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-
-                    // Feedback Burst + Explanation Overlay (no mid-round XP numbers!)
-                    if (isFeedback)
-                      Positioned(
-                        top: SizeConfig.h(16),
-                        left: SizeConfig.w(6),
-                        right: SizeConfig.w(6),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (isPopBurst)
-                              AnimatedBuilder(
-                                animation: _fxController,
-                                builder: (context, _) => SizedBox(
-                                  height: SizeConfig.h(92),
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      MythBustedBurst(
-                                        progress: _fxController.value,
-                                        size: SizeConfig.r(155),
-                                      ),
-                                      _buildFeedbackBadge(round),
                                     ],
                                   ),
                                 ),
-                              )
-                            else
-                              Padding(
-                                padding: EdgeInsets.symmetric(
-                                  vertical: SizeConfig.h(10),
-                                ),
-                                child: _buildFeedbackBadge(round),
                               ),
-                            SizeConfig.verticalSpacer(0.8),
-                            _buildFrostedCard(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: SizeConfig.w(15),
-                                vertical: SizeConfig.h(12),
-                              ),
-                              child: Text(
-                                round.explanation,
-                                textAlign: TextAlign.center,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: SizeConfig.sp(12.5),
-                                  height: 1.45,
-                                  color: Colors.white.withValues(alpha: 0.92),
-                                ),
-                              ),
-                            ),
-                          ],
+                            );
+                          },
                         ),
-                      ),
 
-                    // Bottom Curved Translucent Crystal Tumbler Glass
-                    Positioned(
-                      bottom: SizeConfig.h(6),
-                      child: AnimatedBuilder(
-                        animation: Listenable.merge([
-                          _ambientController,
-                          _fxController,
-                        ]),
-                        builder: (context, _) => CrystalTumblerGlass(
-                          fillRatio: fillRatio,
-                          wavePhase: _ambientController.value,
-                          splashProgress:
-                              isCatchSplash ? _fxController.value : 0.0,
-                          glowIntensity: isFeedback && _lastCorrect ? 0.95 : 0.55,
-                          width: glassW,
-                          height: glassH,
+                      // Minimal punchy arcade feedback flash — NO explanation paragraph!
+                      if (isFeedback)
+                        Positioned(
+                          top: stageH * 0.22,
+                          left: SizeConfig.w(10),
+                          right: SizeConfig.w(10),
+                          child: Center(
+                            child: isPopBurst
+                                ? AnimatedBuilder(
+                                    animation: _fxController,
+                                    builder: (context, _) => SizedBox(
+                                      height: SizeConfig.h(120),
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          MythBustedBurst(
+                                            progress: _fxController.value,
+                                            size: SizeConfig.r(170),
+                                          ),
+                                          _buildFeedbackBadge(round),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                : _buildFeedbackBadge(round),
+                          ),
+                        ),
+
+                      // Bottom Curved Translucent Crystal Tumbler Glass
+                      Positioned(
+                        bottom: SizeConfig.h(6),
+                        child: AnimatedBuilder(
+                          animation: Listenable.merge([
+                            _ambientController,
+                            _fxController,
+                          ]),
+                          builder: (context, _) => CrystalTumblerGlass(
+                            fillRatio: fillRatio,
+                            wavePhase: _ambientController.value,
+                            splashProgress:
+                                isCatchSplash ? _fxController.value : 0.0,
+                            glowIntensity:
+                                isFeedback && _lastCorrect ? 0.95 : 0.55,
+                            width: glassW,
+                            height: glassH,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                );
-              },
+                    ],
+                  );
+                },
+              ),
             ),
           ),
 
-          SizeConfig.verticalSpacer(1.0),
+          SizeConfig.verticalSpacer(0.8),
 
-          // Bottom Tactile Controls: Emerald "Catch" & Coral "Pop" (or Next Drop)
+          // Subtle gesture hint pills (also tappable as fallback)
           if (!isFeedback)
             Row(
               children: [
@@ -869,60 +1030,46 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
                   child: GestureDetector(
                     onTap: () => _submitAnswer('catch'),
                     child: Container(
-                      padding: EdgeInsets.symmetric(vertical: SizeConfig.h(14)),
+                      padding: EdgeInsets.symmetric(vertical: SizeConfig.h(10)),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF34D399), Color(0xFF10B981)],
-                        ),
+                        color: const Color(0xFF10B981).withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(999),
-                        boxShadow: [
-                          BoxShadow(
-                            color:
-                                const Color(0xFF10B981).withValues(alpha: 0.38),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
+                        border: Border.all(
+                          color: const Color(0xFF34D399).withValues(alpha: 0.40),
+                        ),
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        'Catch',
+                        '↓ Pull Down · Catch',
                         style: GoogleFonts.plusJakartaSans(
-                          fontSize: SizeConfig.sp(15.5),
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF032219),
+                          fontSize: SizeConfig.sp(12),
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFFA7F3D0),
                         ),
                       ),
                     ),
                   ),
                 ),
-                SizedBox(width: SizeConfig.w(12)),
+                SizedBox(width: SizeConfig.w(10)),
                 Expanded(
                   child: GestureDetector(
                     onTap: () => _submitAnswer('pop'),
                     child: Container(
-                      padding: EdgeInsets.symmetric(vertical: SizeConfig.h(14)),
+                      padding: EdgeInsets.symmetric(vertical: SizeConfig.h(10)),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFB7185), Color(0xFFF97316)],
-                        ),
+                        color: const Color(0xFFF43F5E).withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(999),
-                        boxShadow: [
-                          BoxShadow(
-                            color:
-                                const Color(0xFFFB7185).withValues(alpha: 0.36),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
+                        border: Border.all(
+                          color: const Color(0xFFFB7185).withValues(alpha: 0.40),
+                        ),
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        'Pop',
+                        '↔ Swipe · Burst',
                         style: GoogleFonts.plusJakartaSans(
-                          fontSize: SizeConfig.sp(15.5),
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF2B0710),
+                          fontSize: SizeConfig.sp(12),
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFFFECDD3),
                         ),
                       ),
                     ),
@@ -931,39 +1078,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
               ],
             )
           else
-            SizedBox(
-              width: double.infinity,
-              child: GestureDetector(
-                onTap: _advanceRound,
-                child: Container(
-                  padding: EdgeInsets.symmetric(vertical: SizeConfig.h(14)),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF38BDF8), Color(0xFF0EA5E9)],
-                    ),
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
-                        blurRadius: 16,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    _roundIdx + 1 >= rounds.length
-                        ? 'Claim Daily XP →'
-                        : 'Next Drop →',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: SizeConfig.sp(14.5),
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF041426),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            SizedBox(height: SizeConfig.h(38)),
         ],
       ),
     );
@@ -971,47 +1086,228 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
 
   Widget _buildFeedbackBadge(GameRound round) {
     final String label;
-    final List<Color> gradient;
+    final Color textColor;
 
-    if (_lastAction == 'timeout') {
-      label = 'SLIPPED AWAY';
-      gradient = const [Color(0xFFF97316), Color(0xFFEF4444)];
-    } else if (_lastCorrect && _lastAction == 'pop') {
-      label = 'MYTH BUSTED!';
-      gradient = const [Color(0xFFF472B6), Color(0xFFA855F7)];
+    if (_lastCorrect && _lastAction == 'pop') {
+      label = 'BUSTED!';
+      textColor = Colors.white;
     } else if (_lastCorrect && _lastAction == 'catch') {
       label = 'CAUGHT!';
-      gradient = const [Color(0xFF34D399), Color(0xFF06B6D4)];
+      textColor = const Color(0xFF67E8F9);
     } else if (round.isReal) {
-      label = 'OOPS · REAL NEWS';
-      gradient = const [Color(0xFFFB7185), Color(0xFFE11D48)];
+      label = 'THAT WAS REAL';
+      textColor = const Color(0xFFFDA4AF);
     } else {
-      label = 'OOPS · THAT WAS A MYTH';
-      gradient = const [Color(0xFFFB7185), Color(0xFFE11D48)];
+      label = 'THAT WAS A MYTH';
+      textColor = const Color(0xFFFDA4AF);
     }
 
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: SizeConfig.w(18),
-        vertical: SizeConfig.h(8),
-      ),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: gradient),
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: [
-          BoxShadow(
-            color: gradient.first.withValues(alpha: 0.48),
-            blurRadius: 18,
+    return Text(
+      label,
+      textAlign: TextAlign.center,
+      style: AppFonts.display(
+        size: SizeConfig.sp(30),
+        weight: FontWeight.w900,
+        color: textColor,
+      ).copyWith(
+        shadows: [
+          Shadow(
+            color: textColor.withValues(alpha: 0.65),
+            blurRadius: 20,
           ),
         ],
       ),
-      child: Text(
-        label,
-        style: AppFonts.display(
-          size: SizeConfig.sp(17),
-          weight: FontWeight.w900,
-          color: Colors.white,
-        ),
+    );
+  }
+
+  Widget _buildTutorialOverlay() {
+    return Container(
+      color: const Color(0xFF050C1B).withValues(alpha: 0.96),
+      padding: EdgeInsets.all(SizeConfig.r(20)),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'HOW TO PLAY',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: SizeConfig.sp(11.5),
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.0,
+                  color: const Color(0xFF7DD3FC),
+                ),
+              ),
+              GestureDetector(
+                onTap: _dismissTutorial,
+                child: Container(
+                  width: SizeConfig.r(30),
+                  height: SizeConfig.r(30),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.10),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    LucideIcons.x,
+                    size: SizeConfig.r(15),
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Text(
+            'Catch Real News.\nBurst Myths.',
+            textAlign: TextAlign.center,
+            style: AppFonts.display(
+              size: SizeConfig.sp(24),
+              weight: FontWeight.w900,
+              color: Colors.white,
+            ),
+          ),
+          SizeConfig.verticalSpacer(2.2),
+          Container(
+            padding: EdgeInsets.all(SizeConfig.r(14)),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10B981).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(SizeConfig.r(18)),
+              border: Border.all(
+                color: const Color(0xFF34D399).withValues(alpha: 0.42),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: SizeConfig.r(44),
+                  height: SizeConfig.r(44),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(SizeConfig.r(14)),
+                  ),
+                  child: Icon(
+                    Icons.arrow_downward_rounded,
+                    size: SizeConfig.r(24),
+                    color: const Color(0xFF6EE7B7),
+                  ),
+                ),
+                SizedBox(width: SizeConfig.w(12)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pull Down ↓ to Catch',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: SizeConfig.sp(13.5),
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFFA7F3D0),
+                        ),
+                      ),
+                      SizedBox(height: SizeConfig.h(3)),
+                      Text(
+                        'Think the falling headline is Real News? Pull the drop down into the crystal glass!',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: SizeConfig.sp(11.5),
+                          height: 1.4,
+                          color: Colors.white.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizeConfig.verticalSpacer(1.4),
+          Container(
+            padding: EdgeInsets.all(SizeConfig.r(14)),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF43F5E).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(SizeConfig.r(18)),
+              border: Border.all(
+                color: const Color(0xFFFB7185).withValues(alpha: 0.42),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: SizeConfig.r(44),
+                  height: SizeConfig.r(44),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF43F5E).withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(SizeConfig.r(14)),
+                  ),
+                  child: Icon(
+                    Icons.swap_horiz_rounded,
+                    size: SizeConfig.r(24),
+                    color: const Color(0xFFFDA4AF),
+                  ),
+                ),
+                SizedBox(width: SizeConfig.w(12)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Swipe Left or Right ↔ to Burst',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: SizeConfig.sp(13.5),
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFFFECDD3),
+                        ),
+                      ),
+                      SizedBox(height: SizeConfig.h(3)),
+                      Text(
+                        'Spotted a Fake Myth? Swipe the drop sideways to burst it before it lands!',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: SizeConfig.sp(11.5),
+                          height: 1.4,
+                          color: Colors.white.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizeConfig.verticalSpacer(1.6),
+          Text(
+            '+5 XP daily complete · +1 XP all correct · -2 XP missed day.\nRead today\'s real stories after the game!',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: SizeConfig.sp(11),
+              height: 1.45,
+              color: Colors.white.withValues(alpha: 0.62),
+            ),
+          ),
+          const Spacer(),
+          SizedBox(
+            width: double.infinity,
+            child: GestureDetector(
+              onTap: _dismissTutorial,
+              child: Container(
+                padding: EdgeInsets.symmetric(vertical: SizeConfig.h(14)),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF34D399), Color(0xFF0EA5E9)],
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  'Got it — Let\'s Play!',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: SizeConfig.sp(14.5),
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF04121F),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1065,7 +1361,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
               ),
               SizedBox(width: SizeConfig.w(6)),
               _buildPillTab(
-                label: 'Stories',
+                label: 'Real News',
                 active: _summaryTab == _SummaryTab.stories,
                 onTap: () => setState(() => _summaryTab = _SummaryTab.stories),
               ),
@@ -1200,6 +1496,36 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
                         ),
                       ],
                     ),
+                    if (rounds.any((r) => r.isReal)) ...[
+                      SizeConfig.verticalSpacer(1.2),
+                      GestureDetector(
+                        onTap: () =>
+                            setState(() => _summaryTab = _SummaryTab.stories),
+                        child: Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(
+                            vertical: SizeConfig.h(10),
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0EA5E9).withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(SizeConfig.r(14)),
+                            border: Border.all(
+                              color:
+                                  const Color(0xFF38BDF8).withValues(alpha: 0.4),
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '📰 Read Today\'s Real Stories →',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: SizeConfig.sp(12),
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFFBAE6FD),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               _SummaryTab.leaderboard =>
@@ -1360,100 +1686,101 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet>
   }
 
   Widget _buildStoriesRecap(List<GameRound> rounds) {
+    final realRounds = rounds.where((r) => r.isReal).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: List.generate(rounds.length, (idx) {
-        final round = rounds[idx];
-        final ok = idx < _results.length ? _results[idx] : false;
-        return Container(
-          margin: EdgeInsets.only(bottom: SizeConfig.h(8)),
-          padding: EdgeInsets.all(SizeConfig.r(11)),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(SizeConfig.r(14)),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.09),
-            ),
+      children: [
+        Text(
+          '📰 Today\'s Real Stories — Tap to Read',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: SizeConfig.sp(12),
+            fontWeight: FontWeight.w800,
+            color: const Color(0xFFBAE6FD),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
+        ),
+        SizeConfig.verticalSpacer(1.0),
+        ...realRounds.map((round) {
+          return Container(
+            margin: EdgeInsets.only(bottom: SizeConfig.h(8)),
+            padding: EdgeInsets.all(SizeConfig.r(12)),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(SizeConfig.r(16)),
+              border: Border.all(
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.24),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: SizeConfig.w(7),
+                          vertical: SizeConfig.h(2),
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'REAL · ${round.sourceTag}',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: SizeConfig.sp(9.5),
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF6EE7B7),
+                          ),
+                        ),
+                      ),
+                      SizeConfig.verticalSpacer(0.6),
+                      Text(
+                        round.claim,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: SizeConfig.sp(12.2),
+                          fontWeight: FontWeight.w700,
+                          height: 1.35,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(width: SizeConfig.w(10)),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    if (round.dropId != null && widget.onJumpToDrop != null) {
+                      widget.onJumpToDrop!(round.dropId!);
+                    }
+                  },
+                  child: Container(
                     padding: EdgeInsets.symmetric(
-                      horizontal: SizeConfig.w(7),
-                      vertical: SizeConfig.h(2),
+                      horizontal: SizeConfig.w(11),
+                      vertical: SizeConfig.h(7),
                     ),
                     decoration: BoxDecoration(
-                      color: (round.isReal
-                              ? const Color(0xFF10B981)
-                              : const Color(0xFFF472B6))
-                          .withValues(alpha: 0.2),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF38BDF8), Color(0xFF22D3EE)],
+                      ),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      round.isReal ? 'REAL' : 'MYTH',
+                      'Read →',
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: SizeConfig.sp(9.5),
+                        fontSize: SizeConfig.sp(11),
                         fontWeight: FontWeight.w800,
-                        color: round.isReal
-                            ? const Color(0xFF6EE7B7)
-                            : const Color(0xFFF9A8D4),
+                        color: const Color(0xFF041426),
                       ),
                     ),
                   ),
-                  SizedBox(width: SizeConfig.w(6)),
-                  Text(
-                    ok ? '✓ Correct' : '✗ Missed',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: SizeConfig.sp(10),
-                      fontWeight: FontWeight.w700,
-                      color: ok
-                          ? const Color(0xFF67E8F9)
-                          : const Color(0xFFFDA4AF),
-                    ),
-                  ),
-                  const Spacer(),
-                  if (round.dropId != null && widget.onJumpToDrop != null)
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        widget.onJumpToDrop!(round.dropId!);
-                      },
-                      child: Text(
-                        'Read ↗',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: SizeConfig.sp(11),
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF38BDF8),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              SizeConfig.verticalSpacer(0.5),
-              Text(
-                round.claim,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: SizeConfig.sp(12),
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
                 ),
-              ),
-              SizeConfig.verticalSpacer(0.3),
-              Text(
-                round.explanation,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: SizeConfig.sp(11),
-                  height: 1.4,
-                  color: Colors.white.withValues(alpha: 0.72),
-                ),
-              ),
-            ],
-          ),
-        );
-      }),
+              ],
+            ),
+          );
+        }),
+      ],
     );
   }
 

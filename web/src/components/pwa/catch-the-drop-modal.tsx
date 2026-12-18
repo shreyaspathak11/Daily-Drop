@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import {
+  ArrowDown,
+  ArrowLeftRight,
   ArrowRight,
   BookOpen,
   Check,
   Flame,
+  HelpCircle,
   Loader2,
   Share2,
   Trophy,
@@ -38,7 +41,11 @@ interface CatchTheDropModalProps {
 
 const LOCAL_HISTORY_KEY = "dd_catch_drop_history_v2";
 const LOCAL_PROGRESS_KEY = "dd_catch_drop_progress_v2";
+const TUTORIAL_SEEN_KEY = "dd_game_tutorial_seen_v1";
 const DROP_DURATION_MS = 10_500;
+const FEEDBACK_AUTO_ADVANCE_MS = 900;
+const SWIPE_BURST_THRESHOLD_PX = 54;
+const PULL_CATCH_THRESHOLD_PX = 46;
 
 interface LocalScoreEntry {
   editionDate: string;
@@ -409,10 +416,17 @@ export function CatchTheDropModal({
   } | null>(null);
   const [earnedXp, setEarnedXp] = useState(0);
   const [copiedShare, setCopiedShare] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({
+    x: 0,
+    y: 0,
+  });
 
   const rafRef = useRef<number | null>(null);
   const roundStartRef = useRef<number>(0);
   const initializedOpenRef = useRef<boolean>(false);
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const autoAdvanceTimerRef = useRef<number | null>(null);
 
   const loading = gamePending && rounds.length === 0;
 
@@ -420,6 +434,10 @@ export function CatchTheDropModal({
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
+    }
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
     }
   }, []);
 
@@ -542,20 +560,40 @@ export function CatchTheDropModal({
       } else {
         setBurstEffect("miss");
       }
+      setDragOffset({ x: 0, y: 0 });
+      pointerStartRef.current = null;
       setPhase("feedback");
+
+      // Auto-advance to the next drop cleanly after brief flash — no explanation wall mid-game!
+      const nextIdx = roundIdx + 1;
+      autoAdvanceTimerRef.current = window.setTimeout(() => {
+        autoAdvanceTimerRef.current = null;
+        if (nextIdx >= rounds.length) {
+          void finishGame(updatedResults);
+        } else {
+          setRoundIdx(nextIdx);
+          setLastOutcome(null);
+          setBurstEffect("none");
+          setPhase("playing");
+        }
+      }, FEEDBACK_AUTO_ADVANCE_MS);
     },
-    [editionDate, results, roundIdx, rounds, stopFallLoop]
+    [editionDate, finishGame, results, roundIdx, rounds, stopFallLoop]
   );
 
   // Smooth 60fps falling droplet animation
   useEffect(() => {
-    if (!open || phase !== "playing") {
-      stopFallLoop();
+    if (!open || phase !== "playing" || showTutorial) {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
       return;
     }
 
     setDropProgress(0);
     setBurstEffect("none");
+    setDragOffset({ x: 0, y: 0 });
     roundStartRef.current = performance.now();
 
     const tick = (now: number) => {
@@ -570,22 +608,48 @@ export function CatchTheDropModal({
     };
 
     rafRef.current = requestAnimationFrame(tick);
-    return () => stopFallLoop();
-  }, [open, phase, roundIdx, handleAnswer, stopFallLoop]);
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [open, phase, roundIdx, showTutorial, handleAnswer]);
 
-  const startOrResumeRun = () => {
-    if (results.length > 0 && roundIdx < rounds.length) {
-      setLastOutcome(null);
-      setBurstEffect("none");
-      setPhase("playing");
-      return;
-    }
-    setRoundIdx(0);
-    setResults([]);
+  const beginPlaying = useCallback(() => {
     setLastOutcome(null);
     setBurstEffect("none");
-    setDropProgress(0);
+    setDragOffset({ x: 0, y: 0 });
     setPhase("playing");
+  }, []);
+
+  const startOrResumeRun = () => {
+    let tutorialAlreadySeen = false;
+    try {
+      tutorialAlreadySeen = window.localStorage.getItem(TUTORIAL_SEEN_KEY) === "1";
+    } catch {
+      tutorialAlreadySeen = true;
+    }
+
+    if (!(results.length > 0 && roundIdx < rounds.length)) {
+      setRoundIdx(0);
+      setResults([]);
+      setDropProgress(0);
+    }
+
+    if (!tutorialAlreadySeen) {
+      setShowTutorial(true);
+    }
+    beginPlaying();
+  };
+
+  const dismissTutorial = () => {
+    try {
+      window.localStorage.setItem(TUTORIAL_SEEN_KEY, "1");
+    } catch {
+      // Ignore storage errors
+    }
+    setShowTutorial(false);
   };
 
   const replayToday = () => {
@@ -595,19 +659,45 @@ export function CatchTheDropModal({
     setLastOutcome(null);
     setBurstEffect("none");
     setDropProgress(0);
+    setDragOffset({ x: 0, y: 0 });
     setPhase("playing");
   };
 
-  const advanceRound = () => {
-    const nextIdx = roundIdx + 1;
-    if (nextIdx >= rounds.length) {
-      void finishGame(results);
-    } else {
-      setRoundIdx(nextIdx);
-      setLastOutcome(null);
-      setBurstEffect("none");
-      setPhase("playing");
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (phase !== "playing" || showTutorial) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointerStartRef.current = { x: e.clientX, y: e.clientY };
+    setDragOffset({ x: 0, y: 0 });
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointerStartRef.current || phase !== "playing" || showTutorial) return;
+    const dx = e.clientX - pointerStartRef.current.x;
+    const dy = e.clientY - pointerStartRef.current.y;
+    setDragOffset({
+      x: Math.max(-130, Math.min(130, dx)),
+      y: Math.max(-24, Math.min(130, dy)),
+    });
+  };
+
+  const handleStagePointerEnd = () => {
+    if (!pointerStartRef.current || phase !== "playing" || showTutorial) {
+      pointerStartRef.current = null;
+      setDragOffset({ x: 0, y: 0 });
+      return;
     }
+    const { x: dx, y: dy } = dragOffset;
+    pointerStartRef.current = null;
+
+    if (Math.abs(dx) >= SWIPE_BURST_THRESHOLD_PX && Math.abs(dx) > dy * 0.85) {
+      handleAnswer("pop");
+      return;
+    }
+    if (dy >= PULL_CATCH_THRESHOLD_PX && dy >= Math.abs(dx)) {
+      handleAnswer("catch");
+      return;
+    }
+    setDragOffset({ x: 0, y: 0 });
   };
 
   const rankInfo = getPlayerRank(stats.totalXp);
@@ -835,9 +925,21 @@ export function CatchTheDropModal({
                       Catch the Drop
                     </h2>
                     <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                      Catch <strong>Real News</strong> droplets into your glass
-                      and pop the <strong>Myths</strong>.
+                      <strong>Pull Down ↓</strong> to catch{" "}
+                      <span className="text-emerald-300">Real News</span> ·{" "}
+                      <strong>Swipe ↔</strong> to burst{" "}
+                      <span className="text-rose-300">Fake Myths</span>
                     </p>
+                    <div className="mt-2.5 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowTutorial(true)}
+                        className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[10.5px] font-semibold text-sky-200 transition hover:bg-white/15"
+                      >
+                        <HelpCircle className="h-3 w-3" />
+                        How to Play
+                      </button>
+                    </div>
                     <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[10.5px] font-semibold">
                       <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-emerald-200">
                         +5 XP Daily Complete
@@ -902,14 +1004,48 @@ export function CatchTheDropModal({
             </div>
           ) : phase === "playing" && currentRound ? (
             <div className="flex flex-1 flex-col justify-between">
-              {/* Open Playfield Arena */}
-              <div className="relative flex-1 overflow-hidden">
-                {/* Falling Headline Pill + Glossy Water Droplet */}
+              {/* Gesture-First Open Playfield Arena */}
+              <div
+                onPointerDown={handleStagePointerDown}
+                onPointerMove={handleStagePointerMove}
+                onPointerUp={handleStagePointerEnd}
+                onPointerCancel={handleStagePointerEnd}
+                className="relative flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing"
+              >
+                {/* Live directional intent aura */}
+                {Math.abs(dragOffset.x) > 18 &&
+                  Math.abs(dragOffset.x) > dragOffset.y * 0.85 && (
+                    <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center">
+                      <span className="rounded-full border border-rose-400/50 bg-rose-500/25 px-3 py-1 text-[11px] font-extrabold tracking-wide text-rose-200 backdrop-blur-md">
+                        ← RELEASE TO BURST →
+                      </span>
+                    </div>
+                  )}
+                {dragOffset.y > 18 && dragOffset.y >= Math.abs(dragOffset.x) && (
+                  <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center">
+                    <span className="rounded-full border border-emerald-400/50 bg-emerald-500/25 px-3 py-1 text-[11px] font-extrabold tracking-wide text-emerald-200 backdrop-blur-md">
+                      ↓ RELEASE TO CATCH
+                    </span>
+                  </div>
+                )}
+
+                {/* Falling Headline Pill + Glossy Water Droplet following finger/pointer */}
                 <div
-                  className="absolute inset-x-2 z-20 flex flex-col items-center"
-                  style={{ top: `${4 + dropProgress * 0.46}%` }}
+                  className="absolute inset-x-2 z-20 flex flex-col items-center transition-transform duration-75"
+                  style={{
+                    top: `${4 + dropProgress * 0.44}%`,
+                    transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0) rotate(${dragOffset.x * 0.1}deg)`,
+                  }}
                 >
-                  <div className="max-w-[330px] rounded-2xl border border-white/20 bg-white/[0.1] px-4 py-2.5 text-center shadow-[0_8px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl">
+                  <div
+                    className={`max-w-[330px] rounded-2xl border px-4 py-2.5 text-center shadow-[0_8px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-colors ${
+                      Math.abs(dragOffset.x) >= SWIPE_BURST_THRESHOLD_PX
+                        ? "border-rose-400/70 bg-rose-500/20"
+                        : dragOffset.y >= PULL_CATCH_THRESHOLD_PX
+                        ? "border-emerald-400/70 bg-emerald-500/20"
+                        : "border-white/20 bg-white/[0.1]"
+                    }`}
+                  >
                     <p className="text-[13.5px] font-bold leading-snug text-white">
                       {currentRound.claim}
                     </p>
@@ -918,8 +1054,8 @@ export function CatchTheDropModal({
                   {/* Glossy 3D Translucent Teardrop */}
                   <div className="mt-2.5">
                     <svg
-                      width="46"
-                      height="60"
+                      width="48"
+                      height="62"
                       viewBox="0 0 46 60"
                       aria-hidden
                       className="drop-shadow-[0_10px_22px_rgba(56,189,248,0.55)]"
@@ -956,43 +1092,45 @@ export function CatchTheDropModal({
                 </div>
 
                 {/* Crystal Glass anchored at bottom of playfield */}
-                <div className="absolute inset-x-0 bottom-2 z-10">
+                <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10">
                   <CrystalGlass fillRatio={fillRatio} splashing={false} />
                 </div>
               </div>
 
-              {/* Video-Matched Catch (Emerald) & Pop (Coral) Pill Buttons */}
-              <div className="mt-3 grid grid-cols-2 gap-3.5 pt-1">
+              {/* Subtle Gesture Hints (also tappable for desktop/accessibility) */}
+              <div className="mt-2 grid grid-cols-2 gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => handleAnswer("catch")}
-                  className="rounded-full bg-gradient-to-r from-[#34D399] to-[#10B981] py-3.5 text-[15px] font-extrabold text-white shadow-[0_8px_24px_rgba(16,185,129,0.45)] transition hover:brightness-110 active:scale-95"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 py-2.5 text-xs font-bold text-emerald-200 backdrop-blur-md transition hover:bg-emerald-500/25 active:scale-95"
                 >
-                  Catch
+                  <ArrowDown className="h-3.5 w-3.5 stroke-[2.6]" />
+                  <span>Pull Down · Catch</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAnswer("pop")}
-                  className="rounded-full bg-gradient-to-r from-[#FB7185] to-[#F97316] py-3.5 text-[15px] font-extrabold text-white shadow-[0_8px_24px_rgba(249,115,22,0.45)] transition hover:brightness-110 active:scale-95"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-rose-400/35 bg-rose-500/15 py-2.5 text-xs font-bold text-rose-200 backdrop-blur-md transition hover:bg-rose-500/25 active:scale-95"
                 >
-                  Pop
+                  <ArrowLeftRight className="h-3.5 w-3.5 stroke-[2.5]" />
+                  <span>Swipe · Burst</span>
                 </button>
               </div>
             </div>
           ) : phase === "feedback" && lastOutcome ? (
-            <div className="flex flex-1 flex-col justify-between">
-              <div className="relative flex flex-1 flex-col items-center justify-center">
-                {/* Myth Busted Starburst (Frame 00:07!) */}
-                {burstEffect === "pop" && (
+            /* Minimal punchy flash feedback — NO explanation text, auto-advances in 900ms */
+            <div className="flex flex-1 flex-col items-center justify-between py-6">
+              <div className="flex flex-1 flex-col items-center justify-center">
+                {burstEffect === "pop" ? (
                   <div
                     key={`pop-${splashKey}`}
                     aria-hidden
-                    className="pointer-events-none relative mb-4 flex h-36 w-36 items-center justify-center"
+                    className="pointer-events-none relative flex h-44 w-44 items-center justify-center"
                   >
                     {STARBURST_RAYS.map((ray, i) => (
                       <span
                         key={i}
-                        className="animate-dd-game-starburst absolute left-1/2 top-1/2 h-6 w-1 rounded-full"
+                        className="animate-dd-game-starburst absolute left-1/2 top-1/2 h-7 w-1 rounded-full"
                         style={
                           {
                             backgroundColor: ray.color,
@@ -1002,67 +1140,33 @@ export function CatchTheDropModal({
                         }
                       />
                     ))}
-                    <div className="animate-dd-game-flash text-center">
-                      <p className="text-2xl font-black tracking-wide text-white drop-shadow-[0_0_16px_rgba(244,114,182,0.9)]">
-                        MYTH
-                        <br />
-                        BUSTED
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {burstEffect !== "pop" && (
-                  <div
-                    key={`banner-${splashKey}`}
-                    className="animate-dd-game-flash mb-3 text-center"
-                  >
-                    <p
-                      className={`text-xl font-black tracking-tight ${
-                        lastOutcome.correct
-                          ? "text-cyan-300 drop-shadow-[0_0_14px_rgba(56,189,248,0.85)]"
-                          : "text-rose-300"
-                      }`}
-                    >
-                      {lastOutcome.action === "timeout"
-                        ? "Slipped Past!"
-                        : lastOutcome.correct
-                        ? "CAUGHT!"
-                        : lastOutcome.round.is_real
-                        ? "That Was Real!"
-                        : "That Was a Myth!"}
+                    <p className="animate-dd-game-flash text-3xl font-black tracking-wide text-white drop-shadow-[0_0_20px_rgba(244,114,182,0.95)]">
+                      BUSTED!
                     </p>
                   </div>
-                )}
-
-                {/* Concise 1-line Fact Explanation */}
-                <div className="max-w-[340px] rounded-2xl border border-white/15 bg-white/[0.08] px-4 py-3 text-center backdrop-blur-xl">
-                  <p className="text-xs leading-relaxed text-slate-100">
-                    {lastOutcome.round.explanation}
+                ) : (
+                  <p
+                    key={`banner-${splashKey}`}
+                    className={`animate-dd-game-flash text-center text-3xl font-black tracking-tight ${
+                      lastOutcome.correct
+                        ? "text-cyan-300 drop-shadow-[0_0_20px_rgba(56,189,248,0.9)]"
+                        : "text-rose-300 drop-shadow-[0_0_16px_rgba(251,113,133,0.75)]"
+                    }`}
+                  >
+                    {lastOutcome.correct
+                      ? "CAUGHT!"
+                      : lastOutcome.round.is_real
+                      ? "THAT WAS REAL"
+                      : "THAT WAS A MYTH"}
                   </p>
-                </div>
-
-                <div className="mt-4">
-                  <CrystalGlass
-                    key={`glass-${splashKey}`}
-                    fillRatio={fillRatio}
-                    splashing={burstEffect === "catch"}
-                  />
-                </div>
+                )}
               </div>
 
-              <button
-                type="button"
-                onClick={advanceRound}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-indigo-500 py-3.5 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(56,189,248,0.38)] transition hover:brightness-110 active:scale-[0.98]"
-              >
-                <span>
-                  {roundIdx + 1 >= rounds.length
-                    ? "See Victory & Rank"
-                    : "Next Drop"}
-                </span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
+              <CrystalGlass
+                key={`glass-${splashKey}`}
+                fillRatio={fillRatio}
+                splashing={burstEffect === "catch"}
+              />
             </div>
           ) : (
             /* Video-Matched Frame 00:09 Victory Screen + Top 10 Leaderboard + Stories */
@@ -1107,7 +1211,7 @@ export function CatchTheDropModal({
                     }`}
                   >
                     <BookOpen className="h-3 w-3 text-sky-300" />
-                    Stories
+                    Real News
                   </button>
                 </div>
               </div>
@@ -1193,6 +1297,18 @@ export function CatchTheDropModal({
                         Replay
                       </button>
                     </div>
+
+                    {rounds.some((r) => r.is_real) && (
+                      <button
+                        type="button"
+                        onClick={() => setSummaryTab("stories")}
+                        className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-sky-400/35 bg-sky-500/15 px-4 py-2.5 text-xs font-bold text-sky-200 transition hover:bg-sky-500/25"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        <span>Read Today&apos;s Real Stories</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
 
                   {/* Radiant Turquoise Filled Crystal Glass below Victory Card */}
@@ -1207,52 +1323,137 @@ export function CatchTheDropModal({
                   {renderLeaderboard()}
                 </div>
               ) : (
-                <div className="flex-1 space-y-2 overflow-y-auto pr-0.5">
-                  {rounds.map((r, idx) => (
-                    <div
-                      key={r.id}
-                      className="flex items-start justify-between gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold text-white">
-                          {results[idx] ? "💧" : "❌"}{" "}
-                          <span className="text-slate-400">
-                            [{r.is_real ? "REAL" : "MYTH"}]
-                          </span>{" "}
-                          {r.claim}
-                        </p>
-                        <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
-                          {r.explanation}
-                        </p>
-                      </div>
-                      {r.drop_id &&
-                        (onJumpToDrop ? (
+                <div className="flex-1 space-y-2.5 overflow-y-auto pr-0.5">
+                  <p className="px-1 text-xs font-bold text-sky-200">
+                    📰 Today&apos;s Real Stories — Tap to Read Full Brief
+                  </p>
+                  {rounds
+                    .filter((r) => r.is_real)
+                    .map((r) => (
+                      <div
+                        key={r.id}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-sky-400/20 bg-white/[0.06] p-3.5 text-left"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <span className="inline-block rounded-full bg-emerald-500/20 px-2 py-0.5 text-[9.5px] font-extrabold tracking-wide text-emerald-300">
+                            REAL · {r.source_tag}
+                          </span>
+                          <p className="mt-1.5 text-xs font-bold leading-snug text-white">
+                            {r.claim}
+                          </p>
+                        </div>
+                        {r.drop_id ? (
+                          onJumpToDrop ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onJumpToDrop(r.drop_id!);
+                                onClose();
+                              }}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-sky-400 to-cyan-400 px-3 py-1.5 text-[11px] font-extrabold text-slate-950 transition hover:brightness-110"
+                            >
+                              <span>Read</span>
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
+                          ) : (
+                            <Link
+                              href={`/drop/${r.drop_id}`}
+                              onClick={onClose}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-sky-400 to-cyan-400 px-3 py-1.5 text-[11px] font-extrabold text-slate-950 transition hover:brightness-110"
+                            >
+                              <span>Read</span>
+                              <ArrowRight className="h-3 w-3" />
+                            </Link>
+                          )
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => {
-                              onJumpToDrop(r.drop_id!);
-                              onClose();
-                            }}
-                            className="shrink-0 rounded-full border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[10.5px] font-bold text-sky-200"
-                          >
-                            Read
-                          </button>
-                        ) : (
-                          <Link
-                            href={`/drop/${r.drop_id}`}
                             onClick={onClose}
-                            className="shrink-0 rounded-full border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[10.5px] font-bold text-sky-200"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-[11px] font-bold text-sky-200"
                           >
-                            Read
-                          </Link>
-                        ))}
-                    </div>
-                  ))}
+                            <span>Home</span>
+                            <ArrowRight className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
                 </div>
               )}
             </div>
           )}
         </div>
+
+        {/* Interactive First-Time Gesture Tutorial Overlay */}
+        {showTutorial && (
+          <div className="absolute inset-0 z-40 flex flex-col justify-between bg-[#050C1B]/95 p-5 backdrop-blur-xl">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-sky-300">
+                How to Play
+              </span>
+              <button
+                type="button"
+                onClick={dismissTutorial}
+                aria-label="Close tutorial"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3.5">
+              <h3 className="text-center text-xl font-black text-white">
+                Catch Real News. Burst Myths.
+              </h3>
+
+              <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-400/20 text-emerald-300">
+                    <ArrowDown className="h-6 w-6 stroke-[2.6]" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-extrabold text-emerald-200">
+                      Pull Down ↓ to Catch
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
+                      Think the falling headline is <strong>Real News</strong>?
+                      Pull the drop down into the crystal glass!
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-rose-400/35 bg-rose-500/10 p-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-400/20 text-rose-300">
+                    <ArrowLeftRight className="h-6 w-6 stroke-[2.5]" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-extrabold text-rose-200">
+                      Swipe Left or Right ↔ to Burst
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
+                      Spotted a <strong>Fake Myth</strong>? Swipe the drop
+                      sideways to burst it before it lands!
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-center text-[11px] leading-relaxed text-slate-400">
+                Earn <strong>+5 XP</strong> daily (+1 XP bonus for all correct,
+                -2 XP if you miss a day). Read all real stories after the game!
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={dismissTutorial}
+              className="w-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 py-3.5 text-sm font-extrabold text-slate-950 shadow-[0_8px_28px_rgba(52,211,153,0.4)] transition hover:brightness-110 active:scale-[0.98]"
+            >
+              Got it — Let&apos;s Play!
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
