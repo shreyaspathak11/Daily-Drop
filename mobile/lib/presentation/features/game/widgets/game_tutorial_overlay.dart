@@ -5,10 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 
-/// Daily Drop's Catch the Drop interactive first-time tutorial:
-/// 1) Pull real news drops down into the Crystal Glass to CATCH.
-/// 2) Swipe across fake drops sideways to POP & BURST them into water mist.
-/// 3) Act before the falling drop hits the glass untouched!
+/// Clean visual first-time gesture guide (zero text walls).
 class GameTutorialOverlay extends StatelessWidget {
   const GameTutorialOverlay({
     super.key,
@@ -33,19 +30,8 @@ class GameTutorialOverlay extends StatelessWidget {
       child: Column(
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Text(
-                'DAILY DROP · CATCH THE DROP',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: SizeConfig.sp(11),
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.0,
-                  color: isLight
-                      ? const Color(0xFF0284C7)
-                      : const Color(0xFF7DD3FC),
-                ),
-              ),
               GestureDetector(
                 onTap: onDismiss,
                 child: Container(
@@ -68,7 +54,7 @@ class GameTutorialOverlay extends StatelessWidget {
           ),
           const Spacer(),
           Text(
-            'Pull Real Drops In.\nPop Fake Drops Away.',
+            'How to Play',
             textAlign: TextAlign.center,
             style: AppFonts.display(
               size: SizeConfig.sp(24),
@@ -80,37 +66,19 @@ class GameTutorialOverlay extends StatelessWidget {
           const _GestureStepCard(
             accent: Color(0xFF34D399),
             icon: Icons.south_rounded,
-            title: 'Pull Down into Glass → Catch',
-            description:
-                'Real news? Pull the falling drop straight down into the crystal glass before it reaches the rim!',
+            title: 'Pull Down · Catch Real',
           ),
-          SizeConfig.verticalSpacer(1.3),
+          SizeConfig.verticalSpacer(1.2),
           const _GestureStepCard(
             accent: Color(0xFF38BDF8),
             icon: Icons.waves_rounded,
-            title: 'Swipe Across Drop → Pop & Burst',
-            description:
-                'Fake myth? Swipe cleanly across the falling droplet to pop it into a sparkling water-mist ripple!',
+            title: 'Swipe Across · Pop Myth',
           ),
-          SizeConfig.verticalSpacer(1.3),
+          SizeConfig.verticalSpacer(1.2),
           const _GestureStepCard(
             accent: Color(0xFFFB923C),
             icon: Icons.timer_outlined,
-            title: 'Beat the Drop Speed',
-            description:
-                'Each drop falls faster than the last — if it hits the glass untouched, you miss it!',
-          ),
-          SizeConfig.verticalSpacer(1.4),
-          Text(
-            '+5 XP daily complete · +1 XP all correct · -2 XP missed day',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: SizeConfig.sp(10.8),
-              fontWeight: FontWeight.w600,
-              color: isLight
-                  ? const Color(0xFF0369A1)
-                  : const Color(0xFF93C5FD),
-            ),
+            title: 'Act Before the Glass',
           ),
           const Spacer(),
           SizedBox(
@@ -134,7 +102,7 @@ class GameTutorialOverlay extends StatelessWidget {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  'Got it — Let\'s Play!',
+                  'Play',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: SizeConfig.sp(14.5),
                     fontWeight: FontWeight.w800,
@@ -155,13 +123,11 @@ class _GestureStepCard extends StatelessWidget {
     required this.accent,
     required this.icon,
     required this.title,
-    required this.description,
   });
 
   final Color accent;
   final IconData icon;
   final String title;
-  final String description;
 
   @override
   Widget build(BuildContext context) {
@@ -190,29 +156,13 @@ class _GestureStepCard extends StatelessWidget {
           ),
           SizedBox(width: SizeConfig.w(12)),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: SizeConfig.sp(13),
-                    fontWeight: FontWeight.w800,
-                    color: isLight ? const Color(0xFF0F172A) : Colors.white,
-                  ),
-                ),
-                SizedBox(height: SizeConfig.h(2.5)),
-                Text(
-                  description,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: SizeConfig.sp(11.2),
-                    height: 1.38,
-                    color: isLight
-                        ? const Color(0xFF475569)
-                        : Colors.white.withValues(alpha: 0.8),
-                  ),
-                ),
-              ],
+            child: Text(
+              title,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: SizeConfig.sp(14),
+                fontWeight: FontWeight.w800,
+                color: isLight ? const Color(0xFF0F172A) : Colors.white,
+              ),
             ),
           ),
         ],

@@ -6,7 +6,7 @@ import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/domain/entities/game_entity.dart';
 
-/// Compact Play More (Storm Rush +10 XP) & Daily Quests (+5 XP) card on the Victory screen.
+/// Clean visual Bonus XP (Storm Rush + Daily Quests) card on the Victory screen.
 class DailyQuestsCard extends StatelessWidget {
   const DailyQuestsCard({
     super.key,
@@ -30,11 +30,7 @@ class DailyQuestsCard extends StatelessWidget {
     final rushDone = rushBestXp >= DailyQuestIds.maxStormRushXp;
     final readDone = completedQuests.contains(DailyQuestIds.read2);
     final shareDone = completedQuests.contains(DailyQuestIds.shareScore);
-
     final earnedBonus = DailyQuestIds.bonusXpFor(completedQuests);
-    final subColor = isLight
-        ? const Color(0xFF64748B)
-        : Colors.white.withValues(alpha: 0.65);
 
     Color rowBg(bool isDone) {
       if (isDone) {
@@ -65,7 +61,7 @@ class DailyQuestsCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              '⚡ Play More & Daily Quests',
+              '⚡ Bonus XP',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: SizeConfig.sp(12.2),
                 fontWeight: FontWeight.w800,
@@ -88,7 +84,7 @@ class DailyQuestsCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                '+$earnedBonus / ${DailyQuestIds.maxDailyBonusXp} XP',
+                '+$earnedBonus/${DailyQuestIds.maxDailyBonusXp} XP',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: SizeConfig.sp(9.8),
                   fontWeight: FontWeight.w900,
@@ -104,31 +100,34 @@ class DailyQuestsCard extends StatelessWidget {
             ),
           ],
         ),
-        SizeConfig.verticalSpacer(0.9),
+        SizeConfig.verticalSpacer(0.8),
 
-        // Quest 1: Storm Rush (+10 XP)
+        // Storm Rush
         Container(
-          padding: EdgeInsets.all(SizeConfig.r(10)),
+          padding: EdgeInsets.symmetric(
+            horizontal: SizeConfig.w(10),
+            vertical: SizeConfig.h(8.5),
+          ),
           decoration: BoxDecoration(
             color: rowBg(rushDone),
-            borderRadius: BorderRadius.circular(SizeConfig.r(16)),
+            borderRadius: BorderRadius.circular(SizeConfig.r(15)),
             border: Border.all(color: rowBorder(rushDone)),
           ),
           child: Row(
             children: [
               Container(
-                width: SizeConfig.r(34),
-                height: SizeConfig.r(34),
+                width: SizeConfig.r(30),
+                height: SizeConfig.r(30),
                 decoration: BoxDecoration(
                   color: rushDone
                       ? const Color(0xFF10B981).withValues(alpha: 0.18)
                       : const Color(0xFFF59E0B)
                           .withValues(alpha: isLight ? 0.16 : 0.22),
-                  borderRadius: BorderRadius.circular(SizeConfig.r(11)),
+                  borderRadius: BorderRadius.circular(SizeConfig.r(10)),
                 ),
                 child: Icon(
-                  rushDone ? LucideIcons.checkCircle2 : LucideIcons.zap,
-                  size: SizeConfig.r(17),
+                  rushDone ? LucideIcons.check : LucideIcons.zap,
+                  size: SizeConfig.r(15),
                   color: rushDone
                       ? const Color(0xFF10B981)
                       : (isLight
@@ -138,39 +137,21 @@ class DailyQuestsCard extends StatelessWidget {
               ),
               SizedBox(width: SizeConfig.w(9)),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Storm Rush · 10 Fast Drops',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: SizeConfig.sp(11.8),
-                        fontWeight: FontWeight.w800,
-                        color:
-                            isLight ? const Color(0xFF0F172A) : Colors.white,
-                      ),
-                    ),
-                    Text(
-                      rushDone
-                          ? '+${DailyQuestIds.maxStormRushXp}/${DailyQuestIds.maxStormRushXp} XP maxed today · Replay anytime!'
-                          : rushBestXp > 0
-                              ? '+$rushBestXp/${DailyQuestIds.maxStormRushXp} XP earned · Beat your score for more!'
-                              : '3 hearts ❤️❤️❤️ · 1 XP per correct drop (up to +10 XP)',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: SizeConfig.sp(10),
-                        color: subColor,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  'Storm Rush · ❤️❤️❤️',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: SizeConfig.sp(11.8),
+                    fontWeight: FontWeight.w800,
+                    color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                  ),
                 ),
               ),
-              SizedBox(width: SizeConfig.w(6)),
               GestureDetector(
                 onTap: canPlayRush ? onStartStormRush : null,
                 child: Container(
                   padding: EdgeInsets.symmetric(
                     horizontal: SizeConfig.w(11),
-                    vertical: SizeConfig.h(6),
+                    vertical: SizeConfig.h(5),
                   ),
                   decoration: BoxDecoration(
                     gradient: rushDone
@@ -199,8 +180,8 @@ class DailyQuestsCard extends StatelessWidget {
                     rushDone
                         ? 'Replay'
                         : rushBestXp > 0
-                            ? '$rushBestXp/10 · Go'
-                            : 'Up to +10 XP',
+                            ? '$rushBestXp/10 · Play'
+                            : '+10 XP',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: SizeConfig.sp(10.5),
                       fontWeight: FontWeight.w900,
@@ -216,31 +197,34 @@ class DailyQuestsCard extends StatelessWidget {
             ],
           ),
         ),
-        SizeConfig.verticalSpacer(0.7),
+        SizeConfig.verticalSpacer(0.6),
 
-        // Quest 2: Read 2 Headlines (+3 XP)
+        // Read 2 Stories
         Container(
-          padding: EdgeInsets.all(SizeConfig.r(9.5)),
+          padding: EdgeInsets.symmetric(
+            horizontal: SizeConfig.w(10),
+            vertical: SizeConfig.h(7.5),
+          ),
           decoration: BoxDecoration(
             color: rowBg(readDone),
-            borderRadius: BorderRadius.circular(SizeConfig.r(15)),
+            borderRadius: BorderRadius.circular(SizeConfig.r(14)),
             border: Border.all(color: rowBorder(readDone)),
           ),
           child: Row(
             children: [
               Container(
-                width: SizeConfig.r(31),
-                height: SizeConfig.r(31),
+                width: SizeConfig.r(28),
+                height: SizeConfig.r(28),
                 decoration: BoxDecoration(
                   color: readDone
                       ? const Color(0xFF10B981).withValues(alpha: 0.18)
                       : const Color(0xFF0EA5E9)
                           .withValues(alpha: isLight ? 0.14 : 0.22),
-                  borderRadius: BorderRadius.circular(SizeConfig.r(10)),
+                  borderRadius: BorderRadius.circular(SizeConfig.r(9)),
                 ),
                 child: Icon(
-                  readDone ? LucideIcons.checkCircle2 : LucideIcons.bookOpen,
-                  size: SizeConfig.r(15),
+                  readDone ? LucideIcons.check : LucideIcons.bookOpen,
+                  size: SizeConfig.r(14),
                   color: readDone
                       ? const Color(0xFF10B981)
                       : (isLight
@@ -250,32 +234,19 @@ class DailyQuestsCard extends StatelessWidget {
               ),
               SizedBox(width: SizeConfig.w(9)),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Read 2 Headlines (${readsToday.clamp(0, 2)}/2)',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: SizeConfig.sp(11.4),
-                        fontWeight: FontWeight.w700,
-                        color:
-                            isLight ? const Color(0xFF0F172A) : Colors.white,
-                      ),
-                    ),
-                    Text(
-                      'Tap Read on stories below',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: SizeConfig.sp(9.6),
-                        color: subColor,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  'Read 2 Stories (${readsToday.clamp(0, 2)}/2)',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: SizeConfig.sp(11.4),
+                    fontWeight: FontWeight.w700,
+                    color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                  ),
                 ),
               ),
               Container(
                 padding: EdgeInsets.symmetric(
                   horizontal: SizeConfig.w(9),
-                  vertical: SizeConfig.h(4),
+                  vertical: SizeConfig.h(3.5),
                 ),
                 decoration: BoxDecoration(
                   color: readDone
@@ -288,7 +259,7 @@ class DailyQuestsCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  readDone ? 'Done' : '+3 XP',
+                  readDone ? '✓' : '+3 XP',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: SizeConfig.sp(10),
                     fontWeight: FontWeight.w900,
@@ -305,31 +276,34 @@ class DailyQuestsCard extends StatelessWidget {
             ],
           ),
         ),
-        SizeConfig.verticalSpacer(0.7),
+        SizeConfig.verticalSpacer(0.6),
 
-        // Quest 3: Share Scorecard (+2 XP)
+        // Share Score
         Container(
-          padding: EdgeInsets.all(SizeConfig.r(9.5)),
+          padding: EdgeInsets.symmetric(
+            horizontal: SizeConfig.w(10),
+            vertical: SizeConfig.h(7.5),
+          ),
           decoration: BoxDecoration(
             color: rowBg(shareDone),
-            borderRadius: BorderRadius.circular(SizeConfig.r(15)),
+            borderRadius: BorderRadius.circular(SizeConfig.r(14)),
             border: Border.all(color: rowBorder(shareDone)),
           ),
           child: Row(
             children: [
               Container(
-                width: SizeConfig.r(31),
-                height: SizeConfig.r(31),
+                width: SizeConfig.r(28),
+                height: SizeConfig.r(28),
                 decoration: BoxDecoration(
                   color: shareDone
                       ? const Color(0xFF10B981).withValues(alpha: 0.18)
                       : const Color(0xFF8B5CF6)
                           .withValues(alpha: isLight ? 0.14 : 0.22),
-                  borderRadius: BorderRadius.circular(SizeConfig.r(10)),
+                  borderRadius: BorderRadius.circular(SizeConfig.r(9)),
                 ),
                 child: Icon(
-                  shareDone ? LucideIcons.checkCircle2 : LucideIcons.share2,
-                  size: SizeConfig.r(15),
+                  shareDone ? LucideIcons.check : LucideIcons.share2,
+                  size: SizeConfig.r(14),
                   color: shareDone
                       ? const Color(0xFF10B981)
                       : (isLight
@@ -339,26 +313,13 @@ class DailyQuestsCard extends StatelessWidget {
               ),
               SizedBox(width: SizeConfig.w(9)),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Share Your Scorecard',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: SizeConfig.sp(11.4),
-                        fontWeight: FontWeight.w700,
-                        color:
-                            isLight ? const Color(0xFF0F172A) : Colors.white,
-                      ),
-                    ),
-                    Text(
-                      'Challenge a friend to beat your score',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: SizeConfig.sp(9.6),
-                        color: subColor,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  'Share Score',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: SizeConfig.sp(11.4),
+                    fontWeight: FontWeight.w700,
+                    color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                  ),
                 ),
               ),
               GestureDetector(
@@ -366,7 +327,7 @@ class DailyQuestsCard extends StatelessWidget {
                 child: Container(
                   padding: EdgeInsets.symmetric(
                     horizontal: SizeConfig.w(9),
-                    vertical: SizeConfig.h(4),
+                    vertical: SizeConfig.h(3.5),
                   ),
                   decoration: BoxDecoration(
                     color: shareDone
@@ -379,7 +340,7 @@ class DailyQuestsCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    shareDone ? 'Done' : '+2 XP',
+                    shareDone ? '✓' : '+2 XP',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: SizeConfig.sp(10),
                       fontWeight: FontWeight.w900,

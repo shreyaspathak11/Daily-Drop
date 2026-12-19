@@ -353,27 +353,13 @@ class GameLeaderboardList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Global Top 10',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: SizeConfig.sp(13),
-                fontWeight: FontWeight.w800,
-                color: isLight ? const Color(0xFF0F172A) : Colors.white,
-              ),
-            ),
-            Text(
-              'Net XP · Privacy-safe',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: SizeConfig.sp(10),
-                color: isLight
-                    ? const Color(0xFF0284C7)
-                    : const Color(0xFF7DD3FC),
-              ),
-            ),
-          ],
+        Text(
+          '🏆 Top 10',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: SizeConfig.sp(13),
+            fontWeight: FontWeight.w800,
+            color: isLight ? const Color(0xFF0F172A) : Colors.white,
+          ),
         ),
         SizeConfig.verticalSpacer(1.0),
         ...List.generate(leaderboard.length, (i) {

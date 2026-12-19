@@ -363,6 +363,12 @@ export async function GET() {
 export async function POST(request: Request) {
   const editionDate = getTodayIstEditionDate();
   const profile = await getActiveProfile();
+  if (!profile?.id) {
+    return NextResponse.json(
+      { error: "Sign in required to play and save XP." },
+      { status: 401 }
+    );
+  }
 
   try {
     const body = (await request.json()) as {

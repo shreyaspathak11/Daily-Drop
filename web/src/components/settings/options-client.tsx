@@ -26,10 +26,7 @@ import {
 import { InstallAppSettingsRow } from "@/components/pwa/install-app-prompt";
 import { NavigationGuideModal } from "@/components/pwa/navigation-guide-modal";
 import { resetAllNavigationGuides } from "@/components/pwa/section-guide-tip";
-import {
-  getStormIdentitySentence,
-  StormAvatar,
-} from "@/components/pwa/storm-avatar";
+import { StormAvatar } from "@/components/pwa/storm-avatar";
 import {
   usePreferences,
   type AppTheme,
@@ -106,12 +103,6 @@ export function OptionsClient(_props: OptionsClientProps) {
   const playerTotalXp = gameData?.stats.totalXp ?? 0;
   const playerStreak = gameData?.stats.streak ?? 0;
   const stormRank = getPlayerRank(playerTotalXp);
-  const stormMessage = getStormIdentitySentence({
-    current: stormRank.current,
-    next: stormRank.next,
-    totalXp: playerTotalXp,
-    xpToNext: stormRank.xpToNext,
-  });
   const [guideOpen, setGuideOpen] = useState(false);
   const [pushStatus, setPushStatus] = useState<string | null>(null);
   const [subscribingPush, setSubscribingPush] = useState(false);
@@ -355,32 +346,25 @@ export function OptionsClient(_props: OptionsClientProps) {
                     </span>
                   )}
                 </div>
-                <p className={`mt-1 text-xs leading-relaxed ${subTextColor}`}>
-                  {stormMessage}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-3.5">
-              <div className="flex items-center justify-between text-[10.5px] font-semibold">
-                <span className={subTextColor}>
-                  {stormRank.current.emoji} {stormRank.current.name}
-                </span>
-                <span className={accentText}>
-                  {stormRank.next
-                    ? `${stormRank.xpToNext} XP to ${stormRank.next.name}`
-                    : "🌀 Apex Storm Unlocked"}
-                </span>
-              </div>
-              <div
-                className={`mt-1.5 h-2 w-full overflow-hidden rounded-full ${
-                  isLight ? "bg-slate-200" : "bg-white/10"
-                }`}
-              >
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-indigo-400 transition-all duration-700"
-                  style={{ width: `${stormRank.progressPct}%` }}
-                />
+                <div className="mt-2">
+                  <div className="flex items-center justify-between text-[10.5px] font-semibold">
+                    <span className={accentText}>
+                      {stormRank.next
+                        ? `${stormRank.xpToNext} XP → ${stormRank.next.name}`
+                        : "🌀 Apex Storm"}
+                    </span>
+                  </div>
+                  <div
+                    className={`mt-1 h-2 w-full overflow-hidden rounded-full ${
+                      isLight ? "bg-slate-200" : "bg-white/10"
+                    }`}
+                  >
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-indigo-400 transition-all duration-700"
+                      style={{ width: `${stormRank.progressPct}%` }}
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -393,7 +377,7 @@ export function OptionsClient(_props: OptionsClientProps) {
               }`}
             >
               <Gamepad2 className="h-4 w-4" />
-              <span>Play Catch the Drop to Earn XP</span>
+              <span>Play Catch the Drop</span>
             </Link>
           </div>
         </section>

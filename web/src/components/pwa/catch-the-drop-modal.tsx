@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
 import {
   ArrowDown,
   Check,
   Flame,
   HelpCircle,
   Loader2,
+  LogIn,
   Share2,
   Sparkles,
   Timer,
@@ -21,7 +24,6 @@ import {
 
 import { DailyQuestsCard } from "@/components/pwa/daily-quests-card";
 import {
-  getStormIdentitySentence,
   StormAvatar,
   StormAvatarPreviewModal,
   StormEvolutionOverlay,
@@ -139,28 +141,15 @@ function getVisualLadderPct(xp: number): number {
 
 function getGlassCompletionMessage(score: number, total: number): {
   title: string;
-  body: string;
   tone: "full" | "half" | "low";
 } {
   if (total > 0 && score >= total) {
-    return {
-      title: "Glass Full & Overflowing! ✨",
-      body: "You gathered all the important headlines today — nothing slipped past you!",
-      tone: "full",
-    };
+    return { title: "Glass Full & Overflowing! ✨", tone: "full" };
   }
   if (score >= Math.max(2, Math.ceil(total * 0.35))) {
-    return {
-      title: "Half Water, Half Air — Never Empty 🌤️",
-      body: "No worries! Your glass is filled with half water and half air, not empty. See you tomorrow — stay updated and spin through the drops you missed!",
-      tone: "half",
-    };
+    return { title: "Half water, half air — never empty 🌤️", tone: "half" };
   }
-  return {
-    title: "Every Ocean Starts With One Drop 🌊",
-    body: "No worries — spin the Story Wheel below to catch up on today's real headlines. Tomorrow is your comeback!",
-    tone: "low",
-  };
+  return { title: "Every ocean starts with one drop 🌊", tone: "low" };
 }
 
 function durationForRound(index: number, isRush = false): number {
@@ -403,11 +392,17 @@ export function CatchTheDropModal({
   onClose,
   onJumpToDrop,
 }: CatchTheDropModalProps) {
+  const { data: session, status: sessionStatus } = useSession();
+  const isSignedIn = Boolean(session?.user?.email);
+  const authLoading = sessionStatus === "loading";
+
   const { preferences } = usePreferences();
   const isLight = preferences.theme === "light";
   const isAmoled = preferences.theme === "amoled";
 
-  const { data: gameData, isPending: gamePending } = useDailyGameQuery(open);
+  const { data: gameData, isPending: gamePending } = useDailyGameQuery(
+    open && isSignedIn
+  );
   const { mutateAsync: submitGameScore } = useSubmitGameScoreMutation();
   const { mutateAsync: claimGameQuest } = useClaimGameQuestMutation();
 
@@ -1115,12 +1110,6 @@ export function CatchTheDropModal({
   const totalCount = rounds.length || results.length || 6;
   const correctSoFar = results.filter(Boolean).length;
   const activeTotalCount = activeRounds.length || (gameMode === "rush" ? 10 : 6);
-  const activeCorrectSoFar = activeResults.filter(Boolean).length;
-  const missedCount = Math.max(0, results.length - correctSoFar);
-  const glassFillPct =
-    activeTotalCount > 0
-      ? Math.min(100, Math.round((activeCorrectSoFar / activeTotalCount) * 100))
-      : 0;
   const canResumeToday =
     phase === "intro" && results.length > 0 && roundIdx < rounds.length;
 
@@ -1134,12 +1123,6 @@ export function CatchTheDropModal({
   }, [rounds, results]);
 
   const glassCopy = getGlassCompletionMessage(correctSoFar, totalCount);
-  const stormIdentitySentence = getStormIdentitySentence({
-    current: rankInfo.current,
-    next: rankInfo.next,
-    totalXp: stats.totalXp,
-    xpToNext: rankInfo.xpToNext,
-  });
 
   const handleReadFromWheel = (dropId: string) => {
     const updatedReads = recordTodayStoryRead(editionDate, dropId);
@@ -1222,11 +1205,8 @@ export function CatchTheDropModal({
   const renderLeaderboard = () => (
     <div className="space-y-2">
       <div className="flex items-center justify-between px-1">
-        <span className={`text-xs font-bold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
-          🏆 Top 10 Global Players
-        </span>
-        <span className={`font-mono text-[10px] ${subtleTextClass}`}>
-          +5 XP/day · +1 Perfect · -2 Missed
+        <span className={`text-xs font-extrabold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
+          🏆 Top 10
         </span>
       </div>
       {leaderboard.length === 0 ? (
@@ -1490,44 +1470,56 @@ export function CatchTheDropModal({
           </button>
         </div>
 
-        {/* 4b. LIVE RISING GLASS LEVEL / STORM RUSH HEARTS PILL DURING PLAY */}
-        {(phase === "playing" || phase === "feedback") && (
+        {/* 4b. COMPACT STORM RUSH HEARTS PILL (normal play lets the rising crystal glass speak visually) */}
+        {(phase === "playing" || phase === "feedback") && gameMode === "rush" && (
           <div className="pointer-events-none relative z-20 mt-2 flex justify-center">
-            {gameMode === "rush" ? (
-              <span
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-0.5 text-[10.5px] font-extrabold backdrop-blur-md ${
-                  isLight
-                    ? "border-amber-300 bg-amber-50/90 text-amber-800"
-                    : "border-amber-400/45 bg-amber-500/20 text-amber-200"
-                }`}
-              >
-                <span>⚡ Storm Rush</span>
-                <span>
-                  {"❤️".repeat(rushLives)}
-                  {"🖤".repeat(Math.max(0, STORM_RUSH_LIVES - rushLives))}
-                </span>
-                <span>
-                  {activeResults.length}/{activeTotalCount}
-                </span>
+            <span
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-0.5 text-[10.5px] font-extrabold backdrop-blur-md ${
+                isLight
+                  ? "border-amber-300 bg-amber-50/90 text-amber-800"
+                  : "border-amber-400/45 bg-amber-500/20 text-amber-200"
+              }`}
+            >
+              <span>⚡</span>
+              <span>
+                {"❤️".repeat(rushLives)}
+                {"🖤".repeat(Math.max(0, STORM_RUSH_LIVES - rushLives))}
               </span>
-            ) : (
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold backdrop-blur-md transition-all ${
-                  glassFillPct === 100
-                    ? "border-amber-300/60 bg-amber-400/20 text-amber-200"
-                    : isLight
-                    ? "border-sky-200 bg-white/75 text-sky-800"
-                    : "border-white/15 bg-white/10 text-cyan-200"
-                }`}
-              >
-                💧 Glass {glassFillPct}% {glassFillPct === 100 ? "Full!" : ""}
+              <span>
+                {activeResults.length}/{activeTotalCount}
               </span>
-            )}
+            </span>
           </div>
         )}
 
         {/* 5. OVERLAYS ABOVE THE PERMANENTLY FIXED BOTTOM CRYSTAL GLASS */}
-        {loading ? (
+        {authLoading ? (
+          <div className="relative z-20 flex flex-1 flex-col items-center justify-center pb-28 text-center">
+            <Loader2 className="h-7 w-7 animate-spin text-sky-500" />
+          </div>
+        ) : !isSignedIn ? (
+          <div className="pointer-events-auto relative z-20 flex flex-1 flex-col items-center justify-center px-5 pb-32">
+            <div className={`w-full rounded-[28px] border p-6 text-center backdrop-blur-xl ${cardSurfaceClass}`}>
+              <div className="flex justify-center">
+                <StormAvatar rankId="dewdrop" size={96} animate showAura />
+              </div>
+              <h2 className="mt-4 text-2xl font-black tracking-tight">
+                Catch the Drop
+              </h2>
+              <p className={`mt-1 text-xs font-medium ${mutedTextClass}`}>
+                Sign in to play, track streaks &amp; climb the Top 10.
+              </p>
+              <Link
+                href="/login?callbackUrl=/game"
+                onClick={onClose}
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 py-3.5 text-sm font-extrabold text-slate-950 shadow-[0_8px_28px_rgba(16,185,129,0.35)] transition hover:brightness-105 active:scale-[0.98]"
+              >
+                <LogIn className="h-4 w-4" />
+                <span>Sign In to Play</span>
+              </Link>
+            </div>
+          </div>
+        ) : loading ? (
           <div className="relative z-20 flex flex-1 flex-col items-center justify-center pb-28 text-center">
             <Loader2 className="h-7 w-7 animate-spin text-sky-500" />
             <p className={`mt-3 text-xs font-semibold ${mutedTextClass}`}>
@@ -1601,93 +1593,35 @@ export function CatchTheDropModal({
             ) : (
               <>
                 <div className={`rounded-[26px] border p-5 text-center backdrop-blur-xl ${cardSurfaceClass}`}>
-                  {/* Animated Living 3D Storm Mascot Avatar */}
-                  <div className="mb-3 flex flex-col items-center">
-                    <StormAvatar rankId={rankInfo.current.id} size={86} animate showAura />
+                  <div className="flex flex-col items-center">
+                    <StormAvatar rankId={rankInfo.current.id} size={92} animate showAura />
+                    <h2 className="mt-3 text-xl font-black tracking-tight">
+                      Catch the Drop
+                    </h2>
                     <span
-                      className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-[10.5px] font-extrabold tracking-tight ${
+                      className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 font-mono text-[11px] font-extrabold ${
                         isLight
                           ? "border-sky-200 bg-sky-50 text-sky-800"
                           : "border-cyan-400/35 bg-cyan-500/15 text-cyan-200"
                       }`}
                     >
-                      <span>{rankInfo.current.name} · {stats.totalXp} XP</span>
-                      {rankInfo.next && (
-                        <span className={subtleTextClass}>→ {rankInfo.next.name}</span>
-                      )}
-                    </span>
-                  </div>
-
-                  <h2 className="text-xl font-extrabold tracking-tight">
-                    Catch the Drop
-                  </h2>
-                  <p className={`mt-1.5 text-[12px] font-semibold leading-relaxed ${isLight ? "text-slate-700" : "text-slate-200"}`}>
-                    {stormIdentitySentence}
-                  </p>
-                  <p className={`mt-2 text-xs leading-relaxed ${mutedTextClass}`}>
-                    <strong>Pull Down ↓</strong> into the glass for{" "}
-                    <span className={isLight ? "font-bold text-emerald-700" : "text-emerald-300"}>
-                      Real News
-                    </span>{" "}
-                    · <strong>Swipe Across ↔</strong> to pop{" "}
-                    <span className={isLight ? "font-bold text-sky-700" : "text-sky-300"}>
-                      Fake Drops
-                    </span>
-                  </p>
-                  <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[10.5px] font-semibold">
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 ${
-                        isLight
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                          : "border-emerald-400/30 bg-emerald-500/15 text-emerald-200"
-                      }`}
-                    >
-                      +5 XP Daily
-                    </span>
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 ${
-                        isLight
-                          ? "border-sky-200 bg-sky-50 text-sky-700"
-                          : "border-sky-400/30 bg-sky-500/15 text-sky-200"
-                      }`}
-                    >
-                      +1 XP All Correct
-                    </span>
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 ${
-                        isLight
-                          ? "border-rose-200 bg-rose-50 text-rose-700"
-                          : "border-rose-400/30 bg-rose-500/15 text-rose-200"
-                      }`}
-                    >
-                      -2 XP Missed Day
+                      {rankInfo.current.name} · {stats.totalXp} XP
                     </span>
                   </div>
 
                   {/* Single-Track Storm Evolution Bar */}
                   <div className="mt-4">
-                    <div className={`flex items-center justify-between text-[11px] font-bold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
-                      <span>
-                        {rankInfo.current.emoji} {rankInfo.current.name} (
-                        {stats.totalXp} XP)
-                      </span>
-                      <span className={subtleTextClass}>
-                        {rankInfo.next
-                          ? `${rankInfo.xpToNext} XP → ${rankInfo.next.emoji} ${rankInfo.next.name}`
-                          : "🌀 Apex Storm"}
-                      </span>
-                    </div>
                     <div
-                      className={`relative mt-2 h-2 w-full rounded-full ${
+                      className={`relative h-2 w-full overflow-hidden rounded-full ${
                         isLight ? "bg-slate-200" : "bg-white/15"
                       }`}
                     >
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-indigo-400 shadow-[0_0_10px_rgba(56,189,248,0.65)] transition-all duration-500"
-                        style={{ width: `${rankInfo.overallProgressPct}%` }}
+                        style={{ width: `${getVisualLadderPct(stats.totalXp).toFixed(2)}%` }}
                       />
                     </div>
-                    <div className={`mt-2 grid grid-cols-5 gap-1 text-[9px] font-medium ${subtleTextClass}`}>
+                    <div className={`mt-2.5 grid grid-cols-5 gap-1 text-[9px] font-medium ${subtleTextClass}`}>
                       {DROP_RANK_TIERS.map((tier) => {
                         const isCurrent = tier.id === rankInfo.current.id;
                         const isApex = tier.id === "hurricane";
@@ -1708,14 +1642,16 @@ export function CatchTheDropModal({
                                 : ""
                             }`}
                           >
-                            <span className="text-xs">{tier.emoji}</span>
+                            <span className="text-sm">{tier.emoji}</span>
                             <span className="mt-0.5 truncate">{tier.name}</span>
                           </button>
                         );
                       })}
                     </div>
-                    <p className={`mt-1 text-[9.5px] font-medium ${subtleTextClass}`}>
-                      Tap any Storm Rank above to preview its avatar
+                    <p className={`mt-2 text-[11px] font-bold ${isLight ? "text-sky-700" : "text-cyan-200"}`}>
+                      {rankInfo.next
+                        ? `${rankInfo.xpToNext} XP → ${rankInfo.next.name}`
+                        : "🌀 Apex Storm"}
                     </p>
                   </div>
                 </div>
@@ -1726,8 +1662,8 @@ export function CatchTheDropModal({
                   className="w-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 py-3.5 text-sm font-extrabold text-slate-950 shadow-[0_8px_28px_rgba(16,185,129,0.35)] transition hover:brightness-105 active:scale-[0.98]"
                 >
                   {canResumeToday
-                    ? `Resume Drop ${roundIdx + 1} / ${rounds.length}`
-                    : `Play Today's ${rounds.length} Drops`}
+                    ? `Resume (${roundIdx + 1}/${rounds.length})`
+                    : "Play"}
                 </button>
               </>
             )}
@@ -1779,78 +1715,67 @@ export function CatchTheDropModal({
 
             {summaryTab === "victory" ? (
               <div className="space-y-3">
-                <div className={`rounded-[26px] border p-5 text-center backdrop-blur-2xl ${cardSurfaceClass}`}>
-                  {/* Animated Mascot + Floating +XP Roll-Up */}
-                  <div className="mb-3 flex flex-col items-center">
-                    <StormAvatar rankId={rankInfo.current.id} size={82} animate showAura />
-                    <div className="animate-dd-xp-pop mt-2 inline-flex items-center rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 px-3 py-0.5 text-[11px] font-black text-slate-950 shadow-md">
-                      <span>
-                        +{earnedXp} XP{" "}
-                        {earnedXp > 5 ? "· Perfect Bonus!" : "· Daily Complete"}
+                <div className={`rounded-[26px] border p-4 text-center backdrop-blur-2xl ${cardSurfaceClass}`}>
+                  {/* Blinking Avatar + Big Score + Compact +XP */}
+                  <div className="flex flex-col items-center">
+                    <StormAvatar rankId={rankInfo.current.id} size={78} animate showAura />
+                    <div className="mt-2.5 flex items-center justify-center gap-2">
+                      <span className="font-mono text-2xl font-black tracking-tight">
+                        {correctSoFar}/{totalCount}
+                      </span>
+                      <span className="animate-dd-xp-pop rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 px-2.5 py-0.5 font-mono text-[11px] font-black text-slate-950 shadow-sm">
+                        +{earnedXp} XP
                       </span>
                     </div>
+                    <p
+                      className={`mt-1 text-xs font-bold tracking-tight ${
+                        glassCopy.tone === "full"
+                          ? isLight
+                            ? "text-amber-600"
+                            : "text-amber-300"
+                          : isLight
+                          ? "text-sky-700"
+                          : "text-cyan-200"
+                      }`}
+                    >
+                      {glassCopy.title}
+                    </p>
                   </div>
 
-                  {/* Poetic Glass Fill Message */}
-                  <p
-                    className={`text-sm font-black tracking-tight ${
-                      glassCopy.tone === "full"
-                        ? isLight
-                          ? "text-amber-600"
-                          : "text-amber-300"
-                        : isLight
-                        ? "text-sky-800"
-                        : "text-cyan-200"
-                    }`}
-                  >
-                    {glassCopy.title}
-                  </p>
-                  <p className={`mt-1 text-[11.5px] leading-relaxed ${mutedTextClass}`}>
-                    {glassCopy.body}
-                  </p>
-
-                  <div className="mt-3 flex items-center justify-center gap-2">
-                    {results.map((ok, i) => (
-                      <TeardropGlyph
-                        key={i}
-                        state={ok ? "filled" : "missed"}
-                        size={19}
-                      />
-                    ))}
-                  </div>
-
-                  <p className="mt-1.5 font-mono text-xl font-black tracking-tight">
-                    {correctSoFar}/{totalCount} Drops · {displayedXp} XP
-                  </p>
-
+                  {/* Animated 2-tone RPG XP Bar (y -> y + x) */}
                   <div className="mt-3.5">
-                    {/* Live RPG XP Equation: earlier y XP + x XP -> (y + x) XP */}
                     <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-extrabold">
                       <span className={subtleTextClass}>
-                        Before: {baseXpForBar} XP
+                        {rankInfo.current.name} · {displayedXp} XP
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono transition-transform ${
+                        className={`rounded-full px-2 py-0.5 font-mono transition-transform ${
                           xpAnimating ? "scale-110" : "scale-100"
                         } ${
-                          isLight
-                            ? "bg-emerald-100 text-emerald-700"
-                            : "bg-emerald-500/20 text-emerald-300"
+                          xpGainedDisplay > 0
+                            ? isLight
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-emerald-500/20 text-emerald-300"
+                            : isLight
+                            ? "bg-sky-50 text-sky-700"
+                            : "bg-white/10 text-cyan-200"
                         }`}
                       >
-                        +{xpGainedDisplay} XP → {displayedXp} XP
+                        {xpGainedDisplay > 0
+                          ? `${baseXpForBar} + ${xpGainedDisplay} → ${displayedXp} XP`
+                          : rankInfo.next
+                          ? `${rankInfo.xpToNext} XP → ${rankInfo.next.name}`
+                          : "🌀 Max"}
                       </span>
                     </div>
 
                     <div className={`relative h-2.5 w-full overflow-hidden rounded-full ${isLight ? "bg-slate-200" : "bg-white/15"}`}>
-                      {/* Animated newly added growth surge (y -> y + x) */}
                       <div
                         className={`absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-sky-500 via-emerald-400 to-cyan-300 shadow-[0_0_14px_rgba(52,211,153,0.85)] transition-all duration-200 ${
                           xpAnimating ? "animate-dd-xp-surge" : ""
                         }`}
                         style={{ width: `${animatedLadderPct.toFixed(2)}%` }}
                       />
-                      {/* Previous base XP fill (y) so the newly added +x segment visibly glows ahead of it */}
                       <div
                         className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-sky-600 to-sky-400"
                         style={{
@@ -1887,25 +1812,19 @@ export function CatchTheDropModal({
                                 : ""
                             }`}
                           >
-                            <span className="text-xs">{tier.emoji}</span>
+                            <span className="text-sm">{tier.emoji}</span>
                             <span className="mt-0.5 truncate">{tier.name}</span>
                           </button>
                         );
                       })}
                     </div>
-                    <p className={`mt-1 text-[9.5px] font-medium ${subtleTextClass}`}>
-                      Tap Rainmaker, Hailstorm, Cloudburst or Hurricane to preview!
-                    </p>
-                    <p className={`mt-1.5 text-[11px] font-semibold leading-snug ${isLight ? "text-slate-700" : "text-slate-200"}`}>
-                      {stormIdentitySentence}
-                    </p>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-center gap-2">
+                  <div className="mt-3.5 flex items-center justify-center gap-2">
                     <button
                       type="button"
                       onClick={() => void handleShareScore()}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-5 py-2.5 text-xs font-bold backdrop-blur-md transition active:scale-95 ${
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-5 py-2 text-xs font-bold backdrop-blur-md transition active:scale-95 ${
                         isLight
                           ? "border-slate-900 bg-slate-900 text-white hover:bg-slate-800"
                           : "border-white/25 bg-white/15 text-white hover:bg-white/25"
@@ -1914,19 +1833,19 @@ export function CatchTheDropModal({
                       {copiedShare ? (
                         <>
                           <Check className="h-3.5 w-3.5 text-emerald-400" />
-                          Copied!
+                          Copied
                         </>
                       ) : (
                         <>
                           <Share2 className="h-3.5 w-3.5" />
-                          Share Score
+                          Share
                         </>
                       )}
                     </button>
                     <button
                       type="button"
                       onClick={() => startOrResumeRun(true)}
-                      className={`rounded-full border px-4 py-2.5 text-xs font-semibold transition ${
+                      className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${
                         isLight
                           ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                           : "border-white/15 bg-white/[0.05] text-slate-300 hover:bg-white/10"
@@ -1937,10 +1856,10 @@ export function CatchTheDropModal({
                   </div>
                 </div>
 
-                {/* Storm Rush Result Banner (1 XP per correct drop, up to +10 XP/day) */}
+                {/* Storm Rush Result Banner */}
                 {rushBanner && (
                   <div
-                    className={`rounded-[22px] border p-3.5 text-center backdrop-blur-xl ${
+                    className={`flex items-center justify-between gap-2 rounded-[20px] border px-4 py-2.5 backdrop-blur-xl ${
                       rushBanner.bonusXp > 0 || rushBanner.won
                         ? isLight
                           ? "border-emerald-300 bg-emerald-50 text-emerald-900"
@@ -1950,25 +1869,24 @@ export function CatchTheDropModal({
                         : "border-amber-400/40 bg-amber-500/15 text-amber-100"
                     }`}
                   >
-                    <p className="text-xs font-black">
-                      {rushBanner.bonusXp > 0
-                        ? `⚡ Storm Rush: ${rushBanner.survived}/${rushBanner.total} Correct · +${rushBanner.bonusXp} XP Added!`
-                        : `⚡ Storm Rush: ${rushBanner.survived}/${rushBanner.total} Correct`}
-                    </p>
+                    <span className="text-xs font-black">
+                      ⚡ {rushBanner.survived}/{rushBanner.total}
+                      {rushBanner.bonusXp > 0 ? ` · +${rushBanner.bonusXp} XP` : ""}
+                    </span>
                     {rushBanner.survived < rushBanner.total && (
                       <button
                         type="button"
                         onClick={startStormRush}
-                        className="mt-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-4 py-1 text-[11px] font-extrabold text-slate-950"
+                        className="rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-3 py-1 text-[11px] font-extrabold text-slate-950"
                       >
-                        Retry to Earn Up to +10 XP
+                        Retry
                       </button>
                     )}
                   </div>
                 )}
 
-                {/* Play More: Storm Rush (+10 XP) & Daily Quests (+5 XP) */}
-                <div className={`rounded-[24px] border p-4 backdrop-blur-xl ${cardSurfaceClass}`}>
+                {/* Bonus XP Quests */}
+                <div className={`rounded-[24px] border p-3.5 backdrop-blur-xl ${cardSurfaceClass}`}>
                   <DailyQuestsCard
                     completedQuests={stats.completedQuests ?? []}
                     readsToday={readsToday}
@@ -1979,14 +1897,9 @@ export function CatchTheDropModal({
                   />
                 </div>
 
-                {/* Interactive 3D Story Wheel directly below Victory if user missed drops or wants to browse */}
+                {/* Interactive 3D Story Wheel */}
                 {storyWheelItems.length > 0 && (
-                  <div className={`rounded-[24px] border p-4 backdrop-blur-xl ${cardSurfaceClass}`}>
-                    {missedCount > 0 && (
-                      <p className={`mb-2 text-center text-xs font-bold ${isLight ? "text-amber-700" : "text-amber-200"}`}>
-                        Oh, you missed {missedCount} {missedCount === 1 ? "drop" : "drops"} — let&apos;s spin &amp; read the real stories!
-                      </p>
-                    )}
+                  <div className={`rounded-[24px] border p-3.5 backdrop-blur-xl ${cardSurfaceClass}`}>
                     <StoryWheel
                       items={storyWheelItems}
                       isLight={isLight}
@@ -2037,95 +1950,69 @@ export function CatchTheDropModal({
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-center text-xl font-black">
-                Pull Real Drops In. Pop Fake Drops Away.
-              </h3>
+              <h3 className="text-center text-xl font-black">How to Play</h3>
 
               <div
-                className={`rounded-2xl border p-3.5 ${
+                className={`flex items-center gap-3 rounded-2xl border p-3.5 ${
                   isLight
                     ? "border-emerald-200 bg-emerald-50/90"
                     : "border-emerald-400/35 bg-emerald-500/10"
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                      isLight
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-emerald-400/20 text-emerald-300"
-                    }`}
-                  >
-                    <ArrowDown className="h-5 w-5 stroke-[2.6]" />
-                  </span>
-                  <div>
-                    <p className={`text-xs font-extrabold ${isLight ? "text-emerald-800" : "text-emerald-200"}`}>
-                      Pull Down into Glass → Catch
-                    </p>
-                    <p className={`mt-0.5 text-[11.5px] leading-relaxed ${mutedTextClass}`}>
-                      Real news? Pull the falling droplet straight down into the
-                      fixed crystal glass!
-                    </p>
-                  </div>
-                </div>
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                    isLight
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-emerald-400/20 text-emerald-300"
+                  }`}
+                >
+                  <ArrowDown className="h-5 w-5 stroke-[2.6]" />
+                </span>
+                <p className={`text-sm font-extrabold ${isLight ? "text-emerald-800" : "text-emerald-200"}`}>
+                  Pull Down · Catch Real
+                </p>
               </div>
 
               <div
-                className={`rounded-2xl border p-3.5 ${
+                className={`flex items-center gap-3 rounded-2xl border p-3.5 ${
                   isLight
                     ? "border-sky-200 bg-sky-50/90"
                     : "border-sky-400/35 bg-sky-500/10"
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                      isLight
-                        ? "bg-sky-100 text-sky-700"
-                        : "bg-sky-400/20 text-sky-300"
-                    }`}
-                  >
-                    <Waves className="h-5 w-5 stroke-[2.4]" />
-                  </span>
-                  <div>
-                    <p className={`text-xs font-extrabold ${isLight ? "text-sky-800" : "text-sky-200"}`}>
-                      Swipe Across Drop → Pop &amp; Burst
-                    </p>
-                    <p className={`mt-0.5 text-[11.5px] leading-relaxed ${mutedTextClass}`}>
-                      Fake myth? Swipe cleanly across the falling drop to pop it
-                      into a sparkling water-mist ripple!
-                    </p>
-                  </div>
-                </div>
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                    isLight
+                      ? "bg-sky-100 text-sky-700"
+                      : "bg-sky-400/20 text-sky-300"
+                  }`}
+                >
+                  <Waves className="h-5 w-5 stroke-[2.4]" />
+                </span>
+                <p className={`text-sm font-extrabold ${isLight ? "text-sky-800" : "text-sky-200"}`}>
+                  Swipe Across · Pop Myth
+                </p>
               </div>
 
               <div
-                className={`rounded-2xl border p-3.5 ${
+                className={`flex items-center gap-3 rounded-2xl border p-3.5 ${
                   isLight
                     ? "border-amber-200 bg-amber-50/90"
                     : "border-amber-400/35 bg-amber-500/10"
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                      isLight
-                        ? "bg-amber-100 text-amber-700"
-                        : "bg-amber-400/20 text-amber-300"
-                    }`}
-                  >
-                    <Timer className="h-5 w-5 stroke-[2.4]" />
-                  </span>
-                  <div>
-                    <p className={`text-xs font-extrabold ${isLight ? "text-amber-800" : "text-amber-200"}`}>
-                      Beat the Drop Speed
-                    </p>
-                    <p className={`mt-0.5 text-[11.5px] leading-relaxed ${mutedTextClass}`}>
-                      Each drop falls faster than the last — if it hits the
-                      glass untouched, you miss it!
-                    </p>
-                  </div>
-                </div>
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                    isLight
+                      ? "bg-amber-100 text-amber-700"
+                      : "bg-amber-400/20 text-amber-300"
+                  }`}
+                >
+                  <Timer className="h-5 w-5 stroke-[2.4]" />
+                </span>
+                <p className={`text-sm font-extrabold ${isLight ? "text-amber-800" : "text-amber-200"}`}>
+                  Act Before the Glass
+                </p>
               </div>
             </div>
 
@@ -2134,7 +2021,7 @@ export function CatchTheDropModal({
               onClick={dismissTutorial}
               className="w-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 py-3.5 text-sm font-extrabold text-slate-950 shadow-[0_8px_28px_rgba(16,185,129,0.35)] transition hover:brightness-105 active:scale-[0.98]"
             >
-              Got it — Let&apos;s Play!
+              Play
             </button>
           </div>
         )}

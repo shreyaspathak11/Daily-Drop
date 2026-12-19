@@ -173,9 +173,7 @@ class _StoryWheelState extends State<StoryWheel> {
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
-                                  item.wasMissed
-                                      ? 'MISSED HEADLINE'
-                                      : 'CAUGHT · REAL',
+                                  item.wasMissed ? 'MISSED' : 'REAL',
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: SizeConfig.sp(8.8),
                                     fontWeight: FontWeight.w800,
@@ -220,61 +218,51 @@ class _StoryWheelState extends State<StoryWheel> {
                           ),
                         ],
                       ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Swipe to spin',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: SizeConfig.sp(9.8),
-                              fontWeight: FontWeight.w600,
-                              color: subText,
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            if (item.round.dropId != null &&
+                                widget.onReadDrop != null) {
+                              widget.onReadDrop!(item.round.dropId!);
+                            }
+                          },
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: SizeConfig.w(12),
+                              vertical: SizeConfig.h(6),
                             ),
-                          ),
-                          GestureDetector(
-                            onTap: () {
-                              Navigator.of(context).pop();
-                              if (item.round.dropId != null &&
-                                  widget.onReadDrop != null) {
-                                widget.onReadDrop!(item.round.dropId!);
-                              }
-                            },
-                            child: Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: SizeConfig.w(12),
-                                vertical: SizeConfig.h(6),
-                              ),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFF38BDF8),
-                                    Color(0xFF22D3EE),
-                                  ],
-                                ),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'Read',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: SizeConfig.sp(11),
-                                      fontWeight: FontWeight.w800,
-                                      color: const Color(0xFF041426),
-                                    ),
-                                  ),
-                                  SizedBox(width: SizeConfig.w(3)),
-                                  Icon(
-                                    LucideIcons.arrowRight,
-                                    size: SizeConfig.r(12),
-                                    color: const Color(0xFF041426),
-                                  ),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [
+                                  Color(0xFF38BDF8),
+                                  Color(0xFF22D3EE),
                                 ],
                               ),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Read',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: SizeConfig.sp(11),
+                                    fontWeight: FontWeight.w800,
+                                    color: const Color(0xFF041426),
+                                  ),
+                                ),
+                                SizedBox(width: SizeConfig.w(3)),
+                                Icon(
+                                  LucideIcons.arrowRight,
+                                  size: SizeConfig.r(12),
+                                  color: const Color(0xFF041426),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),

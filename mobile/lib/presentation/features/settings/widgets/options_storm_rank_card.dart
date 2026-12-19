@@ -42,10 +42,6 @@ class _OptionsStormRankCardState extends ConsumerState<OptionsStormRankCard> {
     final totalXp = gameState.stats.totalXp;
     final streak = gameState.stats.streak;
     final rankInfo = gameState.rankInfo;
-    final message = stormIdentitySentence(
-      rankInfo: rankInfo,
-      totalXp: totalXp,
-    );
 
     return Container(
       padding: EdgeInsets.all(SizeConfig.r(15)),
@@ -132,57 +128,35 @@ class _OptionsStormRankCardState extends ConsumerState<OptionsStormRankCard> {
                           ),
                       ],
                     ),
-                    SizeConfig.verticalSpacer(0.5),
+                    SizeConfig.verticalSpacer(0.7),
                     Text(
-                      message,
+                      rankInfo.next != null
+                          ? '${rankInfo.xpToNext} XP → ${rankInfo.next!.name}'
+                          : '🌀 Apex Storm',
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: SizeConfig.sp(11.8),
-                        height: 1.4,
-                        color: palette.textSecondary,
+                        fontSize: SizeConfig.sp(10.8),
+                        fontWeight: FontWeight.w700,
+                        color: palette.accent,
+                      ),
+                    ),
+                    SizeConfig.verticalSpacer(0.4),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: rankInfo.progress,
+                        minHeight: SizeConfig.h(7),
+                        backgroundColor: isLight
+                            ? const Color(0xFFE2E8F0)
+                            : Colors.white.withValues(alpha: 0.10),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Color(0xFF38BDF8),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
             ],
-          ),
-          SizeConfig.verticalSpacer(1.3),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${rankInfo.current.emoji} ${rankInfo.current.name}',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: SizeConfig.sp(10.5),
-                  fontWeight: FontWeight.w700,
-                  color: palette.textSecondary,
-                ),
-              ),
-              Text(
-                rankInfo.next != null
-                    ? '${rankInfo.xpToNext} XP to ${rankInfo.next!.name}'
-                    : '🌀 Apex Storm Unlocked',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: SizeConfig.sp(10.5),
-                  fontWeight: FontWeight.w700,
-                  color: palette.accent,
-                ),
-              ),
-            ],
-          ),
-          SizeConfig.verticalSpacer(0.6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: rankInfo.progress,
-              minHeight: SizeConfig.h(7),
-              backgroundColor: isLight
-                  ? const Color(0xFFE2E8F0)
-                  : Colors.white.withValues(alpha: 0.10),
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                Color(0xFF38BDF8),
-              ),
-            ),
           ),
           SizeConfig.verticalSpacer(1.3),
           GestureDetector(
@@ -213,7 +187,7 @@ class _OptionsStormRankCardState extends ConsumerState<OptionsStormRankCard> {
                   ),
                   SizedBox(width: SizeConfig.w(7)),
                   Text(
-                    'Play Catch the Drop to Earn XP',
+                    'Play Catch the Drop',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: SizeConfig.sp(12.2),
                       fontWeight: FontWeight.w800,

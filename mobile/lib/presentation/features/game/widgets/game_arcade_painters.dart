@@ -247,7 +247,7 @@ class VideoRankTrackBar extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Before: $startXp XP',
+                '${rankInfo.current.name} · $displayXp XP',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: SizeConfig.sp(10.5),
                   fontWeight: FontWeight.w700,
@@ -265,19 +265,31 @@ class VideoRankTrackBar extends StatelessWidget {
                     vertical: SizeConfig.h(2.5),
                   ),
                   decoration: BoxDecoration(
-                    color: isLight
-                        ? const Color(0xFFD1FAE5)
-                        : const Color(0xFF10B981).withValues(alpha: 0.22),
+                    color: gained > 0
+                        ? (isLight
+                            ? const Color(0xFFD1FAE5)
+                            : const Color(0xFF10B981).withValues(alpha: 0.22))
+                        : (isLight
+                            ? const Color(0xFFE0F2FE)
+                            : Colors.white.withValues(alpha: 0.10)),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    '+$gained XP → $displayXp XP',
+                    gained > 0
+                        ? '$startXp + $gained → $displayXp XP'
+                        : (rankInfo.next != null
+                            ? '${rankInfo.xpToNext} XP → ${rankInfo.next!.name}'
+                            : '🌀 Max'),
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: SizeConfig.sp(10.5),
+                      fontSize: SizeConfig.sp(10.2),
                       fontWeight: FontWeight.w900,
-                      color: isLight
-                          ? const Color(0xFF047857)
-                          : const Color(0xFF6EE7B7),
+                      color: gained > 0
+                          ? (isLight
+                              ? const Color(0xFF047857)
+                              : const Color(0xFF6EE7B7))
+                          : (isLight
+                              ? const Color(0xFF0369A1)
+                              : const Color(0xFFBAE6FD)),
                     ),
                   ),
                 ),
@@ -463,19 +475,6 @@ class VideoRankTrackBar extends StatelessWidget {
             );
           }).toList(),
         ),
-        if (onSelectTier != null) ...[
-          SizedBox(height: SizeConfig.h(3)),
-          Text(
-            'Tap any Storm Rank above to preview its avatar',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: SizeConfig.sp(9.2),
-              color: isLight
-                  ? const Color(0xFF64748B)
-                  : Colors.white.withValues(alpha: 0.48),
-            ),
-          ),
-        ],
       ],
     );
   }

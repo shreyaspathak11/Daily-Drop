@@ -30,45 +30,17 @@ class StormRushOutcome {
 
 enum _VictoryTab { score, leaderboard }
 
-class _GlassMessage {
-  const _GlassMessage({
-    required this.title,
-    required this.body,
-    required this.isFull,
-  });
-
-  final String title;
-  final String body;
-  final bool isFull;
-}
-
-_GlassMessage _glassMessageFor(int score, int total) {
+({String title, bool isFull}) _glassLineFor(int score, int total) {
   if (total > 0 && score >= total) {
-    return const _GlassMessage(
-      title: 'Glass Full & Overflowing! ✨',
-      body:
-          'You gathered all the important headlines today — nothing slipped past you!',
-      isFull: true,
-    );
+    return (title: 'Glass Full & Overflowing! ✨', isFull: true);
   }
   if (score >= (total * 0.35).ceil().clamp(2, 6)) {
-    return const _GlassMessage(
-      title: 'Half Water, Half Air — Never Empty 🌤️',
-      body:
-          'No worries! Your glass is filled with half water and half air, not empty. See you tomorrow — stay updated and spin through the drops you missed!',
-      isFull: false,
-    );
+    return (title: 'Half water, half air — never empty 🌤️', isFull: false);
   }
-  return const _GlassMessage(
-    title: 'Every Ocean Starts With One Drop 🌊',
-    body:
-        'No worries — spin the Story Wheel below to catch up on today\'s real headlines. Tomorrow is your comeback!',
-    isFull: false,
-  );
+  return (title: 'Every ocean starts with one drop 🌊', isFull: false);
 }
 
-/// Victory frosted card floating above the permanently fixed turquoise crystal glass.
-/// Features animated StormAvatar, XP roll-up, poetic glass copy, and 3D Story Wheel!
+/// Clean visual Victory summary floating above the fixed crystal glass.
 class GameVictoryOverlay extends StatefulWidget {
   const GameVictoryOverlay({
     super.key,
@@ -201,10 +173,9 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
     final rounds = gameState.rounds;
     final score = widget.results.where((ok) => ok).length;
     final total = rounds.isEmpty ? widget.results.length : rounds.length;
-    final missedCount = (widget.results.length - score).clamp(0, total);
     final isPerfect = total > 0 && score >= total;
     final xpAwarded = DropGameEngine.calculateRunXp(score, total);
-    final glassCopy = _glassMessageFor(score, total);
+    final glassLine = _glassLineFor(score, total);
 
     final wheelItems = <StoryWheelItem>[];
     for (var i = 0; i < rounds.length; i++) {
@@ -221,19 +192,19 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
         SizeConfig.w(16),
         SizeConfig.h(4),
         SizeConfig.w(16),
-        SizeConfig.h(145), // Reserves exact space for the fixed crystal glass below
+        SizeConfig.h(145),
       ),
       child: Column(
         children: [
           Text(
             isPerfect ? 'Victory' : 'Daily Complete',
             style: AppFonts.display(
-              size: SizeConfig.sp(25),
+              size: SizeConfig.sp(23),
               weight: FontWeight.w900,
               color: isLight ? const Color(0xFF0F172A) : Colors.white,
             ),
           ),
-          SizeConfig.verticalSpacer(0.8),
+          SizeConfig.verticalSpacer(0.7),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -250,7 +221,7 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
               ),
             ],
           ),
-          SizeConfig.verticalSpacer(1.0),
+          SizeConfig.verticalSpacer(0.9),
           Expanded(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
@@ -258,68 +229,70 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                 _VictoryTab.score => Column(
                     children: [
                       GameFrostedCard(
+                        padding: EdgeInsets.all(SizeConfig.r(15)),
                         child: Column(
                           children: [
                             StormAvatar(
                               rankId: gameState.rankInfo.current.id,
-                              size: SizeConfig.r(80),
+                              size: SizeConfig.r(76),
                               animate: true,
                               showAura: true,
                             ),
                             SizeConfig.verticalSpacer(0.8),
-                            Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: SizeConfig.w(12),
-                                vertical: SizeConfig.h(4),
-                              ),
-                              decoration: BoxDecoration(
-                                gradient: widget.isPracticeReplay
-                                    ? null
-                                    : const LinearGradient(
-                                        colors: [
-                                          Color(0xFF34D399),
-                                          Color(0xFF22D3EE),
-                                        ],
-                                      ),
-                                color: widget.isPracticeReplay
-                                    ? (isLight
-                                        ? const Color(0xFFE0F2FE)
-                                        : Colors.white.withValues(alpha: 0.12))
-                                    : null,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                widget.isPracticeReplay
-                                    ? 'Practice Replay · Daily XP claimed'
-                                    : isPerfect
-                                        ? '+$xpAwarded XP · Perfect Bonus!'
-                                        : '+$xpAwarded XP · Daily Complete',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: SizeConfig.sp(10.8),
-                                  fontWeight: FontWeight.w900,
-                                  color: widget.isPracticeReplay
-                                      ? (isLight
-                                          ? const Color(0xFF0369A1)
-                                          : const Color(0xFFBAE6FD))
-                                      : const Color(0xFF04121F),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  '$score/$total',
+                                  style: AppFonts.display(
+                                    size: SizeConfig.sp(24),
+                                    weight: FontWeight.w900,
+                                    color: isLight
+                                        ? const Color(0xFF0F172A)
+                                        : Colors.white,
+                                  ),
                                 ),
-                              ),
-                            )
-                                .animate()
-                                .fadeIn(duration: 320.ms)
-                                .scale(
-                                  begin: const Offset(0.82, 0.82),
-                                  end: const Offset(1, 1),
-                                  curve: Curves.elasticOut,
-                                ),
-                            SizeConfig.verticalSpacer(0.9),
+                                SizedBox(width: SizeConfig.w(8)),
+                                Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: SizeConfig.w(10),
+                                    vertical: SizeConfig.h(3.5),
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF34D399),
+                                        Color(0xFF22D3EE),
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '+$xpAwarded XP',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: SizeConfig.sp(10.8),
+                                      fontWeight: FontWeight.w900,
+                                      color: const Color(0xFF04121F),
+                                    ),
+                                  ),
+                                )
+                                    .animate()
+                                    .fadeIn(duration: 300.ms)
+                                    .scale(
+                                      begin: const Offset(0.82, 0.82),
+                                      end: const Offset(1, 1),
+                                      curve: Curves.elasticOut,
+                                    ),
+                              ],
+                            ),
+                            SizeConfig.verticalSpacer(0.4),
                             Text(
-                              glassCopy.title,
+                              glassLine.title,
                               textAlign: TextAlign.center,
                               style: GoogleFonts.plusJakartaSans(
-                                fontSize: SizeConfig.sp(13.5),
-                                fontWeight: FontWeight.w900,
-                                color: glassCopy.isFull
+                                fontSize: SizeConfig.sp(12.2),
+                                fontWeight: FontWeight.w800,
+                                color: glassLine.isFull
                                     ? (isLight
                                         ? const Color(0xFFD97706)
                                         : const Color(0xFFFDE68A))
@@ -328,47 +301,7 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                         : const Color(0xFF67E8F9)),
                               ),
                             ),
-                            SizeConfig.verticalSpacer(0.4),
-                            Text(
-                              glassCopy.body,
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: SizeConfig.sp(11.3),
-                                height: 1.4,
-                                color: isLight
-                                    ? const Color(0xFF475569)
-                                    : Colors.white.withValues(alpha: 0.82),
-                              ),
-                            ),
                             SizeConfig.verticalSpacer(1.0),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: widget.results.map((ok) {
-                                return Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: SizeConfig.w(3.5),
-                                  ),
-                                  child: GlossyTeardropIcon(
-                                    size: SizeConfig.r(18),
-                                    state: ok
-                                        ? TeardropVisualState.correct
-                                        : TeardropVisualState.wrong,
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                            SizeConfig.verticalSpacer(0.7),
-                            Text(
-                              '$score/$total Drops · $_displayedXp XP',
-                              style: AppFonts.display(
-                                size: SizeConfig.sp(21),
-                                weight: FontWeight.w900,
-                                color: isLight
-                                    ? const Color(0xFF0F172A)
-                                    : Colors.white,
-                              ),
-                            ),
-                            SizeConfig.verticalSpacer(1.1),
                             VideoRankTrackBar(
                               rankInfo: gameState.rankInfo,
                               totalXp: totalXp,
@@ -377,35 +310,7 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                               xpAnimating: _xpAnimating,
                               onSelectTier: widget.onPreviewRank,
                             ),
-                            SizeConfig.verticalSpacer(0.7),
-                            Text(
-                              stormIdentitySentence(
-                                rankInfo: gameState.rankInfo,
-                                totalXp: totalXp,
-                              ),
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: SizeConfig.sp(11),
-                                fontWeight: FontWeight.w700,
-                                height: 1.38,
-                                color: isLight
-                                    ? const Color(0xFF334155)
-                                    : const Color(0xFFBAE6FD),
-                              ),
-                            ),
-                            if (gameState.stats.missedDaysPenalty > 0) ...[
-                              SizeConfig.verticalSpacer(0.5),
-                              Text(
-                                'Includes -${gameState.stats.missedDaysPenalty} XP from missed days (-2 XP/day)',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: SizeConfig.sp(9.6),
-                                  color: isLight
-                                      ? const Color(0xFFE11D48)
-                                      : const Color(0xFFFDA4AF),
-                                ),
-                              ),
-                            ],
-                            SizeConfig.verticalSpacer(1.3),
+                            SizeConfig.verticalSpacer(1.1),
                             Row(
                               children: [
                                 Expanded(
@@ -413,7 +318,7 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                     onTap: widget.onShareScore,
                                     child: Container(
                                       padding: EdgeInsets.symmetric(
-                                        vertical: SizeConfig.h(11),
+                                        vertical: SizeConfig.h(10),
                                       ),
                                       decoration: BoxDecoration(
                                         color: isLight
@@ -431,9 +336,9 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                       ),
                                       alignment: Alignment.center,
                                       child: Text(
-                                        'Share Score',
+                                        'Share',
                                         style: GoogleFonts.plusJakartaSans(
-                                          fontSize: SizeConfig.sp(13),
+                                          fontSize: SizeConfig.sp(12.8),
                                           fontWeight: FontWeight.w800,
                                           color: Colors.white,
                                         ),
@@ -447,7 +352,7 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                   child: Container(
                                     padding: EdgeInsets.symmetric(
                                       horizontal: SizeConfig.w(16),
-                                      vertical: SizeConfig.h(11),
+                                      vertical: SizeConfig.h(10),
                                     ),
                                     decoration: BoxDecoration(
                                       color: isLight
@@ -465,7 +370,7 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                     child: Text(
                                       'Replay',
                                       style: GoogleFonts.plusJakartaSans(
-                                        fontSize: SizeConfig.sp(12.5),
+                                        fontSize: SizeConfig.sp(12.2),
                                         fontWeight: FontWeight.w700,
                                         color: isLight
                                             ? const Color(0xFF334155)
@@ -480,12 +385,16 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                         ),
                       ),
                       if (widget.rushOutcome != null) ...[
-                        SizeConfig.verticalSpacer(1.0),
+                        SizeConfig.verticalSpacer(0.9),
                         Container(
                           width: double.infinity,
-                          padding: EdgeInsets.all(SizeConfig.r(12)),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: SizeConfig.w(14),
+                            vertical: SizeConfig.h(9),
+                          ),
                           decoration: BoxDecoration(
-                            color: widget.rushOutcome!.won
+                            color: (widget.rushOutcome!.bonusXp > 0 ||
+                                    widget.rushOutcome!.won)
                                 ? (isLight
                                     ? const Color(0xFFECFDF5)
                                     : const Color(0xFF10B981)
@@ -495,24 +404,23 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                     : const Color(0xFFF59E0B)
                                         .withValues(alpha: 0.16)),
                             borderRadius:
-                                BorderRadius.circular(SizeConfig.r(20)),
+                                BorderRadius.circular(SizeConfig.r(18)),
                             border: Border.all(
-                              color: widget.rushOutcome!.won
+                              color: (widget.rushOutcome!.bonusXp > 0 ||
+                                      widget.rushOutcome!.won)
                                   ? const Color(0xFF34D399)
                                       .withValues(alpha: 0.45)
                                   : const Color(0xFFFBBF24)
                                       .withValues(alpha: 0.45),
                             ),
                           ),
-                          child: Column(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                widget.rushOutcome!.bonusXp > 0
-                                    ? '⚡ Storm Rush: ${widget.rushOutcome!.survived}/${widget.rushOutcome!.total} Correct · +${widget.rushOutcome!.bonusXp} XP Added!'
-                                    : '⚡ Storm Rush: ${widget.rushOutcome!.survived}/${widget.rushOutcome!.total} Correct',
-                                textAlign: TextAlign.center,
+                                '⚡ ${widget.rushOutcome!.survived}/${widget.rushOutcome!.total}${widget.rushOutcome!.bonusXp > 0 ? ' · +${widget.rushOutcome!.bonusXp} XP' : ''}',
                                 style: GoogleFonts.plusJakartaSans(
-                                  fontSize: SizeConfig.sp(11.8),
+                                  fontSize: SizeConfig.sp(12),
                                   fontWeight: FontWeight.w900,
                                   color: (widget.rushOutcome!.bonusXp > 0 ||
                                           widget.rushOutcome!.won)
@@ -525,14 +433,13 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                 ),
                               ),
                               if (widget.rushOutcome!.survived <
-                                  widget.rushOutcome!.total) ...[
-                                SizeConfig.verticalSpacer(0.6),
+                                  widget.rushOutcome!.total)
                                 GestureDetector(
                                   onTap: widget.onStartStormRush,
                                   child: Container(
                                     padding: EdgeInsets.symmetric(
-                                      horizontal: SizeConfig.w(14),
-                                      vertical: SizeConfig.h(6),
+                                      horizontal: SizeConfig.w(12),
+                                      vertical: SizeConfig.h(4.5),
                                     ),
                                     decoration: BoxDecoration(
                                       gradient: const LinearGradient(
@@ -544,23 +451,22 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                       borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
-                                      'Retry to Earn Up to +10 XP',
+                                      'Retry',
                                       style: GoogleFonts.plusJakartaSans(
-                                        fontSize: SizeConfig.sp(10.8),
+                                        fontSize: SizeConfig.sp(10.5),
                                         fontWeight: FontWeight.w900,
                                         color: const Color(0xFF04121F),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ],
                             ],
                           ),
                         ),
                       ],
-                      SizeConfig.verticalSpacer(1.2),
+                      SizeConfig.verticalSpacer(1.0),
                       GameFrostedCard(
-                        padding: EdgeInsets.all(SizeConfig.r(14)),
+                        padding: EdgeInsets.all(SizeConfig.r(13)),
                         child: DailyQuestsCard(
                           completedQuests: gameState.stats.completedQuests,
                           readsToday: widget.readsToday,
@@ -571,39 +477,16 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                         ),
                       ),
                       if (wheelItems.isNotEmpty) ...[
-                        SizeConfig.verticalSpacer(1.2),
+                        SizeConfig.verticalSpacer(1.0),
                         GameFrostedCard(
                           padding: EdgeInsets.symmetric(
-                            horizontal: SizeConfig.w(10),
-                            vertical: SizeConfig.h(14),
+                            horizontal: SizeConfig.w(8),
+                            vertical: SizeConfig.h(12),
                           ),
-                          child: Column(
-                            children: [
-                              if (missedCount > 0) ...[
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: SizeConfig.w(8),
-                                  ),
-                                  child: Text(
-                                    'Oh, you missed $missedCount ${missedCount == 1 ? 'drop' : 'drops'} — spin the wheel to read the real stories!',
-                                    textAlign: TextAlign.center,
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: SizeConfig.sp(11.6),
-                                      fontWeight: FontWeight.w800,
-                                      color: isLight
-                                          ? const Color(0xFFB45309)
-                                          : const Color(0xFFFDE68A),
-                                    ),
-                                  ),
-                                ),
-                                SizeConfig.verticalSpacer(0.8),
-                              ],
-                              StoryWheel(
-                                items: wheelItems,
-                                onTick: widget.onWheelTick,
-                                onReadDrop: widget.onReadDrop,
-                              ),
-                            ],
+                          child: StoryWheel(
+                            items: wheelItems,
+                            onTick: widget.onWheelTick,
+                            onReadDrop: widget.onReadDrop,
                           ),
                         ),
                       ],

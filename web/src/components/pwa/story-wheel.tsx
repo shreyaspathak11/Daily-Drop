@@ -148,7 +148,7 @@ export function StoryWheel({
                         : "bg-emerald-500/20 text-emerald-300"
                     }`}
                   >
-                    {item.wasMissed ? "Missed Headline" : "Caught · Real"}
+                    {item.wasMissed ? "Missed" : "Real"}
                   </span>
                   <span className={`truncate text-[9.5px] font-bold uppercase ${subText}`}>
                     {item.round.source_tag}
@@ -160,10 +160,7 @@ export function StoryWheel({
                 </p>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-2">
-                <span className={`text-[10px] font-medium ${subText}`}>
-                  Swipe card to spin
-                </span>
+              <div className="flex items-center justify-end pt-2">
 
                 {item.round.drop_id ? (
                   onReadDrop ? (

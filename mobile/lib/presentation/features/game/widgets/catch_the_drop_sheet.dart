@@ -621,6 +621,10 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
   @override
   Widget build(BuildContext context) {
     final gameState = ref.watch(dailyGameProvider);
+    final authAsync = ref.watch(authStateProvider);
+    final signedInUser = authAsync.valueOrNull?.session?.user ??
+        ref.read(supabaseClientProvider).auth.currentUser;
+    final isSignedIn = signedInUser != null;
     final themeMode = ref.watch(preferencesProvider.select((p) => p.theme));
     final isLight = themeMode == AppThemeMode.light;
     final isAmoled = themeMode == AppThemeMode.amoled;
@@ -820,90 +824,123 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                       }
                     },
                   ),
-                  if (_phase == _GamePhase.playing ||
-                      _phase == _GamePhase.feedback)
+                  if ((_phase == _GamePhase.playing ||
+                          _phase == _GamePhase.feedback) &&
+                      _isRushMode)
                     Padding(
                       padding: EdgeInsets.only(top: SizeConfig.h(4)),
-                      child: _isRushMode
-                          ? Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: SizeConfig.w(11),
-                                vertical: SizeConfig.h(3.5),
-                              ),
-                              decoration: BoxDecoration(
-                                color: isLight
-                                    ? const Color(0xFFFFFBEB)
-                                    : const Color(0xFFF59E0B)
-                                        .withValues(alpha: 0.22),
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                  color: const Color(0xFFFBBF24)
-                                      .withValues(alpha: 0.55),
-                                ),
-                              ),
-                              child: Text(
-                                '⚡ Storm Rush  ${'❤️' * _rushLives}${'🖤' * (_stormRushMaxLives - _rushLives).clamp(0, _stormRushMaxLives)}  ${activeResults.length}/$totalRounds',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: SizeConfig.sp(10.2),
-                                  fontWeight: FontWeight.w800,
-                                  color: isLight
-                                      ? const Color(0xFFB45309)
-                                      : const Color(0xFFFDE68A),
-                                ),
-                              ),
-                            )
-                          : Builder(
-                              builder: (context) {
-                                final correctCount =
-                                    activeResults.where((ok) => ok).length;
-                                final pct = totalRounds > 0
-                                    ? ((correctCount / totalRounds) * 100)
-                                        .round()
-                                        .clamp(0, 100)
-                                    : 0;
-                                return Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: SizeConfig.w(10),
-                                    vertical: SizeConfig.h(3),
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: pct == 100
-                                        ? const Color(0xFFF59E0B)
-                                            .withValues(alpha: 0.22)
-                                        : (isLight
-                                            ? Colors.white
-                                                .withValues(alpha: 0.78)
-                                            : Colors.white
-                                                .withValues(alpha: 0.10)),
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color: pct == 100
-                                          ? const Color(0xFFFDE68A)
-                                              .withValues(alpha: 0.65)
-                                          : (isLight
-                                              ? const Color(0xFFBAE6FD)
-                                              : Colors.white
-                                                  .withValues(alpha: 0.14)),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    '💧 Glass $pct%${pct == 100 ? ' Full!' : ''}',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: SizeConfig.sp(10.2),
-                                      fontWeight: FontWeight.w800,
-                                      color: pct == 100
-                                          ? const Color(0xFFFDE68A)
-                                          : (isLight
-                                              ? const Color(0xFF0369A1)
-                                              : const Color(0xFFBAE6FD)),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: SizeConfig.w(11),
+                          vertical: SizeConfig.h(3.5),
+                        ),
+                        decoration: BoxDecoration(
+                          color: isLight
+                              ? const Color(0xFFFFFBEB)
+                              : const Color(0xFFF59E0B).withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: const Color(0xFFFBBF24)
+                                .withValues(alpha: 0.55),
+                          ),
+                        ),
+                        child: Text(
+                          '⚡  ${'❤️' * _rushLives}${'🖤' * (_stormRushMaxLives - _rushLives).clamp(0, _stormRushMaxLives)}  ${activeResults.length}/$totalRounds',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: SizeConfig.sp(10.2),
+                            fontWeight: FontWeight.w800,
+                            color: isLight
+                                ? const Color(0xFFB45309)
+                                : const Color(0xFFFDE68A),
+                          ),
+                        ),
+                      ),
                     ),
                   Expanded(
-                    child: gameState.isLoading && rounds.isEmpty
+                    child: !isSignedIn
+                        ? Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              SizeConfig.w(20),
+                              SizeConfig.h(12),
+                              SizeConfig.w(20),
+                              SizeConfig.h(145),
+                            ),
+                            child: Center(
+                              child: GameFrostedCard(
+                                padding: EdgeInsets.all(SizeConfig.r(22)),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    StormAvatar(
+                                      rankId: 'dewdrop',
+                                      size: SizeConfig.r(92),
+                                      animate: true,
+                                      showAura: true,
+                                    ),
+                                    SizeConfig.verticalSpacer(1.4),
+                                    Text(
+                                      'Catch the Drop',
+                                      style: AppFonts.display(
+                                        size: SizeConfig.sp(23),
+                                        weight: FontWeight.w900,
+                                        color: isLight
+                                            ? const Color(0xFF0F172A)
+                                            : Colors.white,
+                                      ),
+                                    ),
+                                    SizeConfig.verticalSpacer(0.5),
+                                    Text(
+                                      'Sign in to play, track streaks & climb the Top 10.',
+                                      textAlign: TextAlign.center,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: SizeConfig.sp(12),
+                                        color: isLight
+                                            ? const Color(0xFF475569)
+                                            : Colors.white
+                                                .withValues(alpha: 0.75),
+                                      ),
+                                    ),
+                                    SizeConfig.verticalSpacer(1.8),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: GestureDetector(
+                                        onTap: () {
+                                          _audioEngine.stopMusic();
+                                          Navigator.of(context).pop();
+                                          context.push(RouteNames.login);
+                                        },
+                                        child: Container(
+                                          padding: EdgeInsets.symmetric(
+                                            vertical: SizeConfig.h(13),
+                                          ),
+                                          decoration: BoxDecoration(
+                                            gradient: const LinearGradient(
+                                              colors: [
+                                                Color(0xFF34D399),
+                                                Color(0xFF0EA5E9),
+                                              ],
+                                            ),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            'Sign In to Play',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: SizeConfig.sp(14),
+                                              fontWeight: FontWeight.w800,
+                                              color: const Color(0xFF04121F),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          )
+                        : gameState.isLoading && rounds.isEmpty
                         ? Center(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
