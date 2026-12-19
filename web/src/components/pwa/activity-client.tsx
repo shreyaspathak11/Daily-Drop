@@ -38,8 +38,8 @@ export function ActivityClient({ initialEvents = [] }: ActivityClientProps) {
         sectionKey="activity"
         title="How Activity Works"
         tips={[
-          "See trending likes and Squad Chat discussions across today's stories anonymously.",
-          "Tap any item to jump straight into that story. Enable Drop Alerts anytime in Settings.",
+          "See trending likes and comments across today's stories anonymously.",
+          "Tap any item to jump straight to that story on the Home feed. Enable Drop Alerts anytime in Settings.",
         ]}
       />
 
@@ -86,7 +86,7 @@ export function ActivityClient({ initialEvents = [] }: ActivityClientProps) {
           events.map((event) => (
             <Link
               key={event.id}
-              href={`/drop/${event.drop_id}`}
+              href={`/?drop=${encodeURIComponent(event.drop_id)}`}
               className={`flex items-start gap-3 rounded-xl p-3.5 transition ${
                 isLight
                   ? "border border-slate-200 bg-white shadow-sm hover:border-blue-300"

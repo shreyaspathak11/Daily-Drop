@@ -322,6 +322,37 @@ class ShortsFeedController extends StateNotifier<ShortsFeedState> {
     }
     return true;
   }
+
+  /// Updates comment count optimistically when a user posts inside the comments bottom sheet.
+  void incrementCommentCount(String dropId) {
+    state = state.copyWith(
+      drops: state.drops
+          .map(
+            (d) => d.id == dropId
+                ? d.copyWith(commentCount: d.commentCount + 1)
+                : d,
+          )
+          .toList(),
+    );
+  }
+
+  /// Ensures a specific drop (e.g. tapped from Activity or Saved) is present in the Home queue.
+  /// Returns the index of the drop in `state.drops`, or -1 if not found.
+  Future<int> ensureDropInFeed(String dropId) async {
+    final existingIdx = state.drops.indexWhere((d) => d.id == dropId);
+    if (existingIdx >= 0) return existingIdx;
+
+    try {
+      final (drop, _) = await _repo.fetchDropDetail(dropId);
+      if (drop == null) return -1;
+      final recheck = state.drops.indexWhere((d) => d.id == drop.id);
+      if (recheck >= 0) return recheck;
+      state = state.copyWith(drops: [drop, ...state.drops]);
+      return 0;
+    } catch (_) {
+      return -1;
+    }
+  }
 }
 
 final shortsFeedProvider =

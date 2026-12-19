@@ -19,6 +19,7 @@ import 'package:daily_drop/presentation/features/audio_briefing/widgets/audio_br
 import 'package:daily_drop/presentation/features/game/controller/game_controller.dart';
 import 'package:daily_drop/presentation/features/shell/screen/main_shell_screen.dart';
 import 'package:daily_drop/presentation/features/shorts/controller/shorts_controller.dart';
+import 'package:daily_drop/presentation/features/shorts/widgets/comments_bottom_sheet.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/end_of_feed_page.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/short_reel_page.dart';
 import 'package:daily_drop/presentation/features/shorts/widgets/short_reel_skeleton.dart';
@@ -26,9 +27,14 @@ import 'package:daily_drop/presentation/features/shorts/widgets/shorts_status_vi
 import 'package:daily_drop/presentation/features/shorts/widgets/sign_in_gate_page.dart';
 
 class ShortsFeedScreen extends ConsumerStatefulWidget {
-  const ShortsFeedScreen({super.key, this.embeddedInShell = false});
+  const ShortsFeedScreen({
+    super.key,
+    this.embeddedInShell = false,
+    this.initialDropId,
+  });
 
   final bool embeddedInShell;
+  final String? initialDropId;
 
   @override
   ConsumerState<ShortsFeedScreen> createState() => _ShortsFeedScreenState();
@@ -40,6 +46,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
   final ValueNotifier<double> _pageNotifier = ValueNotifier<double>(0.0);
   int _activePageIndex = 0;
   DateTime? _pausedAt;
+  String? _handledInitialDropId;
 
   @override
   void initState() {
@@ -50,6 +57,10 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
       if (!mounted) return;
       // Pre-warm today's Catch the Drop game in Riverpod so opening it is instant
       ref.read(dailyGameProvider.notifier).loadIfNeeded();
+      if (widget.initialDropId != null && widget.initialDropId!.isNotEmpty) {
+        _handledInitialDropId = widget.initialDropId;
+        _jumpToDrop(widget.initialDropId!);
+      }
       final user = ref.read(supabaseClientProvider).auth.currentUser;
       if (user == null) return;
       final prefs = ref.read(sharedPrefsProvider);
@@ -58,6 +69,34 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
         prefs.setBool(seenKey, true);
         showNavigationGuideSheet(context);
       }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant ShortsFeedScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final incoming = widget.initialDropId;
+    if (incoming != null &&
+        incoming.isNotEmpty &&
+        incoming != _handledInitialDropId) {
+      _handledInitialDropId = incoming;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _jumpToDrop(incoming);
+      });
+    }
+  }
+
+  Future<void> _jumpToDrop(String dropId) async {
+    final idx =
+        await ref.read(shortsFeedProvider.notifier).ensureDropInFeed(dropId);
+    if (!mounted || idx < 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pageController.hasClients) return;
+      _pageController.animateToPage(
+        idx,
+        duration: MotionCurves.pageTransition,
+        curve: MotionCurves.smoothOut,
+      );
     });
   }
 
@@ -187,19 +226,9 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
     if (widget.embeddedInShell) {
       ref.listen<int>(feedScrollToTopSignalProvider, (_, __) => _scrollToTop());
       ref.listen<String?>(feedJumpToDropSignalProvider, (_, dropId) {
-        if (dropId == null) return;
+        if (dropId == null || dropId.isEmpty) return;
         ref.read(feedJumpToDropSignalProvider.notifier).state = null;
-        final idx = ref
-            .read(shortsFeedProvider)
-            .drops
-            .indexWhere((d) => d.id == dropId);
-        if (idx >= 0 && _pageController.hasClients) {
-          _pageController.animateToPage(
-            idx,
-            duration: MotionCurves.pageTransition,
-            curve: MotionCurves.smoothOut,
-          );
-        }
+        _jumpToDrop(dropId);
       });
     }
 
@@ -345,8 +374,12 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                             singleDropId: drop.id,
                             autoPlay: false,
                           ),
-                          onOpenChat: () =>
-                              context.push(RouteNames.dropDetailPath(drop.id)),
+                          onOpenChat: () => showCommentsBottomSheet(
+                            context,
+                            drop: drop,
+                            onCommentAdded: () =>
+                                controller.incrementCommentCount(drop.id),
+                          ),
                         ),
                       );
                     },

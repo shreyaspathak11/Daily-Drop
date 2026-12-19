@@ -9,7 +9,7 @@ interface ReactionButtonProps {
   reaction: ReactionSummary;
   isLight: boolean;
   showLabel?: boolean;
-  variant?: "pill" | "instagram";
+  variant?: "pill" | "instagram" | "vertical";
   onToggle: (emoji: ReactionEmoji) => void;
 }
 
@@ -117,6 +117,73 @@ export function ReactionButton({
     }
     onToggle(reaction.emoji);
   };
+
+  if (variant === "vertical") {
+    return (
+      <button
+        type="button"
+        title={meta?.tooltip ?? reaction.emoji}
+        aria-label={meta?.tooltip ?? reaction.emoji}
+        aria-pressed={reaction.reactedByMe}
+        onClick={handleClick}
+        className={`relative flex w-11 flex-col items-center justify-center gap-0.5 overflow-visible rounded-2xl border py-2 font-semibold tabular-nums transition-all duration-200 active:scale-90 ${
+          reaction.reactedByMe
+            ? style.active
+            : isLight
+            ? "border-slate-200/80 bg-slate-50/90 text-slate-700 hover:bg-slate-100"
+            : "border-white/10 bg-white/[0.05] text-slate-200 hover:bg-white/[0.1]"
+        }`}
+      >
+        {isBursting && !negative && (
+          <span
+            key={burstId}
+            aria-hidden
+            className="pointer-events-none absolute inset-0 overflow-visible"
+          >
+            <span
+              className={`animate-dd-react-ring absolute inset-0 rounded-2xl border-2 ${style.ring}`}
+            />
+            {SPARK_VECTORS.map((spark, index) => (
+              <span
+                key={index}
+                className={`animate-dd-react-spark absolute left-1/2 top-1/2 rounded-full ${style.spark}`}
+                style={
+                  {
+                    width: spark.size,
+                    height: spark.size,
+                    animationDelay: spark.delay,
+                    "--tx": spark.tx,
+                    "--ty": spark.ty,
+                  } as CSSProperties
+                }
+              />
+            ))}
+            <span className="animate-dd-react-float absolute left-1/2 top-0 text-lg leading-none">
+              {reaction.emoji}
+            </span>
+          </span>
+        )}
+
+        <span
+          key={isBursting ? `emoji-${burstId}` : "emoji-idle"}
+          className={`inline-block text-[20px] leading-none ${
+            isBursting ? style.emojiAnim : ""
+          }`}
+        >
+          {reaction.emoji}
+        </span>
+
+        {meta?.showPublicCount && reaction.count > 0 && (
+          <span
+            key={`count-${reaction.count}`}
+            className="animate-dd-react-count text-[11px] font-bold leading-none"
+          >
+            {reaction.count}
+          </span>
+        )}
+      </button>
+    );
+  }
 
   if (variant === "instagram") {
     return (

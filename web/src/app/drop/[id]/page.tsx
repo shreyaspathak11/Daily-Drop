@@ -1,11 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
-import { DropDetailClient } from "@/components/pwa/drop-detail-client";
-import { MobileShell } from "@/components/pwa/mobile-shell";
 import { getDropByIdAdmin } from "@/lib/services/admin-service";
-import { getDropDetail } from "@/lib/services/drops-service";
-import { getActiveProfile } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +18,10 @@ export async function generateMetadata({
 
   const description = drop.summary_bullets
     .map((b) =>
-      b.replace(/^(what happened|results?|key results?|impact|why it matters)\s*:\s*/i, "")
+      b.replace(
+        /^(what happened|results?|key results?|impact|why it matters)\s*:\s*/i,
+        ""
+      )
     )
     .join(" ")
     .slice(0, 220);
@@ -48,26 +47,17 @@ export async function generateMetadata({
   };
 }
 
-export default async function DropDetailPage({
+export default async function DropRedirectPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const profile = await getActiveProfile();
-  const detail = await getDropDetail(id, profile?.id ?? null);
-
-  if (!detail) {
+  const drop = await getDropByIdAdmin(id);
+  if (!drop) {
     notFound();
   }
 
-  return (
-    <MobileShell hideHeader hideBottomNav>
-      <DropDetailClient
-        initialDrop={detail.drop}
-        initialComments={detail.comments}
-        demoMode={false}
-      />
-    </MobileShell>
-  );
+  // Open directly in the Home feed at this exact story (no separate Squad Chat screen)
+  redirect(`/?drop=${encodeURIComponent(id)}`);
 }

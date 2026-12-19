@@ -222,6 +222,11 @@ class CommentItem {
     required this.content,
     required this.createdAt,
     required this.author,
+    this.parentId,
+    this.replyToUserId,
+    this.replyToName,
+    this.likeCount = 0,
+    this.likedByMe = false,
   });
 
   final String id;
@@ -229,9 +234,32 @@ class CommentItem {
   final String content;
   final DateTime createdAt;
   final ProfileSummary author;
+  final String? parentId;
+  final String? replyToUserId;
+  final String? replyToName;
+  final int likeCount;
+  final bool likedByMe;
 
   String get relativeTime =>
       timeago.format(createdAt.toUtc(), locale: 'en_short');
+
+  CommentItem copyWith({
+    int? likeCount,
+    bool? likedByMe,
+  }) {
+    return CommentItem(
+      id: id,
+      dropId: dropId,
+      content: content,
+      createdAt: createdAt,
+      author: author,
+      parentId: parentId,
+      replyToUserId: replyToUserId,
+      replyToName: replyToName,
+      likeCount: likeCount ?? this.likeCount,
+      likedByMe: likedByMe ?? this.likedByMe,
+    );
+  }
 }
 
 class ActivityItem {

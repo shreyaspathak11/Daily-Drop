@@ -146,7 +146,9 @@ class _ShortReelPageState extends State<ShortReelPage>
             : topInset +
                 (MediaQuery.sizeOf(context).height * 0.36).clamp(210.0, 285.0);
 
-    final visibleReactions = drop.reactions;
+    final visibleReactions = drop.reactions
+        .where((r) => r.emoji == '👍' || r.emoji == '👎')
+        .toList();
 
     final heroMedia = showImage
         ? CachedNetworkImage(
@@ -364,140 +366,172 @@ class _ShortReelPageState extends State<ShortReelPage>
                     ),
                   ),
 
-                  // 2. CRISP FULL-PAGE EDITORIAL READING BODY (zero nested scroll view so vertical PageView swipes never stall)
+                  // 2. CRISP FULL-PAGE EDITORIAL READING BODY + RIGHT-SIDE VERTICAL LIKE/DISLIKE RAIL
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      padding: const EdgeInsets.fromLTRB(20, 14, 14, 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Hero-linked Plus Jakarta Sans Headline (always full, never truncated)
-                          Hero(
-                            tag: 'drop-title-${drop.id}',
-                            child: Material(
-                              color: Colors.transparent,
-                              child: Text(
-                                drop.title,
-                                style: AppFonts.display(
-                                  size: _headlineSize,
-                                  weight: FontWeight.w700,
-                                  height: 1.24,
-                                  letterSpacing: -0.45,
-                                  color: palette.textPrimary,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Hero-linked Plus Jakarta Sans Headline (always full, never truncated)
+                                Hero(
+                                  tag: 'drop-title-${drop.id}',
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: Text(
+                                      drop.title,
+                                      style: AppFonts.display(
+                                        size: _headlineSize,
+                                        weight: FontWeight.w700,
+                                        height: 1.24,
+                                        letterSpacing: -0.45,
+                                        color: palette.textPrimary,
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              ),
+
+                                const SizedBox(height: 14),
+
+                                // 3 crisp top-aligned bullet points with natural editorial spacing
+                                if (drop.cleanBullets.isNotEmpty)
+                                  Flexible(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: drop.cleanBullets
+                                          .take(3)
+                                          .map((point) {
+                                        return Flexible(
+                                          fit: FlexFit.loose,
+                                          child: Padding(
+                                            padding: EdgeInsets.only(
+                                              bottom: _bulletBottomGap,
+                                            ),
+                                            child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Container(
+                                                  width: 6,
+                                                  height: 6,
+                                                  margin: const EdgeInsets.only(
+                                                    top: 8,
+                                                    right: 11,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: palette.accent,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                ),
+                                                Expanded(
+                                                  child: Text(
+                                                    point,
+                                                    maxLines: 5,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: AppFonts.body(
+                                                      size: _bodySize,
+                                                      height: _bodyLineHeight,
+                                                      color:
+                                                          palette.textSecondary,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ),
+                                const SizedBox(height: 4),
+
+                                if (drop.squadNote != null &&
+                                    drop.squadNote!.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: palette.surface,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(color: palette.border),
+                                    ),
+                                    child: Text(
+                                      '"${drop.squadNote!}"',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppFonts.body(
+                                        size: 12,
+                                        fontStyle: FontStyle.italic,
+                                        color: palette.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+
+                                if (drop.tags.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 5,
+                                    children: drop.tags.take(3).map((tag) {
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: palette.surface,
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                          border: Border.all(
+                                            color: palette.border,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '#${tag.toLowerCase()}',
+                                          style: AppFonts.label(
+                                            size: 10,
+                                            weight: FontWeight.w600,
+                                            color: palette.textMuted,
+                                            letterSpacing: 0.1,
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-
-                          const SizedBox(height: 14),
-
-                          // 3 crisp top-aligned bullet points with natural editorial spacing (no awkward gaps or premature truncation)
-                          if (drop.cleanBullets.isNotEmpty)
-                            Flexible(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children:
-                                    drop.cleanBullets.take(3).map((point) {
-                                  return Flexible(
-                                    fit: FlexFit.loose,
-                                    child: Padding(
-                                      padding: EdgeInsets.only(
-                                        bottom: _bulletBottomGap,
-                                      ),
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Container(
-                                            width: 6,
-                                            height: 6,
-                                            margin: const EdgeInsets.only(
-                                              top: 8,
-                                              right: 11,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: palette.accent,
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                          Expanded(
-                                            child: Text(
-                                              point,
-                                              maxLines: 5,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppFonts.body(
-                                                size: _bodySize,
-                                                height: _bodyLineHeight,
-                                                color: palette.textSecondary,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                          const SizedBox(height: 4),
-
-                          if (drop.squadNote != null &&
-                              drop.squadNote!.trim().isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: palette.surface,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: palette.border),
-                              ),
-                              child: Text(
-                                '"${drop.squadNote!}"',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppFonts.body(
-                                  size: 12,
-                                  fontStyle: FontStyle.italic,
-                                  color: palette.textPrimary,
+                          const SizedBox(width: 10),
+                          // Vertical Like / Dislike stack anchored cleanly on the right above Read Story
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: List.generate(visibleReactions.length, (i) {
+                              final r = visibleReactions[i];
+                              return Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: i < visibleReactions.length - 1 ? 8 : 4,
                                 ),
-                              ),
-                            ),
-                          ],
-
-                          if (drop.tags.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 5,
-                              children: drop.tags.take(3).map((tag) {
-                                return Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: palette.surface,
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(color: palette.border),
-                                  ),
-                                  child: Text(
-                                    '#${tag.toLowerCase()}',
-                                    style: AppFonts.label(
-                                      size: 10,
-                                      weight: FontWeight.w600,
-                                      color: palette.textMuted,
-                                      letterSpacing: 0.1,
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ],
+                                child: ReactionChipButton(
+                                  reaction: r,
+                                  verticalStyle: true,
+                                  onTap: () => widget.onToggleReaction(r.emoji),
+                                ),
+                              );
+                            }),
+                          ),
                         ],
                       ),
                     ),
@@ -507,7 +541,7 @@ class _ShortReelPageState extends State<ShortReelPage>
             ),
           ),
 
-          // 3. INSTAGRAM-STYLE 2-ROW FOOTER (Roomy 4-slot Emoji Bar + Comment / Read Story)
+          // 3. BOTTOM ACTION BAR (Tactile Add Comment Button + Read Story CTA)
           Container(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
             decoration: BoxDecoration(
@@ -515,101 +549,81 @@ class _ShortReelPageState extends State<ShortReelPage>
                 top: BorderSide(color: palette.border.withValues(alpha: 0.7)),
               ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
               children: [
-                // Row 1: Spacious full-width Emoji Reaction Bar
-                Row(
-                  children: List.generate(visibleReactions.length, (i) {
-                    final r = visibleReactions[i];
-                    return Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          right: i < visibleReactions.length - 1 ? 8 : 0,
+                GestureDetector(
+                  onTap: () {
+                    MotionCurves.tapTick();
+                    widget.onOpenChat();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: palette.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          LucideIcons.messageSquare,
+                          size: 14.5,
+                          color: palette.textPrimary,
                         ),
-                        child: ReactionChipButton(
-                          reaction: r,
-                          instagramStyle: true,
-                          onTap: () => widget.onToggleReaction(r.emoji),
+                        const SizedBox(width: 7),
+                        Text(
+                          drop.commentCount > 0
+                              ? '${drop.commentCount} ${drop.commentCount == 1 ? 'Comment' : 'Comments'}'
+                              : 'Add comment',
+                          style: AppFonts.label(
+                            size: 12,
+                            weight: FontWeight.w700,
+                            color: palette.textPrimary,
+                          ),
                         ),
-                      ),
-                    );
-                  }),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 8),
-                // Row 2: Open Comment action & Read Story pill
-                Row(
-                  children: [
-                    GestureDetector(
-                      onTap: () {
-                        MotionCurves.tapTick();
-                        widget.onOpenChat();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 5,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.messageSquare,
-                              size: 16,
-                              color: palette.textSecondary,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              drop.commentCount > 0
-                                  ? '${drop.commentCount} ${drop.commentCount == 1 ? 'Comment' : 'Comments'}'
-                                  : 'Add comment',
-                              style: AppFonts.label(
-                                size: 12,
-                                weight: FontWeight.w600,
-                                color: palette.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                const Spacer(),
+                GestureDetector(
+                  onTap: _openSourceUrl,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 8,
                     ),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: _openSourceUrl,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.isLight
-                              ? const Color(0xFF0F172A)
-                              : DailyDropColors.electricSky,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Read Story',
-                              style: AppFonts.label(
-                                size: 11.5,
-                                weight: FontWeight.w700,
-                                color: Colors.white,
-                                letterSpacing: 0.1,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              LucideIcons.arrowUpRight,
-                              size: 13.5,
-                              color: Colors.white,
-                            ),
-                          ],
-                        ),
-                      ),
+                    decoration: BoxDecoration(
+                      color: palette.isLight
+                          ? const Color(0xFF0F172A)
+                          : DailyDropColors.electricSky,
+                      borderRadius: BorderRadius.circular(999),
                     ),
-                  ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Read Story',
+                          style: AppFonts.label(
+                            size: 12,
+                            weight: FontWeight.w700,
+                            color: Colors.white,
+                            letterSpacing: 0.1,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          LucideIcons.arrowUpRight,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),

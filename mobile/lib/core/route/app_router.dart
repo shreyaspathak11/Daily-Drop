@@ -14,7 +14,6 @@ import 'package:daily_drop/presentation/features/settings/screen/options_screen.
 import 'package:daily_drop/presentation/features/shell/screen/main_shell_screen.dart';
 import 'package:daily_drop/presentation/features/shorts/screen/shorts_feed_screen.dart';
 import 'package:daily_drop/presentation/features/splash/screen/splash_screen.dart';
-import 'package:daily_drop/presentation/features/squad_chat/screen/drop_detail_screen.dart';
 
 CustomTransitionPage<void> _smoothPage({
   required GoRouterState state,
@@ -82,8 +81,11 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: RouteNames.home,
-              pageBuilder: (context, state) => const NoTransitionPage(
-                child: ShortsFeedScreen(embeddedInShell: true),
+              pageBuilder: (context, state) => NoTransitionPage(
+                child: ShortsFeedScreen(
+                  embeddedInShell: true,
+                  initialDropId: state.uri.queryParameters['drop'],
+                ),
               ),
             ),
           ],
@@ -122,12 +124,10 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: RouteNames.dropDetail,
-      pageBuilder: (context, state) {
+      redirect: (_, state) {
         final dropId = state.pathParameters['id'] ?? '';
-        return _smoothPage(
-          state: state,
-          child: DropDetailScreen(dropId: dropId),
-        );
+        if (dropId.isEmpty) return RouteNames.home;
+        return '${RouteNames.home}?drop=${Uri.encodeQueryComponent(dropId)}';
       },
     ),
     GoRoute(
@@ -150,8 +150,9 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) => _smoothPage(
         state: state,
         child: CatchTheDropScreen(
-          onJumpToDrop: (dropId) =>
-              context.go(RouteNames.dropDetailPath(dropId)),
+          onJumpToDrop: (dropId) => context.go(
+            '${RouteNames.home}?drop=${Uri.encodeQueryComponent(dropId)}',
+          ),
         ),
       ),
     ),

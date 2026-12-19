@@ -90,6 +90,11 @@ export interface CommentWithProfile {
   drop_id: string;
   user_id: string;
   content: string;
+  parent_id: string | null;
+  reply_to_user_id: string | null;
+  reply_to_name: string | null;
+  like_count: number;
+  liked_by_me: boolean;
   created_at: string;
   profile: Pick<Profile, "id" | "display_name" | "avatar_url">;
 }

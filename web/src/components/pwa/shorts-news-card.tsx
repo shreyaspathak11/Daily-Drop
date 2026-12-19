@@ -22,6 +22,7 @@ interface ShortsNewsCardProps {
   drop: DropWithMeta;
   onToggleReaction: (dropId: string, emoji: ReactionEmoji) => void;
   onListenStory: (dropId: string) => void;
+  onOpenComments: (drop: DropWithMeta) => void;
 }
 
 function getEditorialCoverClasses(source: DropWithMeta["source"]): string {
@@ -85,6 +86,7 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
   drop,
   onToggleReaction,
   onListenStory,
+  onOpenComments,
 }: ShortsNewsCardProps) {
   const { preferences } = usePreferences();
   const { isBookmarked, toggleBookmark } = useBookmarks();
@@ -192,7 +194,9 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
   const summaryBullets = cleanSummaryBullets(drop.summary_bullets);
   const relativeTime = formatRelativeTime(drop.published_at ?? drop.created_at);
 
-  const visibleReactions = drop.reactions;
+  const visibleReactions = drop.reactions.filter(
+    (r) => r.emoji === "👍" || r.emoji === "👎"
+  );
 
   const handleToggleBookmark = () => {
     const nowSaved = toggleBookmark(drop);
@@ -384,106 +388,108 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
           </div>
         </div>
 
-        {/* 2. NATURAL 3-POINT EDITORIAL BODY & SLEEK INSTAGRAM FOOTER */}
-        <div className="flex min-h-0 flex-1 flex-col justify-between px-4 pb-3 pt-4">
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden pr-0.5">
-            <h2
-              className={`shrink-0 font-bold tracking-[-0.015em] ${headlineSizeClass} ${
-                isLight ? "text-slate-900" : "text-white"
-              }`}
-            >
-              {drop.title}
-            </h2>
-
-            {summaryBullets.length > 0 && (
-              <ul className={`${bulletSpacingClass}`}>
-                {summaryBullets.map((point, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5">
-                    <span
-                      aria-hidden
-                      className={`mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full ${
-                        isLight ? "bg-indigo-500" : "bg-sky-400"
-                      }`}
-                    />
-                    <span
-                      className={`font-normal ${bodySizeClass} ${
-                        isLight ? "text-slate-600" : "text-slate-300"
-                      }`}
-                    >
-                      {point}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {drop.squad_note && (
-              <p
-                className={`mt-3 shrink-0 line-clamp-2 rounded-xl border-l-2 border-indigo-400 px-3 py-1.5 text-[12.5px] italic leading-snug ${
-                  isLight
-                    ? "bg-indigo-50/70 text-indigo-950"
-                    : "bg-indigo-500/10 text-indigo-100"
+        {/* 2. NATURAL 3-POINT EDITORIAL BODY + RIGHT-SIDE VERTICAL LIKE/DISLIKE RAIL + ACTION FOOTER */}
+        <div className="relative flex min-h-0 flex-1 flex-col justify-between px-4 pb-3 pt-4">
+          <div className="flex min-h-0 flex-1 items-start gap-2.5 overflow-hidden">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden pr-0.5">
+              <h2
+                className={`shrink-0 font-bold tracking-[-0.015em] ${headlineSizeClass} ${
+                  isLight ? "text-slate-900" : "text-white"
                 }`}
               >
-                &ldquo;{drop.squad_note}&rdquo;
-              </p>
-            )}
-          </div>
+                {drop.title}
+              </h2>
 
-          {/* Instagram-Style Open 2-Row Footer (Borderless Emoji Row + Clean Comment / Read Story) */}
-          <div
-            className={`mt-2 flex shrink-0 flex-col gap-2 border-t pt-2 ${
-              isLight ? "border-slate-100" : "border-white/[0.06]"
-            }`}
-          >
-            {/* Row 1: Open borderless Instagram-style 4-emoji bar */}
-            <div className="flex w-full items-center gap-1">
+              {summaryBullets.length > 0 && (
+                <ul className={`${bulletSpacingClass}`}>
+                  {summaryBullets.map((point, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5">
+                      <span
+                        aria-hidden
+                        className={`mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full ${
+                          isLight ? "bg-indigo-500" : "bg-sky-400"
+                        }`}
+                      />
+                      <span
+                        className={`font-normal ${bodySizeClass} ${
+                          isLight ? "text-slate-600" : "text-slate-300"
+                        }`}
+                      >
+                        {point}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {drop.squad_note && (
+                <p
+                  className={`mt-3 shrink-0 line-clamp-2 rounded-xl border-l-2 border-indigo-400 px-3 py-1.5 text-[12.5px] italic leading-snug ${
+                    isLight
+                      ? "bg-indigo-50/70 text-indigo-950"
+                      : "bg-indigo-500/10 text-indigo-100"
+                  }`}
+                >
+                  &ldquo;{drop.squad_note}&rdquo;
+                </p>
+              )}
+            </div>
+
+            {/* Vertical Like / Dislike stack anchored cleanly on the right above Read Story */}
+            <div className="flex shrink-0 flex-col items-center justify-end gap-2 self-end pb-1">
               {visibleReactions.map((reaction) => (
                 <ReactionButton
                   key={reaction.emoji}
                   reaction={reaction}
                   isLight={isLight}
-                  variant="instagram"
+                  variant="vertical"
                   onToggle={(emoji) => onToggleReaction(drop.id, emoji)}
                 />
               ))}
             </div>
+          </div>
 
-            {/* Row 2: Open Comment action & Read Story pill */}
-            <div className="flex items-center justify-between gap-2 px-1">
-              <Link
-                href={`/drop/${drop.id}`}
-                aria-label="Open Squad Chat"
-                className={`inline-flex items-center gap-1.5 rounded-lg py-1 text-xs font-semibold tabular-nums transition ${
-                  isLight
-                    ? "text-slate-600 hover:text-indigo-700"
-                    : "text-slate-300 hover:text-cyan-300"
-                }`}
-              >
-                <MessageSquare className="h-4 w-4 stroke-[2]" />
-                <span>
-                  {drop.comment_count > 0
-                    ? `${drop.comment_count} ${
-                        drop.comment_count === 1 ? "Comment" : "Comments"
-                      }`
-                    : "Add comment"}
-                </span>
-              </Link>
+          {/* Bottom Row: Tactile Add Comment Button + Read Story CTA */}
+          <div
+            className={`mt-2.5 flex shrink-0 items-center justify-between gap-2.5 border-t pt-2.5 ${
+              isLight ? "border-slate-100" : "border-white/[0.06]"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => onOpenComments(drop)}
+              aria-label="Open comments"
+              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold tabular-nums shadow-sm transition active:scale-95 ${
+                isLight
+                  ? "border-slate-200 bg-slate-100 text-slate-800 hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700"
+                  : isAmoled
+                  ? "border-white/15 bg-zinc-900 text-slate-100 hover:border-sky-400/50 hover:bg-zinc-800"
+                  : "border-white/12 bg-white/[0.07] text-slate-100 hover:border-sky-400/50 hover:bg-white/[0.12]"
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5 stroke-[2.2]" />
+              <span>
+                {drop.comment_count > 0
+                  ? `${drop.comment_count} ${
+                      drop.comment_count === 1 ? "Comment" : "Comments"
+                    }`
+                  : "Add comment"}
+              </span>
+            </button>
 
-              <a
-                href={drop.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`inline-flex items-center gap-1 rounded-full px-4 py-1.5 text-xs font-bold transition active:scale-95 ${
-                  isLight
-                    ? "bg-slate-900 text-white hover:bg-slate-800"
-                    : "bg-white text-slate-950 hover:bg-slate-200"
-                }`}
-              >
-                <span>Read Story</span>
-                <ArrowUpRight className="h-3.5 w-3.5 stroke-[2.4]" />
-              </a>
-            </div>
+            <a
+              href={drop.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`inline-flex items-center gap-1 rounded-full px-4 py-2 text-xs font-bold transition active:scale-95 ${
+                isLight
+                  ? "bg-slate-900 text-white hover:bg-slate-800"
+                  : "bg-white text-slate-950 hover:bg-slate-200"
+              }`}
+            >
+              <span>Read Story</span>
+              <ArrowUpRight className="h-3.5 w-3.5 stroke-[2.4]" />
+            </a>
           </div>
         </div>
       </article>

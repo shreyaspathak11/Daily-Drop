@@ -14,12 +14,14 @@ class ReactionChipButton extends StatefulWidget {
     required this.onTap,
     this.showLabel = false,
     this.instagramStyle = false,
+    this.verticalStyle = false,
   });
 
   final ReactionSummary reaction;
   final VoidCallback onTap;
   final bool showLabel;
   final bool instagramStyle;
+  final bool verticalStyle;
 
   @override
   State<ReactionChipButton> createState() => _ReactionChipButtonState();
@@ -112,6 +114,97 @@ class _ReactionChipButtonState extends State<ReactionChipButton>
     final negative = widget.reaction.isNegative;
     final accent = _signalAccent(palette);
     final activeBg = accent.withValues(alpha: palette.isLight ? 0.12 : 0.2);
+
+    if (widget.verticalStyle) {
+      return Tooltip(
+        message: widget.reaction.tooltip,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _handleTap,
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              final t = _controller.value;
+              final burstingPositive = !negative && t > 0 && t < 1;
+
+              return Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  if (burstingPositive)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _ReactionBurstPainter(
+                            progress: t,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (burstingPositive)
+                    Positioned(
+                      top: -8 - (26 * Curves.easeOutCubic.transform(t)),
+                      child: IgnorePointer(
+                        child: Opacity(
+                          opacity: (1.0 - t).clamp(0.0, 1.0),
+                          child: Transform.scale(
+                            scale: 0.9 + 0.35 * math.sin(t * math.pi),
+                            child: Text(
+                              widget.reaction.emoji,
+                              style: TextStyle(fontSize: SizeConfig.sp(18)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  AnimatedContainer(
+                    duration: MotionCurves.fast,
+                    width: SizeConfig.w(44),
+                    padding: EdgeInsets.symmetric(
+                      vertical: SizeConfig.h(8),
+                    ),
+                    decoration: BoxDecoration(
+                      color: active ? activeBg : palette.surface,
+                      borderRadius: BorderRadius.circular(SizeConfig.r(16)),
+                      border: Border.all(
+                        color: active ? accent : palette.border,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Transform(
+                          alignment: Alignment.center,
+                          transform: _emojiTransform(t),
+                          child: Text(
+                            widget.reaction.emoji,
+                            style: TextStyle(fontSize: SizeConfig.sp(20)),
+                          ),
+                        ),
+                        if (widget.reaction.showPublicCount &&
+                            widget.reaction.count > 0) ...[
+                          SizedBox(height: SizeConfig.h(3)),
+                          Text(
+                            '${widget.reaction.count}',
+                            style: AppFonts.label(
+                              size: SizeConfig.sp(11),
+                              weight: FontWeight.w800,
+                              color: active ? accent : palette.textPrimary,
+                              letterSpacing: 0,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+    }
 
     if (widget.instagramStyle) {
       return Tooltip(

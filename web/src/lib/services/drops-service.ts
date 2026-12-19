@@ -177,6 +177,11 @@ export async function getDropDetail(
       drop_id: c.drop_id,
       user_id: c.user_id,
       content: c.content,
+      parent_id: c.parent_id ?? null,
+      reply_to_user_id: c.reply_to_user_id ?? null,
+      reply_to_name: c.reply_to_name ?? null,
+      like_count: 0,
+      liked_by_me: false,
       created_at: c.created_at,
       profile: {
         id: profile.id,

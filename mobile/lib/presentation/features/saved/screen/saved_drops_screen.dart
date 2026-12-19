@@ -22,6 +22,7 @@ import 'package:daily_drop/presentation/features/saved/widgets/saved_empty_vault
 import 'package:daily_drop/presentation/features/saved/widgets/saved_filter_bar.dart';
 import 'package:daily_drop/presentation/features/saved/widgets/saved_shelf_card.dart';
 import 'package:daily_drop/presentation/features/saved/widgets/saved_spotlight_card.dart';
+import 'package:daily_drop/presentation/features/shell/screen/main_shell_screen.dart';
 
 class SavedDropsScreen extends ConsumerStatefulWidget {
   const SavedDropsScreen({super.key, this.embeddedInShell = false});
@@ -229,9 +230,12 @@ class _SavedDropsScreenState extends ConsumerState<SavedDropsScreen> {
                               sourceLabel: _sourceTitle(spotlight.drop.source),
                               gradientColors:
                                   _sourceGradient(spotlight.drop.source),
-                              onOpen: () => context.push(
-                                RouteNames.dropDetailPath(spotlight.drop.id),
-                              ),
+                              onOpen: () {
+                                ref
+                                    .read(feedJumpToDropSignalProvider.notifier)
+                                    .state = spotlight.drop.id;
+                                context.go(RouteNames.home);
+                              },
                               onListen: () => _listenStory(spotlight.drop),
                               onShare: () => _shareStory(spotlight.drop),
                               onRemove: () {
@@ -263,9 +267,14 @@ class _SavedDropsScreenState extends ConsumerState<SavedDropsScreen> {
                                 sourceLabel: _sourceTitle(item.drop.source),
                                 gradientColors:
                                     _sourceGradient(item.drop.source),
-                                onOpen: () => context.push(
-                                  RouteNames.dropDetailPath(item.drop.id),
-                                ),
+                                onOpen: () {
+                                  ref
+                                      .read(
+                                        feedJumpToDropSignalProvider.notifier,
+                                      )
+                                      .state = item.drop.id;
+                                  context.go(RouteNames.home);
+                                },
                                 onListen: () => _listenStory(item.drop),
                                 onShare: () => _shareStory(item.drop),
                                 onRemove: () {

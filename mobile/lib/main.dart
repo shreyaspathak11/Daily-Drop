@@ -44,7 +44,9 @@ Future<void> main() async {
   unawaited(
     NewsNotificationService.instance.initialize(
       prefs: prefs,
-      onTapDrop: (dropId) => appRouter.push(RouteNames.dropDetailPath(dropId)),
+      onTapDrop: (dropId) => appRouter.go(
+        '${RouteNames.home}?drop=${Uri.encodeQueryComponent(dropId)}',
+      ),
     ),
   );
 }

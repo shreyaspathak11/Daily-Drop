@@ -13,6 +13,7 @@ import 'package:daily_drop/core/widgets/app_bar/primary_app_bar.dart';
 import 'package:daily_drop/core/widgets/guide/section_guide_tip_card.dart';
 import 'package:daily_drop/presentation/features/activity/controller/activity_controller.dart';
 import 'package:daily_drop/presentation/features/activity/widgets/activity_event_card.dart';
+import 'package:daily_drop/presentation/features/shell/screen/main_shell_screen.dart';
 
 class ActivityScreen extends ConsumerStatefulWidget {
   const ActivityScreen({super.key, this.embeddedInShell = false});
@@ -70,8 +71,8 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                 sectionKey: 'activity',
                 title: 'How Activity Works',
                 tips: [
-                  'See trending likes and Squad Chat discussions anonymously.',
-                  'Tap any item to jump straight into that story. Manage Drop Alerts in Settings.',
+                  'See trending likes and comments across today\'s stories anonymously.',
+                  'Tap any item to jump straight to that story on the Home feed. Manage Drop Alerts in Settings.',
                 ],
               ),
             ),
@@ -120,9 +121,12 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                                 item: item,
                                 onTap: () {
                                   MotionCurves.tapTick();
-                                  context.push(
-                                    RouteNames.dropDetailPath(item.dropId),
-                                  );
+                                  ref
+                                      .read(
+                                        feedJumpToDropSignalProvider.notifier,
+                                      )
+                                      .state = item.dropId;
+                                  context.go(RouteNames.home);
                                 },
                               );
                             },

@@ -18,6 +18,7 @@ import {
 import { useAppData } from "@/components/pwa/app-data-provider";
 import { AudioBriefingPlayer } from "@/components/pwa/audio-briefing-player";
 import { CatchTheDropModal } from "@/components/pwa/catch-the-drop-modal";
+import { CommentsSheet } from "@/components/pwa/comments-sheet";
 import { NavigationGuideModal } from "@/components/pwa/navigation-guide-modal";
 import { PostSkeletonCard } from "@/components/pwa/post-skeleton-card";
 import { ShortsNewsCard } from "@/components/pwa/shorts-news-card";
@@ -79,6 +80,7 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
   const [signInPromptOpen, setSignInPromptOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [gameOpen, setGameOpen] = useState(false);
+  const [commentsDropId, setCommentsDropId] = useState<string | null>(null);
   const { data: dailyGame } = useDailyGameQuery(true);
   const gameStreak = dailyGame?.stats?.streak ?? 0;
 
@@ -87,6 +89,7 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
   const loadingMoreRef = useRef<boolean>(false);
   const restoredScrollRef = useRef<boolean>(false);
   const scrollRafRef = useRef<number | null>(null);
+  const handledTargetDropRef = useRef<string | null>(null);
 
   useEffect(() => {
     nextOffsetRef.current = nextOffset;
@@ -139,9 +142,66 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
     });
   }, [ensureFeedLoaded, isSignedIn]);
 
+  // Jump directly to a specific story when navigated from Activity or a shared link (/?drop=<id>)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const targetDropId = params.get("drop")?.trim();
+    if (!targetDropId || handledTargetDropRef.current === targetDropId) return;
+    if (!feedLoaded && drops.length === 0) return;
+
+    handledTargetDropRef.current = targetDropId;
+    restoredScrollRef.current = true;
+
+    const focusDrop = (id: string) => {
+      requestAnimationFrame(() => {
+        const el = deckRef.current?.querySelector(`[data-drop-id="${id}"]`);
+        if (el) {
+          el.scrollIntoView({ behavior: "auto", block: "start" });
+          if (deckRef.current) {
+            setFeedScrollTop(deckRef.current.scrollTop);
+          }
+        }
+      });
+      window.history.replaceState(null, "", "/");
+    };
+
+    const alreadyLoaded = drops.some((d) => d.id === targetDropId);
+    if (alreadyLoaded) {
+      focusDrop(targetDropId);
+      return;
+    }
+
+    // Fetch the target drop if it's older than the currently loaded page
+    void (async () => {
+      try {
+        const response = await fetch(`/api/drops/${encodeURIComponent(targetDropId)}`, {
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const payload = (await response.json()) as { drop?: DropWithMeta };
+        if (payload.drop) {
+          const target = payload.drop;
+          setDrops((prev) =>
+            prev.some((d) => d.id === target.id) ? prev : [target, ...prev]
+          );
+          setTimeout(() => focusDrop(target.id), 40);
+        }
+      } catch {
+        // Ignore transient fetch errors
+      }
+    })();
+  }, [drops, feedLoaded, setDrops, setFeedScrollTop]);
+
   // Restore exact vertical card position ONCE on mount when returning from another tab
   useEffect(() => {
     if (restoredScrollRef.current) return;
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).has("drop")
+    ) {
+      return;
+    }
     const el = deckRef.current;
     if (el && drops.length > 0) {
       restoredScrollRef.current = true;
@@ -304,6 +364,25 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
     [openAudioBriefing]
   );
 
+  const handleOpenComments = useCallback((drop: DropWithMeta) => {
+    setCommentsDropId(drop.id);
+  }, []);
+
+  const handleCommentAdded = useCallback(
+    (dropId: string) => {
+      setDrops((prev) =>
+        prev.map((d) =>
+          d.id === dropId ? { ...d, comment_count: d.comment_count + 1 } : d
+        )
+      );
+    },
+    [setDrops]
+  );
+
+  const activeCommentsDrop = commentsDropId
+    ? drops.find((d) => d.id === commentsDropId) ?? null
+    : null;
+
   const scrollToDrop = (dropId: string) => {
     const target = deckRef.current?.querySelector(`[data-drop-id="${dropId}"]`);
     target?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -447,6 +526,7 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
               drop={drop}
               onToggleReaction={handleToggleReaction}
               onListenStory={handleListenStory}
+              onOpenComments={handleOpenComments}
             />
           ))}
 
@@ -610,6 +690,12 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
         open={gameOpen}
         onClose={() => setGameOpen(false)}
         onJumpToDrop={(dropId) => scrollToDrop(dropId)}
+      />
+
+      <CommentsSheet
+        drop={activeCommentsDrop}
+        onClose={() => setCommentsDropId(null)}
+        onCommentAdded={handleCommentAdded}
       />
     </div>
   );

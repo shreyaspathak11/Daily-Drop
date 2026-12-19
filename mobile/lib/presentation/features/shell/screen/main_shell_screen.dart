@@ -64,14 +64,8 @@ class MainShellScreen extends ConsumerWidget {
     showCatchTheDropSheet(
       context,
       onJumpToDrop: (dropId) {
-        final hasInFeed =
-            ref.read(shortsFeedProvider).drops.any((d) => d.id == dropId);
-        if (hasInFeed) {
-          navigationShell.goBranch(0);
-          ref.read(feedJumpToDropSignalProvider.notifier).state = dropId;
-        } else {
-          context.push(RouteNames.dropDetailPath(dropId));
-        }
+        navigationShell.goBranch(0);
+        ref.read(feedJumpToDropSignalProvider.notifier).state = dropId;
       },
     );
   }

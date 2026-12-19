@@ -3,7 +3,19 @@ import 'package:daily_drop/domain/entities/drop_entity.dart';
 abstract class CommunityRepository {
   Future<List<ReactionSummary>?> toggleReaction(String dropId, String emoji);
 
-  Future<CommentItem?> postComment(String dropId, String content);
+  Future<(List<CommentItem>, bool)> fetchDropCommentsPage(
+    String dropId, {
+    int limit = 12,
+    int offset = 0,
+  });
+
+  Future<CommentItem?> postComment(
+    String dropId,
+    String content, {
+    String? parentId,
+  });
+
+  Future<(int, bool)?> toggleCommentLike(String commentId);
 
   Future<OgPreviewData?> fetchOgPreview(String url);
 
