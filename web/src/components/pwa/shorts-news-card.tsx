@@ -170,17 +170,29 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
 
   const headlineSizeClass =
     preferences.textSize === "small"
-      ? "text-[18px] leading-[1.28]"
+      ? "text-[19.5px] leading-[1.28] line-clamp-3"
       : preferences.textSize === "large"
-      ? "text-[22px] leading-[1.28]"
-      : "text-[20px] leading-[1.28]";
+      ? "text-[22.5px] leading-[1.22] line-clamp-2"
+      : "text-[21px] leading-[1.26] line-clamp-3";
 
   const bodySizeClass =
     preferences.textSize === "small"
-      ? "text-[13px] leading-[1.48]"
+      ? "text-[14.5px] leading-[1.58]"
       : preferences.textSize === "large"
-      ? "text-[15.5px] leading-[1.52]"
-      : "text-[14px] leading-[1.5]";
+      ? "text-[16.5px] leading-[1.46]"
+      : "text-[15.5px] leading-[1.54]";
+
+  const bulletGapClass =
+    preferences.textSize === "large"
+      ? "mt-2.5 gap-1.5"
+      : preferences.textSize === "small"
+      ? "mt-3.5 gap-3"
+      : "mt-3 gap-2.5";
+
+  const bulletClampClass =
+    preferences.textSize === "large" && drop.squad_note
+      ? "line-clamp-2"
+      : "line-clamp-3";
 
   const summaryBullets = cleanSummaryBullets(drop.summary_bullets);
   const relativeTime = formatRelativeTime(drop.published_at ?? drop.created_at);
@@ -239,7 +251,7 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
           className={`relative w-full shrink-0 overflow-hidden ${
             preferences.imageQuality === "text-only"
               ? "h-32"
-              : "h-[38%] min-h-[195px] max-h-[290px]"
+              : "h-[40%] min-h-[205px] max-h-[305px]"
           } bg-slate-950`}
         >
           {showImage && resolvedImageUrl ? (
@@ -377,11 +389,11 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
           </div>
         </div>
 
-        {/* 2. CLEAN EDITORIAL PARAGRAPH & UNIFIED FOOTER (no nested vertical scroll to trap swipes) */}
-        <div className="flex min-h-0 flex-1 flex-col justify-between px-4 pb-3.5 pt-4">
-          <div className="min-h-0 flex-1 overflow-hidden pr-0.5">
+        {/* 2. BALANCED 3-POINT EDITORIAL BODY & INSTAGRAM-STYLE FOOTER (zero nested vertical scroll) */}
+        <div className="flex min-h-0 flex-1 flex-col justify-between px-4 pb-3 pt-4">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden pr-0.5">
             <h2
-              className={`line-clamp-3 font-bold tracking-[-0.015em] ${headlineSizeClass} ${
+              className={`shrink-0 font-bold tracking-[-0.015em] ${headlineSizeClass} ${
                 isLight ? "text-slate-900" : "text-white"
               }`}
             >
@@ -389,17 +401,19 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
             </h2>
 
             {summaryBullets.length > 0 && (
-              <ul className="mt-3 space-y-2">
+              <ul
+                className={`flex min-h-0 flex-1 flex-col justify-evenly ${bulletGapClass}`}
+              >
                 {summaryBullets.map((point, idx) => (
                   <li key={idx} className="flex items-start gap-2.5">
                     <span
                       aria-hidden
-                      className={`mt-[0.52em] h-1.5 w-1.5 shrink-0 rounded-full ${
+                      className={`mt-[0.54em] h-2 w-2 shrink-0 rounded-full ${
                         isLight ? "bg-indigo-500" : "bg-sky-400"
                       }`}
                     />
                     <span
-                      className={`line-clamp-3 font-normal ${bodySizeClass} ${
+                      className={`${bulletClampClass} font-normal ${bodySizeClass} ${
                         isLight ? "text-slate-600" : "text-slate-300"
                       }`}
                     >
@@ -412,7 +426,7 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
 
             {drop.squad_note && (
               <p
-                className={`mt-3 rounded-xl border-l-2 border-indigo-400 px-3 py-2 text-[13px] italic leading-relaxed ${
+                className={`mt-2 shrink-0 line-clamp-2 rounded-xl border-l-2 border-indigo-400 px-3 py-1.5 text-[12.5px] italic leading-snug ${
                   isLight
                     ? "bg-indigo-50/70 text-indigo-950"
                     : "bg-indigo-500/10 text-indigo-100"

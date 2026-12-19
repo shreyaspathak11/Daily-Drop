@@ -79,15 +79,24 @@ class _ShortReelPageState extends State<ShortReelPage>
   }
 
   double get _headlineSize => switch (widget.preferences.textSize) {
-        TextSizeOption.small => 18.5,
-        TextSizeOption.medium => 20.5,
-        TextSizeOption.large => 23.0,
+        TextSizeOption.small => 19.5,
+        TextSizeOption.medium => 21.0,
+        TextSizeOption.large => 22.5,
       };
 
+  int get _headlineMaxLines =>
+      widget.preferences.textSize == TextSizeOption.large ? 2 : 3;
+
   double get _bodySize => switch (widget.preferences.textSize) {
-        TextSizeOption.small => 13.0,
-        TextSizeOption.medium => 14.0,
-        TextSizeOption.large => 15.5,
+        TextSizeOption.small => 14.2,
+        TextSizeOption.medium => 15.2,
+        TextSizeOption.large => 16.2,
+      };
+
+  double get _bodyLineHeight => switch (widget.preferences.textSize) {
+        TextSizeOption.small => 1.54,
+        TextSizeOption.medium => 1.50,
+        TextSizeOption.large => 1.44,
       };
 
   Future<void> _openSourceUrl() async {
@@ -132,7 +141,7 @@ class _ShortReelPageState extends State<ShortReelPage>
         widget.preferences.imageQuality == ImageQualityOption.textOnly
             ? topInset + 104.0
             : topInset +
-                (MediaQuery.sizeOf(context).height * 0.29).clamp(180.0, 236.0);
+                (MediaQuery.sizeOf(context).height * 0.32).clamp(192.0, 250.0);
 
     final visibleReactions = drop.reactions;
 
@@ -366,7 +375,7 @@ class _ShortReelPageState extends State<ShortReelPage>
                               color: Colors.transparent,
                               child: Text(
                                 drop.title,
-                                maxLines: 3,
+                                maxLines: _headlineMaxLines,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppFonts.display(
                                   size: _headlineSize,
@@ -379,30 +388,42 @@ class _ShortReelPageState extends State<ShortReelPage>
                             ),
                           ),
 
-                          const SizedBox(height: 11),
+                          const SizedBox(height: 10),
 
-                          // 3 scannable summary bullet points (non-scrollable so vertical PageView swipes stay buttery)
+                          // 3 scannable summary bullet points evenly distributed across available height
                           if (drop.cleanBullets.isNotEmpty)
-                            Flexible(
+                            Expanded(
                               child: Column(
-                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceEvenly,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children:
                                     drop.cleanBullets.take(3).map((point) {
+                                  final hasExtras = (drop.squadNote != null &&
+                                          drop.squadNote!.trim().isNotEmpty) ||
+                                      drop.tags.isNotEmpty;
+                                  final maxLines =
+                                      widget.preferences.textSize ==
+                                                  TextSizeOption.large &&
+                                              hasExtras
+                                          ? 2
+                                          : 3;
                                   return Flexible(
                                     fit: FlexFit.loose,
                                     child: Padding(
-                                      padding: const EdgeInsets.only(bottom: 7),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 3,
+                                      ),
                                       child: Row(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
                                           Container(
-                                            width: 6,
-                                            height: 6,
+                                            width: 7,
+                                            height: 7,
                                             margin: const EdgeInsets.only(
-                                              top: 7,
-                                              right: 10,
+                                              top: 8,
+                                              right: 11,
                                             ),
                                             decoration: BoxDecoration(
                                               color: palette.accent,
@@ -412,11 +433,11 @@ class _ShortReelPageState extends State<ShortReelPage>
                                           Expanded(
                                             child: Text(
                                               point,
-                                              maxLines: 3,
+                                              maxLines: maxLines,
                                               overflow: TextOverflow.ellipsis,
                                               style: AppFonts.body(
                                                 size: _bodySize,
-                                                height: 1.46,
+                                                height: _bodyLineHeight,
                                                 color: palette.textSecondary,
                                               ),
                                             ),
