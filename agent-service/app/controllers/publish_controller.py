@@ -78,8 +78,21 @@ class PublishController:
         except Exception as exc:
             logger.warning("Top briefing refresh skipped: %s", exc)
 
-    async def publish_scheduled(self) -> PublishScheduledResponse:
+    async def publish_scheduled(
+        self,
+        *,
+        respect_schedule: bool = False,
+    ) -> PublishScheduledResponse:
         schedule_cfg = await self.storage.get_automation_settings() or {}
+        publish_enabled = schedule_cfg.get("publish_enabled")
+        if respect_schedule and publish_enabled is False:
+            logger.info("Scheduled auto-publish skipped: publish_enabled is paused by admin")
+            return PublishScheduledResponse(
+                published_count=0,
+                drop_ids=[],
+                push_notified=False,
+            )
+
         batch_size = max(1, min(10, int(schedule_cfg.get("publish_batch_size") or 5)))
         publish_mode = str(schedule_cfg.get("publish_mode") or "interval")
         interval_hours = max(1, int(schedule_cfg.get("publish_interval_hours") or 4))
@@ -110,7 +123,7 @@ class PublishController:
             published_rows = await self.storage.auto_publish_top_drafts(limit=batch_size)
 
         drop_ids = [str(row["id"]) for row in published_rows if row.get("id")]
-        if drop_ids:
+        if drop_ids or respect_schedule:
             await self.storage.mark_automation_job_ran("publish")
         logger.info("Publish pass complete: published=%s drops", len(drop_ids))
 

@@ -2,8 +2,8 @@ name: Daily Drop Scheduled Jobs
 
 on:
   schedule:
-    # Checks live Admin-configured fetch & publish schedule every 30 minutes
-    - cron: "*/30 * * * *"
+    # Checks live Admin-configured fetch & publish schedule every 15 minutes
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -132,13 +132,19 @@ jobs:
         env:
           AGENT_URL: ${{ secrets.AGENT_SERVICE_URL }}
           ADMIN_KEY: ${{ secrets.ADMIN_API_KEY }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           BASE_URL="$(printf '%s' "$AGENT_URL" | tr -d '\r\n' | xargs)"
           BASE_URL="${BASE_URL%/}"
+          RESPECT_FLAG="true"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            RESPECT_FLAG="false"
+          fi
           RESP_BODY="$(mktemp)"
           HTTP_STATUS="$(curl -sS --max-time 75 -o "$RESP_BODY" -w '%{http_code}' -X POST "$BASE_URL/drops/publish-scheduled" \
             -H "Content-Type: application/json" \
-            -H "X-ADMIN-API-KEY: $ADMIN_KEY" || echo "000")"
+            -H "X-ADMIN-API-KEY: $ADMIN_KEY" \
+            -d "{\"respect_schedule\": $RESPECT_FLAG}" || echo "000")"
           cat "$RESP_BODY"
           echo ""
           rm -f "$RESP_BODY"

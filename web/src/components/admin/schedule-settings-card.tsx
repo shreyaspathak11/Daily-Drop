@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CalendarClock,
   Check,
@@ -33,6 +33,10 @@ export function ScheduleSettingsCard({
   const [newFetchTime, setNewFetchTime] = useState("10:00");
   const [newPublishTime, setNewPublishTime] = useState("12:00");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setForm(initialSettings);
+  }, [initialSettings]);
 
   const hasChanges =
     form.timezone !== initialSettings.timezone ||
@@ -137,7 +141,7 @@ export function ScheduleSettingsCard({
           </h3>
           <p className="mt-1 text-xs text-slate-400">
             Control when AI crawlers fetch fresh news and when Daily Drop auto-posts stories.
-            Evaluated every 30 min automatically — no redeploy needed.
+            Evaluated every 15 min automatically — no redeploy needed.
           </p>
         </div>
 
