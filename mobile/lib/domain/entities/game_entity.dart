@@ -375,11 +375,9 @@ class DropGameEngine {
     required DropRankTier rank,
     required String appUrl,
   }) {
-    final icons = results.map((ok) => ok ? '💧' : '❌').join();
     final xpEarned = calculateRunXp(score, totalRounds);
     return [
-      'Yay! I scored +$xpEarned XP ($score/$totalRounds) today on Catch the Drop! Let\'s see how much you can earn — let\'s compete! 💧🔥',
-      '$icons · ${rank.emoji} ${rank.name} · 🔥 $streak-day streak',
+      'Yay! I scored +$xpEarned XP ($score/$totalRounds) today on Catch the Drop! Let\'s see how much you can earn — let\'s compete!🔥',
       '',
       'Play today\'s 60s tech news game:',
       appUrl,
