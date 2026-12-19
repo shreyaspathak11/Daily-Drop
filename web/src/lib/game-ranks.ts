@@ -15,18 +15,50 @@ export const DAILY_QUEST_REWARDS: Record<DailyQuestId, number> = {
   share_score: 2,
 };
 
+export const MAX_STORM_RUSH_XP = 10;
 export const MAX_DAILY_BONUS_XP = 15;
 
-export function calculateBonusXpFromQuests(quests: string[]): number {
-  const seen = new Set<string>();
-  let total = 0;
+export function extractStormRushBestXp(quests: string[]): number {
+  let best = 0;
   for (const q of quests) {
-    if (seen.has(q)) continue;
-    seen.add(q);
-    if (q in DAILY_QUEST_REWARDS) {
-      total += DAILY_QUEST_REWARDS[q as DailyQuestId];
+    if (q === "storm_rush") {
+      best = Math.max(best, MAX_STORM_RUSH_XP);
+    } else if (q.startsWith("storm_rush_xp:")) {
+      const parsed = Number.parseInt(q.slice("storm_rush_xp:".length), 10);
+      if (Number.isFinite(parsed)) {
+        best = Math.max(best, Math.min(MAX_STORM_RUSH_XP, Math.max(0, parsed)));
+      }
     }
   }
+  return best;
+}
+
+export function mergeStormRushQuestEntries(
+  quests: string[],
+  newScore: number
+): { nextQuests: string[]; bestRushXp: number; deltaAwarded: number } {
+  const clamped = Math.min(MAX_STORM_RUSH_XP, Math.max(0, Math.round(newScore)));
+  const prevBest = extractStormRushBestXp(quests);
+  const bestRushXp = Math.max(prevBest, clamped);
+  const deltaAwarded = Math.max(0, bestRushXp - prevBest);
+  const nonRush = quests.filter(
+    (q) => q !== "storm_rush" && !q.startsWith("storm_rush_xp:")
+  );
+  const nextQuests =
+    bestRushXp > 0
+      ? [
+          ...nonRush,
+          `storm_rush_xp:${bestRushXp}`,
+          ...(bestRushXp >= MAX_STORM_RUSH_XP ? ["storm_rush"] : []),
+        ]
+      : nonRush;
+  return { nextQuests, bestRushXp, deltaAwarded };
+}
+
+export function calculateBonusXpFromQuests(quests: string[]): number {
+  let total = extractStormRushBestXp(quests);
+  if (quests.includes("read_2")) total += DAILY_QUEST_REWARDS.read_2;
+  if (quests.includes("share_score")) total += DAILY_QUEST_REWARDS.share_score;
   return Math.min(MAX_DAILY_BONUS_XP, total);
 }
 
@@ -39,7 +71,8 @@ export interface DailyGameStats {
   todayScore: number | null;
   todayResults: boolean[];
   todayBonusXp?: number;
-  completedQuests?: DailyQuestId[];
+  todayRushBestXp?: number;
+  completedQuests?: string[];
 }
 
 export interface LeaderboardEntry {

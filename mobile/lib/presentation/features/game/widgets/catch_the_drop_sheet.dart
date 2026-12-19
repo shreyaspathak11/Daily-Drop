@@ -203,13 +203,14 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     return next;
   }
 
-  Future<int> _claimQuestBonus(String questId) async {
+  Future<int> _claimQuestBonus(String questId, {int? rushScore}) async {
     final beforeState = ref.read(dailyGameProvider);
     final preXp = beforeState.stats.totalXp;
     final preRank = DropGameEngine.getRank(preXp).current;
 
-    final awarded =
-        await ref.read(dailyGameProvider.notifier).claimQuest(questId);
+    final awarded = await ref
+        .read(dailyGameProvider.notifier)
+        .claimQuest(questId, rushScore: rushScore);
     if (!mounted) return awarded;
 
     final updated = ref.read(dailyGameProvider);
@@ -419,7 +420,7 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
         ? gameState.rushRounds
         : gameState.rounds;
     final total = rushPool.isEmpty ? _rushResults.length : rushPool.length;
-    final survived = _rushResults.where((ok) => ok).length;
+    final correctCount = _rushResults.where((ok) => ok).length;
 
     setState(() {
       _isRushMode = false;
@@ -427,17 +428,27 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     });
     _audioEngine.stopMusic();
 
-    if (won) {
-      _audioEngine.playVictory(isPerfect: true);
-      GameHaptics.victory(isPerfect: true);
-      _flameGame.setIdleMode(fillRatio: 0.96);
-      _flameGame.setFullGlassOverflow(true);
-      final awarded = await _claimQuestBonus(DailyQuestIds.stormRush);
+    if (won || correctCount > 0) {
+      final isPerfect = total > 0 && correctCount >= total;
+      _audioEngine.playVictory(isPerfect: isPerfect);
+      GameHaptics.victory(isPerfect: isPerfect);
+      _flameGame.setIdleMode(
+        fillRatio:
+            (0.25 + (correctCount / (total == 0 ? 1 : total)) * 0.71).clamp(
+          0.35,
+          0.96,
+        ),
+      );
+      _flameGame.setFullGlassOverflow(isPerfect);
+      final awarded = await _claimQuestBonus(
+        DailyQuestIds.stormRush,
+        rushScore: correctCount,
+      );
       if (mounted) {
         setState(() {
           _rushOutcome = StormRushOutcome(
-            won: true,
-            survived: survived,
+            won: won || isPerfect,
+            survived: correctCount,
             total: total,
             bonusXp: awarded,
           );
@@ -446,12 +457,12 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     } else {
       _audioEngine.playMiss();
       GameHaptics.miss();
-      _flameGame.setIdleMode(fillRatio: 0.50);
+      _flameGame.setIdleMode(fillRatio: 0.35);
       _flameGame.setFullGlassOverflow(false);
       setState(() {
         _rushOutcome = StormRushOutcome(
           won: false,
-          survived: survived,
+          survived: 0,
           total: total,
           bonusXp: 0,
         );

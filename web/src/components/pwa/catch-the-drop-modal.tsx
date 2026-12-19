@@ -49,6 +49,7 @@ import {
   DROP_RANK_TIERS,
   getPlayerRank,
   getTodayIstEditionDate,
+  mergeStormRushQuestEntries,
   type DailyGameStats,
   type DailyQuestId,
   type DropRankTier,
@@ -175,7 +176,7 @@ interface LocalScoreEntry {
   totalRounds: number;
   results: boolean[];
   bonusXp?: number;
-  completedQuests?: DailyQuestId[];
+  completedQuests?: string[];
 }
 
 interface SavedDayProgress {
@@ -261,7 +262,8 @@ function saveLocalScore(entry: LocalScoreEntry): DailyGameStats {
 
 function saveLocalQuestClaim(
   editionDate: string,
-  questId: DailyQuestId
+  questId: DailyQuestId,
+  rushScore?: number
 ): { stats: DailyGameStats; newlyAwarded: number } {
   let newlyAwarded = 0;
   try {
@@ -272,12 +274,18 @@ function saveLocalQuestClaim(
     const prevQuests = Array.isArray(existing?.completedQuests)
       ? existing!.completedQuests
       : [];
-    const alreadyDone = prevQuests.includes(questId);
-    const nextQuests: DailyQuestId[] = alreadyDone
-      ? prevQuests
-      : [...prevQuests, questId];
+
+    let nextQuests: string[];
+    if (questId === "storm_rush") {
+      const merged = mergeStormRushQuestEntries(prevQuests, rushScore ?? 10);
+      nextQuests = merged.nextQuests;
+      newlyAwarded = merged.deltaAwarded;
+    } else {
+      const alreadyDone = prevQuests.includes(questId);
+      nextQuests = alreadyDone ? prevQuests : [...prevQuests, questId];
+      newlyAwarded = alreadyDone ? 0 : DAILY_QUEST_REWARDS[questId];
+    }
     const nextBonus = calculateBonusXpFromQuests(nextQuests);
-    newlyAwarded = alreadyDone ? 0 : DAILY_QUEST_REWARDS[questId];
 
     const updatedEntry: LocalScoreEntry = existing
       ? {
@@ -586,12 +594,12 @@ export function CatchTheDropModal({
   const loading = gamePending && rounds.length === 0;
 
   const claimQuestBonus = useCallback(
-    async (questId: DailyQuestId): Promise<number> => {
+    async (questId: DailyQuestId, rushScore?: number): Promise<number> => {
       const currentDate = stateRef.current.editionDate;
       const preXp = stateRef.current.totalXp;
       const preRank = getPlayerRank(preXp).current;
 
-      const localClaim = saveLocalQuestClaim(currentDate, questId);
+      const localClaim = saveLocalQuestClaim(currentDate, questId, rushScore);
       setStats((prev) => ({
         ...prev,
         totalXp: Math.max(prev.totalXp, localClaim.stats.totalXp),
@@ -599,20 +607,19 @@ export function CatchTheDropModal({
           prev.todayBonusXp ?? 0,
           localClaim.stats.todayBonusXp ?? 0
         ),
-        completedQuests: Array.from(
-          new Set([
-            ...(prev.completedQuests ?? []),
-            ...(localClaim.stats.completedQuests ?? []),
-            questId,
-          ])
-        ),
+        completedQuests:
+          localClaim.stats.completedQuests ?? prev.completedQuests ?? [],
       }));
 
       let finalXp = Math.max(preXp, localClaim.stats.totalXp);
       let awarded = localClaim.newlyAwarded;
 
       try {
-        const res = await claimGameQuest({ editionDate: currentDate, questId });
+        const res = await claimGameQuest({
+          editionDate: currentDate,
+          questId,
+          rushScore,
+        });
         if (res.saved && res.stats) {
           setStats(res.stats);
           finalXp = res.stats.totalXp;
@@ -649,24 +656,32 @@ export function CatchTheDropModal({
   const finishStormRush = useCallback(
     async (finalRushResults: boolean[], won: boolean) => {
       const total = stateRef.current.rushRounds.length || finalRushResults.length || 10;
-      const survived = finalRushResults.filter(Boolean).length;
+      const correctCount = finalRushResults.filter(Boolean).length;
       setGameMode("daily");
       setSummaryTab("victory");
       setPhase("summary");
       audioRef.current?.stopMusic();
-      if (won) {
-        audioRef.current?.playVictory(true);
-        CatchTheDropHaptics.victory(true);
-        engineRef.current?.setIdleMode(0.96);
-        engineRef.current?.setFullGlassOverflow(true);
-        const awarded = await claimQuestBonus("storm_rush");
-        setRushBanner({ won: true, survived, total, bonusXp: awarded });
+      const gotXp = correctCount > 0;
+      if (won || gotXp) {
+        audioRef.current?.playVictory(correctCount >= total);
+        CatchTheDropHaptics.victory(correctCount >= total);
+        engineRef.current?.setIdleMode(
+          Math.max(0.35, 0.25 + (correctCount / Math.max(1, total)) * 0.71)
+        );
+        engineRef.current?.setFullGlassOverflow(correctCount >= total);
+        const awarded = await claimQuestBonus("storm_rush", correctCount);
+        setRushBanner({
+          won: correctCount >= total || won,
+          survived: correctCount,
+          total,
+          bonusXp: awarded,
+        });
       } else {
         audioRef.current?.playMiss();
         CatchTheDropHaptics.miss();
-        engineRef.current?.setIdleMode(0.5);
+        engineRef.current?.setIdleMode(0.35);
         engineRef.current?.setFullGlassOverflow(false);
-        setRushBanner({ won: false, survived, total, bonusXp: 0 });
+        setRushBanner({ won: false, survived: 0, total, bonusXp: 0 });
       }
     },
     [claimQuestBonus]
@@ -1922,11 +1937,11 @@ export function CatchTheDropModal({
                   </div>
                 </div>
 
-                {/* Storm Rush Result Banner (shown right after completing or losing Storm Rush) */}
+                {/* Storm Rush Result Banner (1 XP per correct drop, up to +10 XP/day) */}
                 {rushBanner && (
                   <div
                     className={`rounded-[22px] border p-3.5 text-center backdrop-blur-xl ${
-                      rushBanner.won
+                      rushBanner.bonusXp > 0 || rushBanner.won
                         ? isLight
                           ? "border-emerald-300 bg-emerald-50 text-emerald-900"
                           : "border-emerald-400/40 bg-emerald-500/15 text-emerald-100"
@@ -1936,19 +1951,17 @@ export function CatchTheDropModal({
                     }`}
                   >
                     <p className="text-xs font-black">
-                      {rushBanner.won
-                        ? rushBanner.bonusXp > 0
-                          ? `⚡ Storm Rush Conquered! +${rushBanner.bonusXp} Bonus XP Added!`
-                          : `⚡ Storm Rush Cleared (${rushBanner.survived}/${rushBanner.total})!`
-                        : `Out of Hearts! Survived ${rushBanner.survived}/${rushBanner.total} drops`}
+                      {rushBanner.bonusXp > 0
+                        ? `⚡ Storm Rush: ${rushBanner.survived}/${rushBanner.total} Correct · +${rushBanner.bonusXp} XP Added!`
+                        : `⚡ Storm Rush: ${rushBanner.survived}/${rushBanner.total} Correct`}
                     </p>
-                    {!rushBanner.won && (
+                    {rushBanner.survived < rushBanner.total && (
                       <button
                         type="button"
                         onClick={startStormRush}
                         className="mt-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-4 py-1 text-[11px] font-extrabold text-slate-950"
                       >
-                        Retry Storm Rush (+10 XP)
+                        Retry to Earn Up to +10 XP
                       </button>
                     )}
                   </div>

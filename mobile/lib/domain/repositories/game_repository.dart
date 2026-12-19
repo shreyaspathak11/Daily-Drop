@@ -13,6 +13,7 @@ abstract class GameRepository {
   Future<GameSaveResult> claimQuest({
     required String editionDate,
     required String questId,
+    int? rushScore,
   });
 
   SavedDayProgress? readSameDayProgress(String editionDate);

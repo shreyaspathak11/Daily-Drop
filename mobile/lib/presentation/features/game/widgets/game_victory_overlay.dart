@@ -507,16 +507,15 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                           child: Column(
                             children: [
                               Text(
-                                widget.rushOutcome!.won
-                                    ? (widget.rushOutcome!.bonusXp > 0
-                                        ? '⚡ Storm Rush Conquered! +${widget.rushOutcome!.bonusXp} Bonus XP Added!'
-                                        : '⚡ Storm Rush Cleared (${widget.rushOutcome!.survived}/${widget.rushOutcome!.total})!')
-                                    : 'Out of Hearts! Survived ${widget.rushOutcome!.survived}/${widget.rushOutcome!.total} drops',
+                                widget.rushOutcome!.bonusXp > 0
+                                    ? '⚡ Storm Rush: ${widget.rushOutcome!.survived}/${widget.rushOutcome!.total} Correct · +${widget.rushOutcome!.bonusXp} XP Added!'
+                                    : '⚡ Storm Rush: ${widget.rushOutcome!.survived}/${widget.rushOutcome!.total} Correct',
                                 textAlign: TextAlign.center,
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: SizeConfig.sp(11.8),
                                   fontWeight: FontWeight.w900,
-                                  color: widget.rushOutcome!.won
+                                  color: (widget.rushOutcome!.bonusXp > 0 ||
+                                          widget.rushOutcome!.won)
                                       ? (isLight
                                           ? const Color(0xFF047857)
                                           : const Color(0xFF6EE7B7))
@@ -525,7 +524,8 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                           : const Color(0xFFFDE68A)),
                                 ),
                               ),
-                              if (!widget.rushOutcome!.won) ...[
+                              if (widget.rushOutcome!.survived <
+                                  widget.rushOutcome!.total) ...[
                                 SizeConfig.verticalSpacer(0.6),
                                 GestureDetector(
                                   onTap: widget.onStartStormRush,
@@ -544,7 +544,7 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                       borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
-                                      'Retry Storm Rush (+10 XP)',
+                                      'Retry to Earn Up to +10 XP',
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: SizeConfig.sp(10.8),
                                         fontWeight: FontWeight.w900,

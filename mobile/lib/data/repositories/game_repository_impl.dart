@@ -100,7 +100,11 @@ class GameRepositoryImpl implements GameRepository {
         completedQuests:
             (todayEntry?['completedQuests'] as List<dynamic>? ?? [])
                 .map((v) => v.toString())
-                .where((q) => DailyQuestIds.rewards.containsKey(q))
+                .where(
+                  (q) =>
+                      DailyQuestIds.rewards.containsKey(q) ||
+                      q.startsWith('storm_rush_xp:'),
+                )
                 .toList(),
       );
     } catch (_) {
@@ -154,6 +158,7 @@ class GameRepositoryImpl implements GameRepository {
   Future<(DailyGameStats, int)> _saveLocalQuestClaim({
     required String editionDate,
     required String questId,
+    int? rushScore,
   }) async {
     var newlyAwarded = 0;
     try {
@@ -173,10 +178,21 @@ class GameRepositoryImpl implements GameRepository {
       final prevQuests = (prevToday?['completedQuests'] as List<dynamic>? ?? [])
           .map((v) => v.toString())
           .toList();
-      final alreadyDone = prevQuests.contains(questId);
-      final nextQuests = alreadyDone ? prevQuests : [...prevQuests, questId];
+
+      List<String> nextQuests;
+      if (questId == DailyQuestIds.stormRush) {
+        final merged = DailyQuestIds.mergeStormRushScore(
+          prevQuests,
+          rushScore ?? DailyQuestIds.maxStormRushXp,
+        );
+        nextQuests = merged.nextQuests;
+        newlyAwarded = merged.deltaAwarded;
+      } else {
+        final alreadyDone = prevQuests.contains(questId);
+        nextQuests = alreadyDone ? prevQuests : [...prevQuests, questId];
+        newlyAwarded = alreadyDone ? 0 : (DailyQuestIds.rewards[questId] ?? 0);
+      }
       final nextBonus = DailyQuestIds.bonusXpFor(nextQuests);
-      newlyAwarded = alreadyDone ? 0 : (DailyQuestIds.rewards[questId] ?? 0);
 
       final updated = prevToday != null
           ? {
@@ -258,7 +274,11 @@ class GameRepositoryImpl implements GameRepository {
         completedQuests:
             (todayRow?['completed_quests'] as List<dynamic>? ?? [])
                 .map((v) => v.toString())
-                .where((q) => DailyQuestIds.rewards.containsKey(q))
+                .where(
+                  (q) =>
+                      DailyQuestIds.rewards.containsKey(q) ||
+                      q.startsWith('storm_rush_xp:'),
+                )
                 .toList(),
       );
     } catch (_) {
@@ -528,6 +548,7 @@ class GameRepositoryImpl implements GameRepository {
   Future<GameSaveResult> claimQuest({
     required String editionDate,
     required String questId,
+    int? rushScore,
   }) async {
     if (!DailyQuestIds.rewards.containsKey(questId)) {
       return GameSaveResult(
@@ -539,6 +560,7 @@ class GameRepositoryImpl implements GameRepository {
     final (localStats, localAwarded) = await _saveLocalQuestClaim(
       editionDate: editionDate,
       questId: questId,
+      rushScore: rushScore,
     );
 
     final profile = await _remote.getCurrentProfile();
@@ -555,12 +577,22 @@ class GameRepositoryImpl implements GameRepository {
             (existing?['completed_quests'] as List<dynamic>? ?? [])
                 .map((v) => v.toString())
                 .toList();
-        final alreadyDone = prevQuests.contains(questId);
-        final nextQuests =
-            alreadyDone ? prevQuests : [...prevQuests, questId];
+
+        List<String> nextQuests;
+        int awarded;
+        if (questId == DailyQuestIds.stormRush) {
+          final merged = DailyQuestIds.mergeStormRushScore(
+            prevQuests,
+            rushScore ?? DailyQuestIds.maxStormRushXp,
+          );
+          nextQuests = merged.nextQuests;
+          awarded = merged.deltaAwarded;
+        } else {
+          final alreadyDone = prevQuests.contains(questId);
+          nextQuests = alreadyDone ? prevQuests : [...prevQuests, questId];
+          awarded = alreadyDone ? 0 : (DailyQuestIds.rewards[questId] ?? 0);
+        }
         final nextBonus = DailyQuestIds.bonusXpFor(nextQuests);
-        final awarded =
-            alreadyDone ? 0 : (DailyQuestIds.rewards[questId] ?? 0);
 
         if (existing != null) {
           await _remote.client

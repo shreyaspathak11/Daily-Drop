@@ -87,6 +87,7 @@ export function useSubmitGameScoreMutation() {
 interface ClaimQuestPayload {
   editionDate: string;
   questId: DailyQuestId;
+  rushScore?: number;
 }
 
 interface ClaimQuestResponse {
@@ -109,6 +110,7 @@ export function useClaimGameQuestMutation() {
           action: "claim_quest",
           editionDate: payload.editionDate,
           questId: payload.questId,
+          rushScore: payload.rushScore,
         }),
       });
       if (!resp.ok) {

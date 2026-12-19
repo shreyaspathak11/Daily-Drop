@@ -26,10 +26,10 @@ class DailyQuestsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLight = context.palette.isLight;
-    final done = completedQuests.toSet();
-    final rushDone = done.contains(DailyQuestIds.stormRush);
-    final readDone = done.contains(DailyQuestIds.read2);
-    final shareDone = done.contains(DailyQuestIds.shareScore);
+    final rushBestXp = DailyQuestIds.extractStormRushBestXp(completedQuests);
+    final rushDone = rushBestXp >= DailyQuestIds.maxStormRushXp;
+    final readDone = completedQuests.contains(DailyQuestIds.read2);
+    final shareDone = completedQuests.contains(DailyQuestIds.shareScore);
 
     final earnedBonus = DailyQuestIds.bonusXpFor(completedQuests);
     final subColor = isLight
@@ -152,8 +152,10 @@ class DailyQuestsCard extends StatelessWidget {
                     ),
                     Text(
                       rushDone
-                          ? '+10 XP claimed today · Replay anytime!'
-                          : '3 hearts ❤️❤️❤️ · Beat all 10 for +10 XP',
+                          ? '+${DailyQuestIds.maxStormRushXp}/${DailyQuestIds.maxStormRushXp} XP maxed today · Replay anytime!'
+                          : rushBestXp > 0
+                              ? '+$rushBestXp/${DailyQuestIds.maxStormRushXp} XP earned · Beat your score for more!'
+                              : '3 hearts ❤️❤️❤️ · 1 XP per correct drop (up to +10 XP)',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: SizeConfig.sp(10),
                         color: subColor,
@@ -194,7 +196,11 @@ class DailyQuestsCard extends StatelessWidget {
                         : null,
                   ),
                   child: Text(
-                    rushDone ? 'Replay' : '+10 XP',
+                    rushDone
+                        ? 'Replay'
+                        : rushBestXp > 0
+                            ? '$rushBestXp/10 · Go'
+                            : 'Up to +10 XP',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: SizeConfig.sp(10.5),
                       fontWeight: FontWeight.w900,

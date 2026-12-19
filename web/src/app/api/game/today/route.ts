@@ -6,7 +6,9 @@ import {
   calculateRunXp,
   calculateStreak,
   DAILY_QUEST_REWARDS,
+  extractStormRushBestXp,
   getTodayIstEditionDate,
+  mergeStormRushQuestEntries,
   type DailyGameStats,
   type DailyQuestId,
   type GameRound,
@@ -53,6 +55,7 @@ async function loadUserStats(
     todayScore: null,
     todayResults: [],
     todayBonusXp: 0,
+    todayRushBestXp: 0,
     completedQuests: [],
   };
   if (!userId) return empty;
@@ -99,9 +102,11 @@ async function loadUserStats(
   );
 
   const completedQuests = Array.isArray(todayRow?.completed_quests)
-    ? (todayRow!.completed_quests.filter(
-        (q): q is DailyQuestId => typeof q === "string" && q in DAILY_QUEST_REWARDS
-      ) as DailyQuestId[])
+    ? todayRow!.completed_quests.filter(
+        (q): q is string =>
+          typeof q === "string" &&
+          (q in DAILY_QUEST_REWARDS || q.startsWith("storm_rush_xp:"))
+      )
     : [];
 
   return {
@@ -115,6 +120,7 @@ async function loadUserStats(
       ? todayRow!.results.map(Boolean)
       : [],
     todayBonusXp: Number(todayRow?.bonus_xp) || 0,
+    todayRushBestXp: extractStormRushBestXp(completedQuests),
     completedQuests,
   };
 }
@@ -362,6 +368,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       action?: "save_run" | "claim_quest";
       questId?: string;
+      rushScore?: number;
       editionDate?: string;
       score?: number;
       totalRounds?: number;
@@ -393,12 +400,23 @@ export async function POST(request: Request) {
         const prevQuests = Array.isArray(existing?.completed_quests)
           ? (existing!.completed_quests as string[])
           : [];
-        const alreadyClaimed = prevQuests.includes(questId);
-        const nextQuests = alreadyClaimed ? prevQuests : [...prevQuests, questId];
+
+        let nextQuests: string[];
+        if (questId === "storm_rush") {
+          const rushScore = Number.isFinite(Number(body.rushScore))
+            ? Number(body.rushScore)
+            : 10;
+          const merged = mergeStormRushQuestEntries(prevQuests, rushScore);
+          nextQuests = merged.nextQuests;
+          bonusAwarded = merged.deltaAwarded;
+        } else {
+          const alreadyClaimed = prevQuests.includes(questId);
+          nextQuests = alreadyClaimed ? prevQuests : [...prevQuests, questId];
+          bonusAwarded = alreadyClaimed
+            ? 0
+            : DAILY_QUEST_REWARDS[questId as DailyQuestId];
+        }
         const nextBonusXp = calculateBonusXpFromQuests(nextQuests);
-        bonusAwarded = alreadyClaimed
-          ? 0
-          : DAILY_QUEST_REWARDS[questId as DailyQuestId];
 
         if (existing) {
           await supabase

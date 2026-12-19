@@ -171,10 +171,11 @@ class GameController extends StateNotifier<DailyGameState> {
     );
   }
 
-  Future<int> claimQuest(String questId) async {
+  Future<int> claimQuest(String questId, {int? rushScore}) async {
     final result = await _repo.claimQuest(
       editionDate: state.editionDate,
       questId: questId,
+      rushScore: rushScore,
     );
     state = state.copyWith(
       stats: result.stats,

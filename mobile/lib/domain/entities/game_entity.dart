@@ -40,15 +40,52 @@ class DailyQuestIds {
     shareScore: 2,
   };
 
+  static const int maxStormRushXp = 10;
   static const int maxDailyBonusXp = 15;
 
-  static int bonusXpFor(List<String> completedQuests) {
-    final seen = <String>{};
-    var total = 0;
+  static int extractStormRushBestXp(List<String> completedQuests) {
+    var best = 0;
     for (final q in completedQuests) {
-      if (!seen.add(q)) continue;
-      total += rewards[q] ?? 0;
+      if (q == stormRush) {
+        best = maxStormRushXp;
+      } else if (q.startsWith('storm_rush_xp:')) {
+        final parsed = int.tryParse(q.substring('storm_rush_xp:'.length));
+        if (parsed != null) {
+          final clamped = parsed.clamp(0, maxStormRushXp);
+          if (clamped > best) best = clamped;
+        }
+      }
     }
+    return best;
+  }
+
+  static ({List<String> nextQuests, int bestRushXp, int deltaAwarded})
+      mergeStormRushScore(List<String> prevQuests, int newScore) {
+    final clamped = newScore.clamp(0, maxStormRushXp);
+    final prevBest = extractStormRushBestXp(prevQuests);
+    final bestRushXp = clamped > prevBest ? clamped : prevBest;
+    final deltaAwarded = (bestRushXp - prevBest).clamp(0, maxStormRushXp);
+    final nonRush = prevQuests
+        .where((q) => q != stormRush && !q.startsWith('storm_rush_xp:'))
+        .toList();
+    final nextQuests = bestRushXp > 0
+        ? <String>[
+            ...nonRush,
+            'storm_rush_xp:$bestRushXp',
+            if (bestRushXp >= maxStormRushXp) stormRush,
+          ]
+        : nonRush;
+    return (
+      nextQuests: nextQuests,
+      bestRushXp: bestRushXp,
+      deltaAwarded: deltaAwarded,
+    );
+  }
+
+  static int bonusXpFor(List<String> completedQuests) {
+    var total = extractStormRushBestXp(completedQuests);
+    if (completedQuests.contains(read2)) total += rewards[read2] ?? 3;
+    if (completedQuests.contains(shareScore)) total += rewards[shareScore] ?? 2;
     return total.clamp(0, maxDailyBonusXp);
   }
 }

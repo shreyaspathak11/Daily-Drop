@@ -3,13 +3,14 @@
 import { BookOpen, CheckCircle2, Share2, Zap } from "lucide-react";
 
 import {
-  DAILY_QUEST_REWARDS,
+  calculateBonusXpFromQuests,
+  extractStormRushBestXp,
   MAX_DAILY_BONUS_XP,
-  type DailyQuestId,
+  MAX_STORM_RUSH_XP,
 } from "@/lib/game-ranks";
 
 interface DailyQuestsCardProps {
-  completedQuests: DailyQuestId[];
+  completedQuests: string[];
   readsToday: number;
   isLight: boolean;
   canPlayRush: boolean;
@@ -25,15 +26,12 @@ export function DailyQuestsCard({
   onStartStormRush,
   onShareScore,
 }: DailyQuestsCardProps) {
-  const doneSet = new Set<DailyQuestId>(completedQuests);
-  const rushDone = doneSet.has("storm_rush");
-  const readDone = doneSet.has("read_2");
-  const shareDone = doneSet.has("share_score");
+  const rushBestXp = extractStormRushBestXp(completedQuests);
+  const rushDone = rushBestXp >= MAX_STORM_RUSH_XP;
+  const readDone = completedQuests.includes("read_2");
+  const shareDone = completedQuests.includes("share_score");
 
-  const earnedBonus =
-    (rushDone ? DAILY_QUEST_REWARDS.storm_rush : 0) +
-    (readDone ? DAILY_QUEST_REWARDS.read_2 : 0) +
-    (shareDone ? DAILY_QUEST_REWARDS.share_score : 0);
+  const earnedBonus = calculateBonusXpFromQuests(completedQuests);
 
   const rowBg = isLight
     ? "border-sky-200/80 bg-sky-50/55"
@@ -96,8 +94,10 @@ export function DailyQuestsCard({
             </p>
             <p className={`text-[10.5px] ${subText}`}>
               {rushDone
-                ? "+10 XP claimed today · Replay anytime!"
-                : "3 hearts ❤️❤️❤️ · Beat all 10 for +10 XP"}
+                ? `+${MAX_STORM_RUSH_XP}/${MAX_STORM_RUSH_XP} XP maxed today · Replay anytime!`
+                : rushBestXp > 0
+                ? `+${rushBestXp}/${MAX_STORM_RUSH_XP} XP earned · Beat your score for more!`
+                : "3 hearts ❤️❤️❤️ · 1 XP per correct drop (up to +10 XP)"}
             </p>
           </div>
         </div>
@@ -114,7 +114,11 @@ export function DailyQuestsCard({
               : "bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 text-slate-950 shadow-sm hover:brightness-105"
           }`}
         >
-          {rushDone ? "Replay" : "+10 XP"}
+          {rushDone
+            ? "Replay"
+            : rushBestXp > 0
+            ? `${rushBestXp}/10 · Go`
+            : "Up to +10 XP"}
         </button>
       </div>
 
