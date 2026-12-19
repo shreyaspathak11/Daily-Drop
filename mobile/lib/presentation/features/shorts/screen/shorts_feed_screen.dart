@@ -1,8 +1,10 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:daily_drop/core/animations/motion_curves.dart';
+import 'package:daily_drop/core/config/env_config.dart';
 import 'package:daily_drop/core/constants/route_names.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
@@ -10,6 +12,8 @@ import 'package:daily_drop/core/widgets/guide/navigation_guide_sheet.dart';
 import 'package:daily_drop/core/widgets/guide/section_guide_tip_card.dart';
 import 'package:daily_drop/core/widgets/sign_in_prompt_dialog.dart';
 import 'package:daily_drop/data/providers/app_providers.dart';
+import 'package:daily_drop/domain/entities/drop_entity.dart';
+import 'package:daily_drop/domain/entities/preferences_entity.dart';
 import 'package:daily_drop/presentation/features/audio_briefing/controller/audio_controller.dart';
 import 'package:daily_drop/presentation/features/audio_briefing/widgets/audio_briefing_sheet.dart';
 import 'package:daily_drop/presentation/features/game/controller/game_controller.dart';
@@ -33,18 +37,15 @@ class ShortsFeedScreen extends ConsumerStatefulWidget {
 class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
     with WidgetsBindingObserver {
   final PageController _pageController = PageController();
-  double _currentPage = 0.0;
+  final ValueNotifier<double> _pageNotifier = ValueNotifier<double>(0.0);
+  int _activePageIndex = 0;
   DateTime? _pausedAt;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _pageController.addListener(() {
-      if (_pageController.hasClients && _pageController.page != null) {
-        setState(() => _currentPage = _pageController.page!);
-      }
-    });
+    _pageController.addListener(_onPageScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // Pre-warm today's Catch the Drop game in Riverpod so opening it is instant
@@ -58,6 +59,30 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
         showNavigationGuideSheet(context);
       }
     });
+  }
+
+  void _onPageScroll() {
+    if (_pageController.hasClients && _pageController.page != null) {
+      _pageNotifier.value = _pageController.page!;
+    }
+  }
+
+  void _precacheUpcomingImages(List<DropItem> drops, int fromIndex) {
+    if (!mounted) return;
+    if (ref.read(preferencesProvider).imageQuality ==
+        ImageQualityOption.textOnly) {
+      return;
+    }
+    for (var offset = 1; offset <= 2; offset++) {
+      final targetIdx = fromIndex + offset;
+      if (targetIdx < 0 || targetIdx >= drops.length) continue;
+      final drop = drops[targetIdx];
+      final url = (drop.ogImageUrl != null && drop.ogImageUrl!.isNotEmpty)
+          ? drop.ogImageUrl!
+          : '${EnvConfig.webAppUrl}/api/drops/${drop.id}/cover';
+      precacheImage(CachedNetworkImageProvider(url), context)
+          .catchError((_) {});
+    }
   }
 
   @override
@@ -80,7 +105,9 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pageController.removeListener(_onPageScroll);
     _pageController.dispose();
+    _pageNotifier.dispose();
     super.dispose();
   }
 
@@ -151,6 +178,12 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
         null;
     final controller = ref.read(shortsFeedProvider.notifier);
 
+    ref.listen<ShortsFeedState>(shortsFeedProvider, (prev, next) {
+      if ((prev == null || prev.drops.isEmpty) && next.drops.isNotEmpty) {
+        _precacheUpcomingImages(next.drops, _activePageIndex);
+      }
+    });
+
     if (widget.embeddedInShell) {
       ref.listen<int>(feedScrollToTopSignalProvider, (_, __) => _scrollToTop());
       ref.listen<String?>(feedJumpToDropSignalProvider, (_, dropId) {
@@ -177,7 +210,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
     final totalPages = visibleDrops.length + 1;
     final hasStoryUnderHeader = !feed.isLoadingInitial &&
         visibleDrops.isNotEmpty &&
-        _currentPage < visibleDrops.length - 0.5;
+        _activePageIndex < visibleDrops.length;
 
     if (widget.embeddedInShell &&
         ref.read(feedHasStoryUnderHeaderProvider) != hasStoryUnderHeader) {
@@ -215,16 +248,28 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                   PageView.builder(
                     controller: _pageController,
                     scrollDirection: Axis.vertical,
+                    allowImplicitScrolling: true,
                     physics: const BouncingScrollPhysics(),
                     itemCount: totalPages,
                     onPageChanged: (index) {
                       MotionCurves.tapTick();
+                      _activePageIndex = index;
+                      if (widget.embeddedInShell) {
+                        final hasStory = index < visibleDrops.length;
+                        if (ref.read(feedHasStoryUnderHeaderProvider) !=
+                            hasStory) {
+                          ref
+                              .read(feedHasStoryUnderHeaderProvider.notifier)
+                              .state = hasStory;
+                        }
+                      }
                       if (index >= 0 && index < visibleDrops.length) {
                         controller.markDropSeen(visibleDrops[index].id);
+                        _precacheUpcomingImages(visibleDrops, index);
                       }
                       if (isSignedIn &&
                           feed.hasMore &&
-                          index >= visibleDrops.length - 2) {
+                          index >= visibleDrops.length - 4) {
                         controller.loadMore();
                       }
                     },
@@ -250,56 +295,59 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                       }
 
                       final drop = visibleDrops[index];
-                      final delta = (index - _currentPage).clamp(-1.0, 1.0);
 
-                      return ShortReelPage(
-                        drop: drop,
-                        preferences: prefs,
-                        parallaxOffset: delta,
-                        isBookmarked:
-                            savedDrops.any((s) => s.drop.id == drop.id),
-                        onToggleBookmark: () {
-                          final nowSaved = bookmarksNotifier.toggle(drop);
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                behavior: SnackBarBehavior.floating,
-                                duration: const Duration(seconds: 2),
-                                content: Text(
-                                  nowSaved
-                                      ? 'Saved to your reading vault'
-                                      : 'Removed from Saved',
+                      return RepaintBoundary(
+                        child: ShortReelPage(
+                          key: ValueKey<String>(drop.id),
+                          drop: drop,
+                          preferences: prefs,
+                          pageListenable: _pageNotifier,
+                          pageIndex: index,
+                          isBookmarked:
+                              savedDrops.any((s) => s.drop.id == drop.id),
+                          onToggleBookmark: () {
+                            final nowSaved = bookmarksNotifier.toggle(drop);
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  behavior: SnackBarBehavior.floating,
+                                  duration: const Duration(seconds: 2),
+                                  content: Text(
+                                    nowSaved
+                                        ? 'Saved to your reading vault'
+                                        : 'Removed from Saved',
+                                  ),
+                                  action: nowSaved
+                                      ? SnackBarAction(
+                                          label: 'View',
+                                          onPressed: () =>
+                                              context.go(RouteNames.saved),
+                                        )
+                                      : null,
                                 ),
-                                action: nowSaved
-                                    ? SnackBarAction(
-                                        label: 'View',
-                                        onPressed: () =>
-                                            context.go(RouteNames.saved),
-                                      )
-                                    : null,
-                              ),
-                            );
-                        },
-                        onToggleReaction: (emoji) async {
-                          final ok =
-                              await controller.toggleReaction(drop.id, emoji);
-                          if (!ok && context.mounted) {
-                            context.push(RouteNames.login);
-                          }
-                        },
-                        onOpenAudio: () => _openAudioSheet(
-                          AudioBriefingMode.single,
-                          singleDropId: drop.id,
-                          autoPlay: true,
+                              );
+                          },
+                          onToggleReaction: (emoji) async {
+                            final ok =
+                                await controller.toggleReaction(drop.id, emoji);
+                            if (!ok && context.mounted) {
+                              context.push(RouteNames.login);
+                            }
+                          },
+                          onOpenAudio: () => _openAudioSheet(
+                            AudioBriefingMode.single,
+                            singleDropId: drop.id,
+                            autoPlay: true,
+                          ),
+                          onOpenTranscript: () => _openAudioSheet(
+                            AudioBriefingMode.single,
+                            singleDropId: drop.id,
+                            autoPlay: false,
+                          ),
+                          onOpenChat: () =>
+                              context.push(RouteNames.dropDetailPath(drop.id)),
                         ),
-                        onOpenTranscript: () => _openAudioSheet(
-                          AudioBriefingMode.single,
-                          singleDropId: drop.id,
-                          autoPlay: false,
-                        ),
-                        onOpenChat: () =>
-                            context.push(RouteNames.dropDetailPath(drop.id)),
                       );
                     },
                   ),

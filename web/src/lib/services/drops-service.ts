@@ -13,29 +13,11 @@ import type {
   Reaction,
 } from "@/types/database";
 
-export async function getPublishedDrops(
-  currentUserId: string | null = null,
-  limit = 8,
-  offset = 0,
-  source?: DropSource
+async function hydrateDropList(
+  supabase: NonNullable<ReturnType<typeof createServiceSupabaseClient>>,
+  dropList: Drop[],
+  currentUserId: string | null
 ): Promise<DropWithMeta[]> {
-  const safeOffset = Math.max(0, offset);
-  const safeLimit = Math.max(1, Math.min(50, limit));
-  const supabase =
-    createServiceSupabaseClient() ?? (await createServerSupabaseClient());
-  if (!supabase) return [];
-
-  let query = supabase.from("drops").select("*").eq("status", "published");
-  if (source) {
-    query = query.eq("source", source);
-  }
-
-  const { data: drops } = await query
-    .order("published_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false })
-    .range(safeOffset, safeOffset + safeLimit - 1);
-
-  const dropList = (drops as Drop[] | null) ?? [];
   if (dropList.length === 0) return [];
 
   const dropIds = dropList.map((d) => d.id);
@@ -64,16 +46,42 @@ export async function getPublishedDrops(
     commentCounts.set(row.drop_id, (commentCounts.get(row.drop_id) ?? 0) + 1);
   }
 
-  const hydrated = dropList.map((drop) =>
-    hydrateDrop(
-      drop,
-      (profilesResult.data as Profile[] | null) ?? [],
-      (reactions as Reaction[] | null) ?? [],
-      commentCounts,
-      currentUserId
+  return dropList
+    .map((drop) =>
+      hydrateDrop(
+        drop,
+        (profilesResult.data as Profile[] | null) ?? [],
+        (reactions as Reaction[] | null) ?? [],
+        commentCounts,
+        currentUserId
+      )
     )
-  );
-  return hydrated.sort(compareByDayAndPriority);
+    .sort(compareByDayAndPriority);
+}
+
+export async function getPublishedDrops(
+  currentUserId: string | null = null,
+  limit = 8,
+  offset = 0,
+  source?: DropSource
+): Promise<DropWithMeta[]> {
+  const safeOffset = Math.max(0, offset);
+  const safeLimit = Math.max(1, Math.min(50, limit));
+  const supabase =
+    createServiceSupabaseClient() ?? (await createServerSupabaseClient());
+  if (!supabase) return [];
+
+  let query = supabase.from("drops").select("*").eq("status", "published");
+  if (source) {
+    query = query.eq("source", source);
+  }
+
+  const { data: drops } = await query
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .range(safeOffset, safeOffset + safeLimit - 1);
+
+  return hydrateDropList(supabase, (drops as Drop[] | null) ?? [], currentUserId);
 }
 
 export async function getPublishedDropsPage(
@@ -82,14 +90,30 @@ export async function getPublishedDropsPage(
 ): Promise<{ drops: DropWithMeta[]; hasMore: boolean; nextOffset: number }> {
   const limit = Math.max(1, Math.min(20, options.limit ?? 8));
   const offset = Math.max(0, options.offset ?? 0);
-  const rows = await getPublishedDrops(
-    currentUserId,
-    limit + 1,
-    offset,
-    options.source
-  );
-  const hasMore = rows.length > limit;
-  const pageDrops = hasMore ? rows.slice(0, limit) : rows;
+  const supabase =
+    createServiceSupabaseClient() ?? (await createServerSupabaseClient());
+  if (!supabase) {
+    return { drops: [], hasMore: false, nextOffset: offset };
+  }
+
+  let query = supabase.from("drops").select("*").eq("status", "published");
+  if (options.source) {
+    query = query.eq("source", options.source);
+  }
+
+  // Fetch limit + 1 raw rows ordered deterministically by SQL first, then slice
+  // strictly to `limit` BEFORE applying per-day priority sorting so the probe row
+  // can never jump across page boundaries and cause skipped/duplicate posts.
+  const { data: rawDrops } = await query
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .range(offset, offset + limit);
+
+  const dropList = (rawDrops as Drop[] | null) ?? [];
+  const hasMore = dropList.length > limit;
+  const pageRaw = hasMore ? dropList.slice(0, limit) : dropList;
+  const pageDrops = await hydrateDropList(supabase, pageRaw, currentUserId);
+
   return {
     drops: pageDrops,
     hasMore,

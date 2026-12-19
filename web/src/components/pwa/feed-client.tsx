@@ -69,7 +69,6 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
     checkForNewDrops,
   } = useAppData();
 
-  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   // Audio Briefing + Live Lyrics state
@@ -86,6 +85,8 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
   const deckRef = useRef<HTMLDivElement | null>(null);
   const nextOffsetRef = useRef<number>(nextOffset);
   const loadingMoreRef = useRef<boolean>(false);
+  const restoredScrollRef = useRef<boolean>(false);
+  const scrollRafRef = useRef<number | null>(null);
 
   useEffect(() => {
     nextOffsetRef.current = nextOffset;
@@ -94,8 +95,15 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
   // Clear any stuck pagination lock after returning from long background suspension
   useEffect(() => {
     loadingMoreRef.current = false;
-    setLoadingMore(false);
   }, [resumeVersion]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+      }
+    };
+  }, []);
 
   // Show the quick navigation guide ONLY the first time after the user signs in
   useEffect(() => {
@@ -131,18 +139,21 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
     });
   }, [ensureFeedLoaded, isSignedIn]);
 
-  // Restore exact vertical card position when returning from Saved, Activity, or Drop detail
+  // Restore exact vertical card position ONCE on mount when returning from another tab
   useEffect(() => {
+    if (restoredScrollRef.current) return;
     const el = deckRef.current;
-    if (el && drops.length > 0 && feedScrollTop > 0 && el.scrollTop === 0) {
-      el.scrollTop = feedScrollTop;
+    if (el && drops.length > 0) {
+      restoredScrollRef.current = true;
+      if (feedScrollTop > 0 && el.scrollTop === 0) {
+        el.scrollTop = feedScrollTop;
+      }
     }
   }, [drops.length, feedScrollTop]);
 
   const loadMoreDrops = useCallback(async () => {
     if (!isSignedIn || loadingMoreRef.current || !hasMore) return;
     loadingMoreRef.current = true;
-    setLoadingMore(true);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
     try {
@@ -159,6 +170,7 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
         const uniqueNext = data.drops
           .filter((item) => !existing.has(item.id))
           .sort(compareByDayAndPriority);
+        if (uniqueNext.length === 0) return prev;
         return [...prev, ...uniqueNext];
       });
       setHasMore(data.hasMore);
@@ -168,20 +180,23 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
     } finally {
       clearTimeout(timer);
       loadingMoreRef.current = false;
-      setLoadingMore(false);
     }
   }, [hasMore, isSignedIn, setDrops, setHasMore, setNextOffset]);
 
   const handleDeckScroll = useCallback(() => {
-    const el = deckRef.current;
-    if (!el) return;
-    setFeedScrollTop(el.scrollTop);
-    if (!hasMore || loadingMoreRef.current) return;
-    const cardHeight = el.clientHeight || 600;
-    const remainingPx = el.scrollHeight - el.scrollTop - cardHeight;
-    if (remainingPx <= cardHeight * 1.6) {
-      void loadMoreDrops();
-    }
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const el = deckRef.current;
+      if (!el) return;
+      setFeedScrollTop(el.scrollTop);
+      if (!hasMore || loadingMoreRef.current) return;
+      const cardHeight = el.clientHeight || 600;
+      const remainingPx = el.scrollHeight - el.scrollTop - cardHeight;
+      if (remainingPx <= cardHeight * 2.5) {
+        void loadMoreDrops();
+      }
+    });
   }, [hasMore, loadMoreDrops, setFeedScrollTop]);
 
   // Non-disruptive Realtime sync: stage new drops into the floating "New Drops" pill
@@ -205,45 +220,48 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
     };
   }, [checkForNewDrops, demoMode, isSignedIn, resumeVersion]);
 
-  const handleToggleReaction = async (dropId: string, emoji: ReactionEmoji) => {
-    if (sessionStatus !== "loading" && !session?.user) {
-      router.push("/login?next=/");
-      return;
-    }
+  const handleToggleReaction = useCallback(
+    async (dropId: string, emoji: ReactionEmoji) => {
+      if (sessionStatus !== "loading" && !session?.user) {
+        router.push("/login?next=/");
+        return;
+      }
 
-    setDrops((prev) =>
-      prev.map((drop) =>
-        drop.id === dropId
-          ? {
-              ...drop,
-              reactions: applyOptimisticReactionToggle(drop.reactions, emoji),
-            }
-          : drop
-      )
-    );
-
-    const response = await fetch("/api/reactions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ dropId, emoji }),
-    });
-
-    if (response.status === 401) {
-      router.push("/login?next=/");
-      return;
-    }
-
-    if (response.ok) {
-      const data = (await response.json()) as {
-        reactions: DropWithMeta["reactions"];
-      };
       setDrops((prev) =>
         prev.map((drop) =>
-          drop.id === dropId ? { ...drop, reactions: data.reactions } : drop
+          drop.id === dropId
+            ? {
+                ...drop,
+                reactions: applyOptimisticReactionToggle(drop.reactions, emoji),
+              }
+            : drop
         )
       );
-    }
-  };
+
+      const response = await fetch("/api/reactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dropId, emoji }),
+      });
+
+      if (response.status === 401) {
+        router.push("/login?next=/");
+        return;
+      }
+
+      if (response.ok) {
+        const data = (await response.json()) as {
+          reactions: DropWithMeta["reactions"];
+        };
+        setDrops((prev) =>
+          prev.map((drop) =>
+            drop.id === dropId ? { ...drop, reactions: data.reactions } : drop
+          )
+        );
+      }
+    },
+    [router, session?.user, sessionStatus, setDrops]
+  );
 
   const handleRefreshLatest = async () => {
     if (refreshing) return;
@@ -265,22 +283,26 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
     });
   };
 
-  const openAudioBriefing = (
-    mode: AudioBriefingMode,
-    targetDropId?: string,
-    autoPlay = true
-  ) => {
-    if (!isSignedIn) {
-      setSignInPromptOpen(true);
-      return;
-    }
-    setAudioMode(mode);
-    setSingleDropId(targetDropId);
-    setAudioOpen(true);
-    if (autoPlay) {
-      setAutoPlaySignal((n) => n + 1);
-    }
-  };
+  const openAudioBriefing = useCallback(
+    (mode: AudioBriefingMode, targetDropId?: string, autoPlay = true) => {
+      if (!isSignedIn) {
+        setSignInPromptOpen(true);
+        return;
+      }
+      setAudioMode(mode);
+      setSingleDropId(targetDropId);
+      setAudioOpen(true);
+      if (autoPlay) {
+        setAutoPlaySignal((n) => n + 1);
+      }
+    },
+    [isSignedIn]
+  );
+
+  const handleListenStory = useCallback(
+    (id: string) => openAudioBriefing("single", id, true),
+    [openAudioBriefing]
+  );
 
   const scrollToDrop = (dropId: string) => {
     const target = deckRef.current?.querySelector(`[data-drop-id="${dropId}"]`);
@@ -417,14 +439,14 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
         <div
           ref={deckRef}
           onScroll={handleDeckScroll}
-          className="flex-1 snap-y snap-mandatory overflow-y-scroll scroll-smooth no-scrollbar"
+          className="flex-1 snap-y snap-mandatory overflow-y-scroll overscroll-y-contain touch-pan-y no-scrollbar"
         >
           {visibleDrops.map((drop) => (
             <ShortsNewsCard
               key={drop.id}
               drop={drop}
               onToggleReaction={handleToggleReaction}
-              onListenStory={(id) => openAudioBriefing("single", id, true)}
+              onListenStory={handleListenStory}
             />
           ))}
 
@@ -496,9 +518,9 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
                 </button>
               </div>
             </div>
-          ) : loadingMore ? (
+          ) : hasMore ? (
             <PostSkeletonCard />
-          ) : !hasMore ? (
+          ) : (
             <div
               className={`flex h-full w-full snap-start snap-always flex-col items-center justify-center px-8 text-center ${
                 isLight
@@ -562,7 +584,7 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
                 </button>
               </div>
             </div>
-          ) : null}
+          )}
         </div>
       )}
 

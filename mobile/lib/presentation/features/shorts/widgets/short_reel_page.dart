@@ -1,6 +1,5 @@
-import 'dart:ui';
-
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
@@ -20,7 +19,8 @@ class ShortReelPage extends StatefulWidget {
     super.key,
     required this.drop,
     required this.preferences,
-    required this.parallaxOffset,
+    required this.pageListenable,
+    required this.pageIndex,
     required this.isBookmarked,
     required this.onToggleBookmark,
     required this.onToggleReaction,
@@ -31,7 +31,8 @@ class ShortReelPage extends StatefulWidget {
 
   final DropItem drop;
   final UserPreferences preferences;
-  final double parallaxOffset;
+  final ValueListenable<double> pageListenable;
+  final int pageIndex;
   final bool isBookmarked;
   final VoidCallback onToggleBookmark;
   final Future<void> Function(String emoji) onToggleReaction;
@@ -103,11 +104,40 @@ class _ShortReelPageState extends State<ShortReelPage> {
 
     final visibleReactions = drop.reactions;
 
+    final heroMedia = showImage
+        ? CachedNetworkImage(
+            imageUrl: primaryImageUrl,
+            fit: BoxFit.cover,
+            fadeInDuration: const Duration(milliseconds: 160),
+            placeholder: (_, __) => Shimmer.fromColors(
+              baseColor: palette.elevated,
+              highlightColor: palette.surface,
+              child: const ColoredBox(color: Colors.white),
+            ),
+            errorWidget: (_, __, ___) => primaryImageUrl != fallbackCoverUrl
+                ? CachedNetworkImage(
+                    imageUrl: fallbackCoverUrl,
+                    fit: BoxFit.cover,
+                    errorWidget: (_, __, ___) => _EditorialHeroArt(
+                      colors: _heroGradientColors(drop.source),
+                      drop: drop,
+                    ),
+                  )
+                : _EditorialHeroArt(
+                    colors: _heroGradientColors(drop.source),
+                    drop: drop,
+                  ),
+          )
+        : _EditorialHeroArt(
+            colors: _heroGradientColors(drop.source),
+            drop: drop,
+          );
+
     return ColoredBox(
       color: palette.background,
       child: Column(
         children: [
-          // 1. FULL-BLEED EDGE-TO-EDGE PARALLAX HERO MEDIA
+          // 1. FULL-BLEED EDGE-TO-EDGE PARALLAX HERO MEDIA (isolated GPU Transform, zero card rebuilds)
           SizedBox(
             height: heroHeight,
             width: double.infinity,
@@ -115,37 +145,21 @@ class _ShortReelPageState extends State<ShortReelPage> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Transform.translate(
-                    offset: Offset(0, widget.parallaxOffset * 28),
-                    child: Transform.scale(
-                      scale: 1.04 + widget.parallaxOffset.abs() * 0.05,
-                      child: showImage
-                          ? CachedNetworkImage(
-                              imageUrl: primaryImageUrl,
-                              fit: BoxFit.cover,
-                              placeholder: (_, __) => Shimmer.fromColors(
-                                baseColor: palette.elevated,
-                                highlightColor: palette.surface,
-                                child: const ColoredBox(color: Colors.white),
-                              ),
-                              errorWidget: (_, __, ___) => primaryImageUrl != fallbackCoverUrl
-                                  ? CachedNetworkImage(
-                                      imageUrl: fallbackCoverUrl,
-                                      fit: BoxFit.cover,
-                                      errorWidget: (_, __, ___) => _EditorialHeroArt(
-                                        colors: _heroGradientColors(drop.source),
-                                        drop: drop,
-                                      ),
-                                    )
-                                  : _EditorialHeroArt(
-                                      colors: _heroGradientColors(drop.source),
-                                      drop: drop,
-                                    ),
-                            )
-                          : _EditorialHeroArt(
-                              colors: _heroGradientColors(drop.source),
-                              drop: drop,
-                            ),
+                  RepaintBoundary(
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: widget.pageListenable,
+                      child: heroMedia,
+                      builder: (context, currentPage, child) {
+                        final delta =
+                            (widget.pageIndex - currentPage).clamp(-1.0, 1.0);
+                        return Transform.translate(
+                          offset: Offset(0, delta * 26),
+                          child: Transform.scale(
+                            scale: 1.04 + delta.abs() * 0.04,
+                            child: child,
+                          ),
+                        );
+                      },
                     ),
                   ),
 
@@ -208,11 +222,10 @@ class _ShortReelPageState extends State<ShortReelPage> {
             ),
           ),
 
-          // 2. CRISP FULL-PAGE EDITORIAL READING BODY
+          // 2. CRISP FULL-PAGE EDITORIAL READING BODY (zero nested scroll view so vertical PageView swipes never stall)
           Expanded(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -223,6 +236,8 @@ class _ShortReelPageState extends State<ShortReelPage> {
                       color: Colors.transparent,
                       child: Text(
                         drop.title,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                         style: AppFonts.display(
                           size: _headlineSize,
                           weight: FontWeight.w700,
@@ -234,28 +249,32 @@ class _ShortReelPageState extends State<ShortReelPage> {
                     ),
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
 
-                  // Clean editorial paragraph summary (no bullet points)
+                  // Clean editorial paragraph summary (flexes cleanly within card height without scroll trapping)
                   if (drop.cleanBullets.isNotEmpty)
-                    Text(
-                      drop.cleanBullets.take(3).join(' '),
-                      style: AppFonts.body(
-                        size: _bodySize,
-                        height: 1.62,
-                        color: palette.textSecondary,
+                    Flexible(
+                      child: Text(
+                        drop.cleanBullets.take(3).join(' '),
+                        maxLines: 8,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppFonts.body(
+                          size: _bodySize,
+                          height: 1.58,
+                          color: palette.textSecondary,
+                        ),
                       ),
                     ),
                   const SizedBox(height: 10),
 
                   if (drop.squadNote != null &&
                       drop.squadNote!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 13,
-                        vertical: 10,
+                        vertical: 9,
                       ),
                       decoration: BoxDecoration(
                         color: palette.surface,
@@ -264,6 +283,8 @@ class _ShortReelPageState extends State<ShortReelPage> {
                       ),
                       child: Text(
                         '"${drop.squadNote!}"',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: AppFonts.body(
                           size: 12.5,
                           fontStyle: FontStyle.italic,
@@ -274,7 +295,7 @@ class _ShortReelPageState extends State<ShortReelPage> {
                   ],
 
                   if (drop.tags.isNotEmpty) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
@@ -430,20 +451,15 @@ class _GlassCircleButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: ClipOval(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.38),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-            ),
-            child: Icon(icon, size: 15, color: iconColor),
-          ),
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.58),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
         ),
+        child: Icon(icon, size: 15, color: iconColor),
       ),
     );
   }
@@ -456,26 +472,20 @@ class _GlassPillBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.44),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-          ),
-          child: Text(
-            text,
-            style: AppFonts.label(
-              size: 10.5,
-              weight: FontWeight.w600,
-              color: Colors.white,
-              letterSpacing: 0.3,
-            ),
-          ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.58),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+      ),
+      child: Text(
+        text,
+        style: AppFonts.label(
+          size: 10.5,
+          weight: FontWeight.w600,
+          color: Colors.white,
+          letterSpacing: 0.3,
         ),
       ),
     );

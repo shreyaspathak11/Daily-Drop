@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -82,7 +82,7 @@ function buildEditorialParagraph(bullets: string[]): string {
     .join(" ");
 }
 
-export function ShortsNewsCard({
+export const ShortsNewsCard = memo(function ShortsNewsCard({
   drop,
   onToggleReaction,
   onListenStory,
@@ -184,7 +184,7 @@ export function ShortsNewsCard({
             <img
               src={resolvedImageUrl}
               alt={drop.title}
-              loading={preferences.imageQuality === "standard" ? "lazy" : "eager"}
+              loading="eager"
               decoding="async"
               onError={() => {
                 if (hasPrimaryImage) {
@@ -246,17 +246,17 @@ export function ShortsNewsCard({
             </Link>
           )}
 
-          {/* Bottom Hero Overlay Row: Source · Time pill on left, Audio/Save/Share glass icons on right */}
+          {/* Bottom Hero Overlay Row: Source · Time pill on left, Audio/Save/Share crisp translucent icons on right */}
           <div className="absolute inset-x-0 bottom-3 z-20 flex items-center justify-between gap-2 px-4">
             {drop.submitter ? (
-              <span className="inline-flex max-w-[60%] items-center gap-1.5 rounded-full border border-white/20 bg-black/45 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+              <span className="inline-flex max-w-[60%] items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-1 text-[11px] font-semibold text-white">
                 <User className="h-3 w-3 shrink-0" />
                 <span className="truncate">{drop.submitter.display_name}</span>
                 <span className="opacity-65">·</span>
                 <span className="shrink-0 opacity-85">{relativeTime}</span>
               </span>
             ) : (
-              <span className="inline-flex max-w-[62%] items-center gap-1.5 rounded-full border border-white/20 bg-black/45 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+              <span className="inline-flex max-w-[62%] items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-1 text-[11px] font-semibold text-white">
                 <span className="truncate">
                   {getSourceDisplayName(drop.source)}
                 </span>
@@ -271,7 +271,7 @@ export function ShortsNewsCard({
                 onClick={() => onListenStory(drop.id)}
                 title="Listen to this story"
                 aria-label="Listen to this story"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65 active:scale-95"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white transition hover:bg-black/75 active:scale-95"
               >
                 <Volume2 className="h-3.5 w-3.5" />
               </button>
@@ -280,7 +280,7 @@ export function ShortsNewsCard({
                 onClick={handleToggleBookmark}
                 title={bookmarked ? "Saved" : "Save"}
                 aria-label="Bookmark story"
-                className={`flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-md transition hover:bg-black/65 active:scale-95 ${
+                className={`flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/60 transition hover:bg-black/75 active:scale-95 ${
                   bookmarked ? "text-amber-300" : "text-white"
                 }`}
               >
@@ -293,7 +293,7 @@ export function ShortsNewsCard({
                 onClick={handleShare}
                 title="Share"
                 aria-label="Share story"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65 active:scale-95"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white transition hover:bg-black/75 active:scale-95"
               >
                 <Share2 className="h-3.5 w-3.5" />
               </button>
@@ -301,11 +301,11 @@ export function ShortsNewsCard({
           </div>
         </div>
 
-        {/* 2. CLEAN EDITORIAL PARAGRAPH & UNIFIED FOOTER */}
+        {/* 2. CLEAN EDITORIAL PARAGRAPH & UNIFIED FOOTER (no nested vertical scroll to trap swipes) */}
         <div className="flex min-h-0 flex-1 flex-col justify-between px-4 pb-3.5 pt-4">
-          <div className="min-h-0 flex-1 overflow-y-auto pr-0.5 no-scrollbar">
+          <div className="min-h-0 flex-1 overflow-hidden pr-0.5">
             <h2
-              className={`font-bold tracking-[-0.015em] ${headlineSizeClass} ${
+              className={`line-clamp-3 font-bold tracking-[-0.015em] ${headlineSizeClass} ${
                 isLight ? "text-slate-900" : "text-white"
               }`}
             >
@@ -314,7 +314,7 @@ export function ShortsNewsCard({
 
             {summaryParagraph && (
               <p
-                className={`mt-3 font-normal ${bodySizeClass} ${
+                className={`mt-3 line-clamp-[7] font-normal ${bodySizeClass} ${
                   isLight ? "text-slate-600" : "text-slate-300"
                 }`}
               >
@@ -385,4 +385,4 @@ export function ShortsNewsCard({
       </article>
     </div>
   );
-}
+});
