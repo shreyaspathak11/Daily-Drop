@@ -124,8 +124,8 @@ class ShortsTopOverlayBar extends StatelessWidget {
                                 ],
                               ),
                               child: Icon(
-                                LucideIcons.droplets,
-                                size: SizeConfig.r(18),
+                                LucideIcons.gamepad2,
+                                size: SizeConfig.r(19),
                                 color: const Color(0xFF0F172A),
                               ),
                             ),

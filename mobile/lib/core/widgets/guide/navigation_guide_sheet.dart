@@ -35,10 +35,10 @@ const List<_GuideItem> _guideItems = [
         'Swipe up/down for 60-second AI & tech drops. Tap 🔊 to listen, 🔖 to save offline, 👍 💡 ⚡ 👎 to tune your feed, 💬 for Squad Chat, and Read ↗ for the original article.',
   ),
   _GuideItem(
-    icon: LucideIcons.droplets,
+    icon: LucideIcons.gamepad2,
     title: 'Catch the Drop (Daily Game)',
     description:
-        'Tap the cyan droplet icon at the top-left to play today\'s 60-second Fact vs. Myth arcade (+5 XP/day, +1 XP perfect bonus), compete in the Top 10 leaderboard, and rank up from Dewdrop → Rainmaker → Hailstorm → Cloudburst → Hurricane.',
+        'Tap the arcade gamepad icon at the top-left to play today\'s 60-second Fact vs. Myth arcade (+5 XP/day, +1 XP perfect bonus), compete in the Top 10 leaderboard, and rank up from Dewdrop → Rainmaker → Hailstorm → Cloudburst → Hurricane.',
   ),
   _GuideItem(
     icon: LucideIcons.bookmark,

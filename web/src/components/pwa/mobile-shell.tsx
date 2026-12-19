@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
   Bookmark,
-  Droplets,
+  Gamepad2,
   Headphones,
   Newspaper,
   Plus,
@@ -139,7 +139,7 @@ export function MobileShell({
                 title="Catch the Drop — Daily Game"
                 className="relative flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-sky-500 via-cyan-400 to-emerald-400 text-slate-950 shadow-[0_4px_14px_rgba(14,165,233,0.38)] ring-1 ring-white/35 transition hover:brightness-110 active:scale-95"
               >
-                <Droplets className="h-[18px] w-[18px] stroke-[2.4]" />
+                <Gamepad2 className="h-[19px] w-[19px] stroke-[2.3]" />
                 {gameStreak > 0 && (
                   <span className="absolute -bottom-1 -right-1.5 rounded-full border border-orange-400/80 bg-slate-950 px-1 py-[1px] text-[8.5px] font-extrabold leading-none text-orange-200 shadow">
                     🔥{gameStreak}

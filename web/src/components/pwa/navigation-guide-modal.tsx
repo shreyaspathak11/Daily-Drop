@@ -5,7 +5,7 @@ import {
   Activity,
   Bookmark,
   Compass,
-  Droplets,
+  Gamepad2,
   PlusCircle,
   ShieldCheck,
   Smartphone,
@@ -27,10 +27,10 @@ const GUIDE_SECTIONS = [
       "Swipe up/down for 60-second AI & tech stories. Tap 🔊 to listen, 🔖 to save offline, 👍 💡 ⚡ 👎 to tune your feed, 💬 for Squad Chat, and Read ↗ for the original source.",
   },
   {
-    icon: Droplets,
+    icon: Gamepad2,
     title: "Catch the Drop (Daily Game)",
     detail:
-      "Tap the cyan droplet icon at the top-left to play today's 60-second Fact vs. Myth game (+5 XP/day, +1 XP perfect bonus), build your streak, compete in the Top 10 leaderboard, and rank up from Dewdrop → Rainmaker → Hailstorm → Cloudburst → Hurricane.",
+      "Tap the arcade gamepad icon at the top-left to play today's 60-second Fact vs. Myth game (+5 XP/day, +1 XP perfect bonus), build your streak, compete in the Top 10 leaderboard, and rank up from Dewdrop → Rainmaker → Hailstorm → Cloudburst → Hurricane.",
   },
   {
     icon: Bookmark,
