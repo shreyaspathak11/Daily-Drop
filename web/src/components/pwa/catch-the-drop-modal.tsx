@@ -1,17 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
-  ArrowRight,
   BookOpen,
   Check,
   Flame,
   HelpCircle,
   Loader2,
   Share2,
+  Sparkles,
   Timer,
+  TrendingDown,
+  TrendingUp,
   Trophy,
   Volume2,
   VolumeX,
@@ -19,6 +20,12 @@ import {
   X,
 } from "lucide-react";
 
+import {
+  getStormIdentitySentence,
+  StormAvatar,
+  StormEvolutionOverlay,
+} from "@/components/pwa/storm-avatar";
+import { StoryWheel, type StoryWheelItem } from "@/components/pwa/story-wheel";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import {
   useDailyGameQuery,
@@ -29,6 +36,7 @@ import {
   CatchTheDropCanvasEngine,
   type DropActionOutcome,
 } from "@/lib/game/catch-the-drop-engine";
+import { CatchTheDropHaptics } from "@/lib/game/catch-the-drop-haptics";
 import {
   buildShareScorecard,
   calculateNetXpAndPenalty,
@@ -38,6 +46,7 @@ import {
   getPlayerRank,
   getTodayIstEditionDate,
   type DailyGameStats,
+  type DropRankTier,
   type GameRound,
   type LeaderboardEntry,
 } from "@/lib/game-ranks";
@@ -52,21 +61,52 @@ const LOCAL_HISTORY_KEY = "dd_catch_drop_history_v2";
 const LOCAL_PROGRESS_KEY = "dd_catch_drop_progress_v2";
 const TUTORIAL_SEEN_KEY = "dd_game_tutorial_seen_v1";
 const SOUND_MUTED_KEY = "dd_game_sound_muted_v1";
+const PREV_LEADERBOARD_RANK_KEY = "dd_game_prev_rank_v1";
 const FEEDBACK_AUTO_ADVANCE_MS = 900;
 
-function getStormJourneyLine(rankId: string): string {
-  switch (rankId) {
-    case "rainmaker":
-      return "Your clouds are gathering — play daily to grow into a 🌀 Hurricane.";
-    case "hailstorm":
-      return "Serious storm momentum — keep playing daily to reach 🌀 Hurricane!";
-    case "cloudburst":
-      return "Almost apex power — one final daily surge unlocks 🌀 Hurricane!";
-    case "hurricane":
-      return "Apex storm unlocked — you rose all the way from 💧 Dewdrop to 🌀 Hurricane!";
-    default:
-      return "Every 🌀 Hurricane starts as a single 💧 Dewdrop — play daily to grow your storm.";
+function readSavedLeaderboardRank(): number | null {
+  try {
+    const raw = window.localStorage.getItem(PREV_LEADERBOARD_RANK_KEY);
+    if (!raw) return null;
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  } catch {
+    return null;
   }
+}
+
+function saveLeaderboardRank(rank: number): void {
+  try {
+    window.localStorage.setItem(PREV_LEADERBOARD_RANK_KEY, String(rank));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function getGlassCompletionMessage(score: number, total: number): {
+  title: string;
+  body: string;
+  tone: "full" | "half" | "low";
+} {
+  if (total > 0 && score >= total) {
+    return {
+      title: "Glass Full & Overflowing! ✨",
+      body: "You gathered all the important headlines today — nothing slipped past you!",
+      tone: "full",
+    };
+  }
+  if (score >= Math.max(2, Math.ceil(total * 0.35))) {
+    return {
+      title: "Half Water, Half Air — Never Empty 🌤️",
+      body: "No worries! Your glass is filled with half water and half air, not empty. See you tomorrow — stay updated and spin through the drops you missed!",
+      tone: "half",
+    };
+  }
+  return {
+    title: "Every Ocean Starts With One Drop 🌊",
+    body: "No worries — spin the Story Wheel below to catch up on today's real headlines. Tomorrow is your comeback!",
+    tone: "low",
+  };
 }
 
 function durationForRound(index: number): number {
@@ -266,6 +306,17 @@ export function CatchTheDropModal({
     tone: "catch" | "burst" | "wrong";
   } | null>(null);
   const [earnedXp, setEarnedXp] = useState(0);
+  const [displayedXp, setDisplayedXp] = useState(0);
+  const [xpRollTarget, setXpRollTarget] = useState<{ from: number; to: number } | null>(null);
+  const [evolutionBanner, setEvolutionBanner] = useState<{
+    from: DropRankTier;
+    to: DropRankTier;
+    newXp: number;
+  } | null>(null);
+  const [leaderboardDelta, setLeaderboardDelta] = useState<{
+    delta: number;
+    isNew: boolean;
+  } | null>(null);
   const [copiedShare, setCopiedShare] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [soundMuted, setSoundMuted] = useState<boolean>(() => {
@@ -304,8 +355,62 @@ export function CatchTheDropModal({
     roundIdx,
     results,
     phase,
+    totalXp: stats.totalXp,
   });
-  stateRef.current = { editionDate, rounds, roundIdx, results, phase };
+  stateRef.current = {
+    editionDate,
+    rounds,
+    roundIdx,
+    results,
+    phase,
+    totalXp: stats.totalXp,
+  };
+
+  // Smooth XP roll-up counter when completing a game
+  useEffect(() => {
+    if (!xpRollTarget) {
+      setDisplayedXp(stats.totalXp);
+      return;
+    }
+    const { from, to } = xpRollTarget;
+    if (from === to) {
+      setDisplayedXp(to);
+      return;
+    }
+    const startTs = performance.now();
+    const duration = 850;
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - startTs) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplayedXp(Math.round(from + (to - from) * eased));
+      if (t < 1) {
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [xpRollTarget, stats.totalXp]);
+
+  const computeLeaderboardMovement = useCallback((entries: LeaderboardEntry[]) => {
+    const myIdx = entries.findIndex((e) => e.is_me);
+    if (myIdx < 0) {
+      setLeaderboardDelta(null);
+      return;
+    }
+    const currentRank = myIdx + 1;
+    const prevRank = readSavedLeaderboardRank();
+    saveLeaderboardRank(currentRank);
+    if (prevRank === null) {
+      setLeaderboardDelta({ delta: 0, isNew: true });
+      return;
+    }
+    const delta = prevRank - currentRank;
+    setLeaderboardDelta({ delta, isNew: false });
+    if (delta > 0) {
+      CatchTheDropHaptics.rankClimb();
+    }
+  }, []);
 
   const loading = gamePending && rounds.length === 0;
 
@@ -313,18 +418,23 @@ export function CatchTheDropModal({
     async (finalResults: boolean[]) => {
       const currentRounds = stateRef.current.rounds;
       const currentDate = stateRef.current.editionDate;
+      const preRunXp = stateRef.current.totalXp;
+      const preRank = getPlayerRank(preRunXp).current;
       const score = finalResults.filter(Boolean).length;
       const totalRounds = currentRounds.length || finalResults.length || 6;
+      const isFullGlass = totalRounds > 0 && score >= totalRounds;
       const xp = calculateRunXp(score, totalRounds);
       saveSameDayProgress(null);
       setEarnedXp(xp);
       setSummaryTab("victory");
       setPhase("summary");
       audioRef.current?.stopMusic();
-      audioRef.current?.playVictory(score >= totalRounds && totalRounds > 0);
+      audioRef.current?.playVictory(isFullGlass);
+      CatchTheDropHaptics.victory(isFullGlass);
       engineRef.current?.setIdleMode(
-        Math.max(0.42, 0.42 + (score / totalRounds) * 0.5)
+        isFullGlass ? 0.96 : Math.max(0.32, 0.24 + (score / totalRounds) * 0.64)
       );
+      engineRef.current?.setFullGlassOverflow(isFullGlass);
 
       const localUpdated = saveLocalScore({
         editionDate: currentDate,
@@ -333,6 +443,8 @@ export function CatchTheDropModal({
         results: finalResults,
       });
       setStats(localUpdated);
+
+      let finalTotalXp = localUpdated.totalXp;
 
       try {
         const saved = await submitGameScore({
@@ -343,15 +455,29 @@ export function CatchTheDropModal({
         });
         if (saved.saved && saved.stats) {
           setStats(saved.stats);
+          finalTotalXp = saved.stats.totalXp;
         }
         if (Array.isArray(saved.leaderboard)) {
           setLeaderboard(saved.leaderboard);
+          computeLeaderboardMovement(saved.leaderboard);
         }
       } catch {
         // Local stats already updated
       }
+
+      setXpRollTarget({ from: preRunXp, to: finalTotalXp });
+      const postRank = getPlayerRank(finalTotalXp).current;
+      if (postRank.minXp > preRank.minXp) {
+        setEvolutionBanner({
+          from: preRank,
+          to: postRank,
+          newXp: finalTotalXp,
+        });
+        audioRef.current?.playEvolution();
+        CatchTheDropHaptics.evolve();
+      }
     },
-    [submitGameScore]
+    [submitGameScore, computeLeaderboardMovement]
   );
 
   const handleEngineOutcome = useCallback(
@@ -370,10 +496,13 @@ export function CatchTheDropModal({
 
       if (outcome === "caught") {
         audioRef.current?.playCatch(correct);
+        CatchTheDropHaptics.catchDrop(correct);
       } else if (outcome === "burst") {
         audioRef.current?.playBurst(correct);
+        CatchTheDropHaptics.burstDrop(correct);
       } else {
         audioRef.current?.playMiss();
+        CatchTheDropHaptics.miss();
       }
 
       const updatedResults = [...snap.results, correct];
@@ -461,6 +590,7 @@ export function CatchTheDropModal({
 
     const engine = new CatchTheDropCanvasEngine(canvas, {
       onRoundResolved: (outcome) => handleEngineOutcomeRef.current(outcome),
+      onDropGrab: () => CatchTheDropHaptics.grab(),
       onDropMove: (pos) => {
         const pill = pillRef.current;
         if (!pill) return;
@@ -524,10 +654,13 @@ export function CatchTheDropModal({
       saveSameDayProgress(null);
       setResults(merged.todayResults);
       setEarnedXp(calculateRunXp(merged.todayScore ?? 0, total));
+      setXpRollTarget(null);
       setSummaryTab("victory");
       setPhase("summary");
       const sc = merged.todayResults.filter(Boolean).length;
-      engineRef.current?.setIdleMode(0.42 + (sc / total) * 0.5);
+      const isFull = total > 0 && sc >= total;
+      engineRef.current?.setIdleMode(isFull ? 0.96 : 0.34 + (sc / total) * 0.56);
+      engineRef.current?.setFullGlassOverflow(isFull);
       return;
     }
 
@@ -566,13 +699,16 @@ export function CatchTheDropModal({
     setRoundIdx(nextIdx);
     setResults(nextResults);
     setFeedbackBanner(null);
+    setEvolutionBanner(null);
+    setXpRollTarget(null);
     setPhase("playing");
     setShowTutorial(!tutorialAlreadySeen);
 
     const total = rounds.length || 6;
     const correctSoFar = nextResults.filter(Boolean).length;
     audioRef.current?.unlock();
-    engineRef.current?.setFillRatio(0.2 + (correctSoFar / total) * 0.68);
+    engineRef.current?.setFullGlassOverflow(false);
+    engineRef.current?.setFillRatio(0.2 + (correctSoFar / total) * 0.72);
     engineRef.current?.setPaused(!tutorialAlreadySeen);
     engineRef.current?.spawnDrop(durationForRound(nextIdx));
     if (tutorialAlreadySeen) {
@@ -614,10 +750,30 @@ export function CatchTheDropModal({
 
   const rankInfo = getPlayerRank(stats.totalXp);
   const currentRound = rounds[roundIdx] ?? null;
+  const totalCount = rounds.length || results.length || 6;
   const correctSoFar = results.filter(Boolean).length;
+  const missedCount = Math.max(0, results.length - correctSoFar);
+  const glassFillPct =
+    totalCount > 0 ? Math.min(100, Math.round((correctSoFar / totalCount) * 100)) : 0;
   const canResumeToday =
     phase === "intro" && results.length > 0 && roundIdx < rounds.length;
-  const realRounds = rounds.filter((r) => r.is_real);
+
+  const storyWheelItems: StoryWheelItem[] = useMemo(() => {
+    return rounds
+      .map((round, idx) => ({
+        round,
+        wasMissed: idx < results.length ? !results[idx] : false,
+      }))
+      .filter((item) => item.round.is_real);
+  }, [rounds, results]);
+
+  const glassCopy = getGlassCompletionMessage(correctSoFar, totalCount);
+  const stormIdentitySentence = getStormIdentitySentence({
+    current: rankInfo.current,
+    next: rankInfo.next,
+    totalXp: stats.totalXp,
+    xpToNext: rankInfo.xpToNext,
+  });
 
   const handleShareScore = async () => {
     const text = buildShareScorecard({
@@ -699,14 +855,16 @@ export function CatchTheDropModal({
           const entryRank = getPlayerRank(entry.total_xp).current;
           const medal =
             idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+          const showMoveBadge = entry.is_me && leaderboardDelta;
           return (
             <div
               key={entry.user_id}
-              className={`flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 ${
+              style={{ animationDelay: `${Math.min(idx * 45, 360)}ms` }}
+              className={`animate-dd-rank-row flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 transition-all ${
                 entry.is_me
                   ? isLight
-                    ? "border-sky-400/70 bg-sky-50"
-                    : "border-cyan-400/50 bg-cyan-500/15"
+                    ? "border-sky-400/80 bg-sky-50 shadow-[0_4px_14px_rgba(14,165,233,0.16)]"
+                    : "border-cyan-400/55 bg-cyan-500/15 shadow-[0_4px_18px_rgba(34,211,238,0.16)]"
                   : isLight
                   ? "border-slate-200/80 bg-white/80"
                   : "border-white/10 bg-white/[0.04]"
@@ -720,12 +878,20 @@ export function CatchTheDropModal({
                 >
                   {medal}
                 </span>
+                <StormAvatar
+                  rankId={entryRank.id}
+                  size={34}
+                  animate={Boolean(entry.is_me)}
+                  showAura={Boolean(entry.is_me)}
+                />
                 <div className="min-w-0">
-                  <p className={`truncate text-xs font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                    {entry.display_name}
+                  <div className="flex flex-wrap items-center gap-1">
+                    <p className={`truncate text-xs font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+                      {entry.display_name}
+                    </p>
                     {entry.is_me && (
                       <span
-                        className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[9px] ${
+                        className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
                           isLight
                             ? "bg-sky-100 text-sky-700"
                             : "bg-cyan-400/20 text-cyan-200"
@@ -734,9 +900,27 @@ export function CatchTheDropModal({
                         You
                       </span>
                     )}
-                  </p>
+                    {showMoveBadge && leaderboardDelta.delta > 0 && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-400">
+                        <TrendingUp className="h-2.5 w-2.5" />
+                        +{leaderboardDelta.delta}
+                      </span>
+                    )}
+                    {showMoveBadge && leaderboardDelta.delta < 0 && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-rose-400">
+                        <TrendingDown className="h-2.5 w-2.5" />
+                        {leaderboardDelta.delta}
+                      </span>
+                    )}
+                    {showMoveBadge && leaderboardDelta.isNew && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-400/25 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-300">
+                        <Sparkles className="h-2.5 w-2.5" />
+                        NEW
+                      </span>
+                    )}
+                  </div>
                   <p className={`text-[10.5px] ${subtleTextClass}`}>
-                    {entryRank.emoji} {entryRank.name} · 🔥 {entry.streak}d
+                    {entryRank.name} · 🔥 {entry.streak}d
                   </p>
                 </div>
               </div>
@@ -867,11 +1051,17 @@ export function CatchTheDropModal({
             </div>
 
             <span
-              className={`truncate text-xs font-bold ${
+              className={`inline-flex items-center gap-1.5 truncate text-xs font-bold ${
                 isLight ? "text-slate-800" : "text-slate-100"
               }`}
             >
-              {rankInfo.current.emoji} {rankInfo.current.name}
+              <StormAvatar
+                rankId={rankInfo.current.id}
+                size={22}
+                animate={false}
+                showAura={false}
+              />
+              <span>{rankInfo.current.name}</span>
             </span>
           </div>
 
@@ -910,6 +1100,23 @@ export function CatchTheDropModal({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {/* 4b. LIVE RISING GLASS LEVEL PILL DURING PLAY */}
+        {(phase === "playing" || phase === "feedback") && (
+          <div className="pointer-events-none relative z-20 mt-2 flex justify-center">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold backdrop-blur-md transition-all ${
+                glassFillPct === 100
+                  ? "border-amber-300/60 bg-amber-400/20 text-amber-200"
+                  : isLight
+                  ? "border-sky-200 bg-white/75 text-sky-800"
+                  : "border-white/15 bg-white/10 text-cyan-200"
+              }`}
+            >
+              💧 Glass {glassFillPct}% {glassFillPct === 100 ? "Full!" : ""}
+            </span>
+          </div>
+        )}
 
         {/* 5. OVERLAYS ABOVE THE PERMANENTLY FIXED BOTTOM CRYSTAL GLASS */}
         {loading ? (
@@ -986,21 +1193,19 @@ export function CatchTheDropModal({
             ) : (
               <>
                 <div className={`rounded-[26px] border p-5 text-center backdrop-blur-xl ${cardSurfaceClass}`}>
-                  {/* Player Storm Identity Pill: Dewdrop -> Hurricane */}
-                  <div className="mb-2.5 flex items-center justify-center">
+                  {/* Animated Living 3D Storm Mascot Avatar */}
+                  <div className="mb-3 flex flex-col items-center">
+                    <StormAvatar rankId={rankInfo.current.id} size={86} animate showAura />
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold tracking-tight ${
+                      className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-[10.5px] font-extrabold tracking-tight ${
                         isLight
                           ? "border-sky-200 bg-sky-50 text-sky-800"
                           : "border-cyan-400/35 bg-cyan-500/15 text-cyan-200"
                       }`}
                     >
-                      <span>
-                        {rankInfo.current.emoji} You&apos;re a{" "}
-                        {rankInfo.current.name}
-                      </span>
-                      {rankInfo.current.id !== "hurricane" && (
-                        <span className={subtleTextClass}>→ 🌀 Hurricane</span>
+                      <span>{rankInfo.current.name} · {stats.totalXp} XP</span>
+                      {rankInfo.next && (
+                        <span className={subtleTextClass}>→ {rankInfo.next.name}</span>
                       )}
                     </span>
                   </div>
@@ -1008,8 +1213,8 @@ export function CatchTheDropModal({
                   <h2 className="text-xl font-extrabold tracking-tight">
                     Catch the Drop
                   </h2>
-                  <p className={`mt-1 text-[11.5px] font-medium leading-relaxed ${mutedTextClass}`}>
-                    {getStormJourneyLine(rankInfo.current.id)}
+                  <p className={`mt-1.5 text-[12px] font-semibold leading-relaxed ${isLight ? "text-slate-700" : "text-slate-200"}`}>
+                    {stormIdentitySentence}
                   </p>
                   <p className={`mt-2 text-xs leading-relaxed ${mutedTextClass}`}>
                     <strong>Pull Down ↓</strong> into the glass for{" "}
@@ -1174,121 +1379,160 @@ export function CatchTheDropModal({
             </div>
 
             {summaryTab === "victory" ? (
-              <div className={`rounded-[26px] border p-5 text-center backdrop-blur-2xl ${cardSurfaceClass}`}>
-                <div className="flex items-center justify-center gap-2">
-                  {results.map((ok, i) => (
-                    <TeardropGlyph
-                      key={i}
-                      state={ok ? "filled" : "missed"}
-                      size={20}
-                    />
-                  ))}
-                </div>
-
-                <p className="mt-2 text-2xl font-black tracking-tight">
-                  {correctSoFar}/{rounds.length || results.length}
-                </p>
-                <p className={`mt-1 text-xs font-semibold ${isLight ? "text-sky-700" : "text-cyan-200"}`}>
-                  +{earnedXp} XP earned{" "}
-                  {earnedXp > 5 ? "(+5 daily · +1 perfect)" : "(+5 daily)"}
-                </p>
-
-                <div className="mt-4">
-                  <div className={`relative h-2 w-full rounded-full ${isLight ? "bg-slate-200" : "bg-white/15"}`}>
-                    <div
-                      className="relative h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.7)] transition-all duration-700"
-                      style={{ width: `${rankInfo.overallProgressPct}%` }}
-                    >
-                      <span
-                        className={`absolute -right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full ${
-                          isLight
-                            ? "border-2 border-sky-600 bg-white shadow"
-                            : "bg-white shadow-[0_0_10px_#fff]"
-                        }`}
-                      />
+              <div className="space-y-3">
+                <div className={`rounded-[26px] border p-5 text-center backdrop-blur-2xl ${cardSurfaceClass}`}>
+                  {/* Animated Mascot + Floating +XP Roll-Up */}
+                  <div className="mb-3 flex flex-col items-center">
+                    <StormAvatar rankId={rankInfo.current.id} size={82} animate showAura />
+                    <div className="animate-dd-xp-pop mt-2 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 px-3 py-0.5 text-[11px] font-black text-slate-950 shadow-md">
+                      <Sparkles className="h-3 w-3" />
+                      <span>
+                        +{earnedXp} XP{" "}
+                        {earnedXp > 5 ? "· Perfect Bonus!" : "· Daily Complete"}
+                      </span>
                     </div>
                   </div>
-                  <div className={`mt-2 grid grid-cols-5 gap-1 text-[9px] font-semibold ${subtleTextClass}`}>
-                    {DROP_RANK_TIERS.map((tier) => {
-                      const isCurrent = tier.id === rankInfo.current.id;
-                      const isApex = tier.id === "hurricane";
-                      return (
-                        <div
-                          key={tier.id}
-                          className={`flex flex-col items-center leading-tight ${
-                            isCurrent
-                              ? isLight
-                                ? "font-extrabold text-slate-900"
-                                : "font-extrabold text-white"
-                              : isApex
-                              ? isLight
-                                ? "text-indigo-600"
-                                : "text-indigo-300"
-                              : ""
-                          }`}
-                        >
-                          <span className="text-xs">{tier.emoji}</span>
-                          <span className="mt-0.5 truncate">{tier.name}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <p className={`mt-2 text-[11px] font-medium ${mutedTextClass}`}>
-                    {rankInfo.current.id === "hurricane"
-                      ? "🌀 Apex Hurricane — keep playing daily to defend your throne!"
-                      : `${rankInfo.current.emoji} ${rankInfo.current.name} (${stats.totalXp} XP) · Play daily to grow toward 🌀 Hurricane!`}
+
+                  {/* Poetic Glass Fill Message */}
+                  <p
+                    className={`text-sm font-black tracking-tight ${
+                      glassCopy.tone === "full"
+                        ? isLight
+                          ? "text-amber-600"
+                          : "text-amber-300"
+                        : isLight
+                        ? "text-sky-800"
+                        : "text-cyan-200"
+                    }`}
+                  >
+                    {glassCopy.title}
                   </p>
+                  <p className={`mt-1 text-[11.5px] leading-relaxed ${mutedTextClass}`}>
+                    {glassCopy.body}
+                  </p>
+
+                  <div className="mt-3 flex items-center justify-center gap-2">
+                    {results.map((ok, i) => (
+                      <TeardropGlyph
+                        key={i}
+                        state={ok ? "filled" : "missed"}
+                        size={19}
+                      />
+                    ))}
+                  </div>
+
+                  <p className="mt-1.5 font-mono text-xl font-black tracking-tight">
+                    {correctSoFar}/{totalCount} Drops · {displayedXp} XP
+                  </p>
+
+                  <div className="mt-3.5">
+                    <div className={`relative h-2 w-full rounded-full ${isLight ? "bg-slate-200" : "bg-white/15"}`}>
+                      <div
+                        className="relative h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.7)] transition-all duration-700"
+                        style={{ width: `${rankInfo.overallProgressPct}%` }}
+                      >
+                        <span
+                          className={`absolute -right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full ${
+                            isLight
+                              ? "border-2 border-sky-600 bg-white shadow"
+                              : "bg-white shadow-[0_0_10px_#fff]"
+                          }`}
+                        />
+                      </div>
+                    </div>
+                    <div className={`mt-2 grid grid-cols-5 gap-1 text-[9px] font-semibold ${subtleTextClass}`}>
+                      {DROP_RANK_TIERS.map((tier) => {
+                        const isCurrent = tier.id === rankInfo.current.id;
+                        const isApex = tier.id === "hurricane";
+                        return (
+                          <div
+                            key={tier.id}
+                            className={`flex flex-col items-center leading-tight ${
+                              isCurrent
+                                ? isLight
+                                  ? "font-extrabold text-slate-900"
+                                  : "font-extrabold text-white"
+                                : isApex
+                                ? isLight
+                                  ? "text-indigo-600"
+                                  : "text-indigo-300"
+                                : ""
+                            }`}
+                          >
+                            <span className="text-xs">{tier.emoji}</span>
+                            <span className="mt-0.5 truncate">{tier.name}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <p className={`mt-2 text-[11px] font-semibold leading-snug ${isLight ? "text-slate-700" : "text-slate-200"}`}>
+                      {stormIdentitySentence}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleShareScore()}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-5 py-2.5 text-xs font-bold backdrop-blur-md transition active:scale-95 ${
+                        isLight
+                          ? "border-slate-900 bg-slate-900 text-white hover:bg-slate-800"
+                          : "border-white/25 bg-white/15 text-white hover:bg-white/25"
+                      }`}
+                    >
+                      {copiedShare ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="h-3.5 w-3.5" />
+                          Share Score
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startOrResumeRun(true)}
+                      className={`rounded-full border px-4 py-2.5 text-xs font-semibold transition ${
+                        isLight
+                          ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                          : "border-white/15 bg-white/[0.05] text-slate-300 hover:bg-white/10"
+                      }`}
+                    >
+                      Replay
+                    </button>
+                  </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleShareScore()}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-5 py-2.5 text-xs font-bold backdrop-blur-md transition active:scale-95 ${
-                      isLight
-                        ? "border-slate-900 bg-slate-900 text-white hover:bg-slate-800"
-                        : "border-white/25 bg-white/15 text-white hover:bg-white/25"
-                    }`}
-                  >
-                    {copiedShare ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        Copied!
-                      </>
-                    ) : (
-                      <>
-                        <Share2 className="h-3.5 w-3.5" />
-                        Share Score
-                      </>
+                {/* Interactive 3D Story Wheel directly below Victory if user missed drops or wants to browse */}
+                {storyWheelItems.length > 0 && (
+                  <div className={`rounded-[24px] border p-4 backdrop-blur-xl ${cardSurfaceClass}`}>
+                    {missedCount > 0 && (
+                      <p className={`mb-2 text-center text-xs font-bold ${isLight ? "text-amber-700" : "text-amber-200"}`}>
+                        Oh, you missed {missedCount} {missedCount === 1 ? "drop" : "drops"} — let&apos;s spin &amp; read the real stories!
+                      </p>
                     )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startOrResumeRun(true)}
-                    className={`rounded-full border px-4 py-2.5 text-xs font-semibold transition ${
-                      isLight
-                        ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                        : "border-white/15 bg-white/[0.05] text-slate-300 hover:bg-white/10"
-                    }`}
-                  >
-                    Replay
-                  </button>
-                </div>
-
-                {realRounds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSummaryTab("stories")}
-                    className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border px-4 py-2.5 text-xs font-bold transition ${
-                      isLight
-                        ? "border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100"
-                        : "border-sky-400/35 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25"
-                    }`}
-                  >
-                    <BookOpen className="h-3.5 w-3.5" />
-                    <span>Read Today&apos;s {realRounds.length} Real Stories</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
+                    <StoryWheel
+                      items={storyWheelItems}
+                      isLight={isLight}
+                      isAmoled={isAmoled}
+                      onTick={() => {
+                        audioRef.current?.playWheelTick();
+                        CatchTheDropHaptics.wheelTick();
+                      }}
+                      onReadDrop={
+                        onJumpToDrop
+                          ? (dropId) => {
+                              onJumpToDrop(dropId);
+                              onClose();
+                            }
+                          : undefined
+                      }
+                      onFallbackClose={onClose}
+                    />
+                  </div>
                 )}
               </div>
             ) : summaryTab === "leaderboard" ? (
@@ -1297,67 +1541,27 @@ export function CatchTheDropModal({
               </div>
             ) : (
               <div className={`space-y-2.5 rounded-[24px] border p-4 backdrop-blur-xl ${cardSurfaceClass}`}>
-                <p className={`text-xs font-bold ${isLight ? "text-sky-700" : "text-sky-200"}`}>
-                  📰 Today&apos;s Real Stories — Tap to Read Full Brief
+                <p className={`text-center text-xs font-bold ${isLight ? "text-sky-700" : "text-sky-200"}`}>
+                  📰 Today&apos;s Real Headlines — Spin &amp; Tap Read
                 </p>
-                {realRounds.map((r) => (
-                  <div
-                    key={r.id}
-                    className={`flex items-center justify-between gap-3 rounded-2xl border p-3 text-left ${
-                      isLight
-                        ? "border-sky-200/80 bg-sky-50/50"
-                        : "border-sky-400/20 bg-white/[0.06]"
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <span
-                        className={`inline-block rounded-full px-2 py-0.5 text-[9.5px] font-extrabold tracking-wide ${
-                          isLight
-                            ? "bg-emerald-100 text-emerald-700"
-                            : "bg-emerald-500/20 text-emerald-300"
-                        }`}
-                      >
-                        REAL · {r.source_tag}
-                      </span>
-                      <p className={`mt-1 text-xs font-bold leading-snug ${isLight ? "text-slate-900" : "text-white"}`}>
-                        {r.claim}
-                      </p>
-                    </div>
-                    {r.drop_id ? (
-                      onJumpToDrop ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onJumpToDrop(r.drop_id!);
-                            onClose();
-                          }}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-sky-400 to-cyan-400 px-3 py-1.5 text-[11px] font-extrabold text-slate-950"
-                        >
-                          <span>Read</span>
-                          <ArrowRight className="h-3 w-3" />
-                        </button>
-                      ) : (
-                        <Link
-                          href={`/drop/${r.drop_id}`}
-                          onClick={onClose}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-sky-400 to-cyan-400 px-3 py-1.5 text-[11px] font-extrabold text-slate-950"
-                        >
-                          <span>Read</span>
-                          <ArrowRight className="h-3 w-3" />
-                        </Link>
-                      )
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={onClose}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-[11px] font-bold text-sky-200"
-                      >
-                        <span>Home</span>
-                        <ArrowRight className="h-3 w-3" />
-                      </button>
-                    )}
-                  </div>
-                ))}
+                <StoryWheel
+                  items={storyWheelItems}
+                  isLight={isLight}
+                  isAmoled={isAmoled}
+                  onTick={() => {
+                    audioRef.current?.playWheelTick();
+                    CatchTheDropHaptics.wheelTick();
+                  }}
+                  onReadDrop={
+                    onJumpToDrop
+                      ? (dropId) => {
+                          onJumpToDrop(dropId);
+                          onClose();
+                        }
+                      : undefined
+                  }
+                  onFallbackClose={onClose}
+                />
               </div>
             )}
           </div>
@@ -1491,6 +1695,17 @@ export function CatchTheDropModal({
               Got it — Let&apos;s Play!
             </button>
           </div>
+        )}
+        {/* 7. STORM AVATAR EVOLUTION CEREMONY OVERLAY */}
+        {evolutionBanner && (
+          <StormEvolutionOverlay
+            fromRank={evolutionBanner.from}
+            toRank={evolutionBanner.to}
+            newXp={evolutionBanner.newXp}
+            isLight={isLight}
+            isAmoled={isAmoled}
+            onDismiss={() => setEvolutionBanner(null)}
+          />
         )}
       </div>
     </div>

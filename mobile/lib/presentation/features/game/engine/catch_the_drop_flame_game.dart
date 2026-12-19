@@ -75,9 +75,11 @@ class _ShockwaveRing {
 class CatchTheDropFlameGame extends FlameGame {
   CatchTheDropFlameGame({
     required this.onRoundResolved,
+    this.onDropGrab,
   });
 
   final void Function(DropActionOutcome outcome) onRoundResolved;
+  final VoidCallback? onDropGrab;
 
   /// Exposed position of the active droplet so the frosted headline pill glides smoothly above it.
   final ValueNotifier<Offset?> dropPositionNotifier = ValueNotifier<Offset?>(null);
@@ -87,6 +89,8 @@ class CatchTheDropFlameGame extends FlameGame {
   double _time = 0;
   double _targetFill = 0.28;
   double _currentFill = 0.28;
+  bool _fullGlassOverflow = false;
+  double _overflowTimer = 0;
   double _waveImpulse = 0;
   double _glassCatchGlow = 0;
   double _glassMissFlash = 0;
@@ -143,7 +147,19 @@ class CatchTheDropFlameGame extends FlameGame {
   Color backgroundColor() => const Color(0x00000000);
 
   void setFillRatio(double ratio) {
-    _targetFill = ratio.clamp(0.18, 0.92);
+    final next = ratio.clamp(0.18, 0.96);
+    if (next > _targetFill + 0.02) {
+      _waveImpulse = math.max(_waveImpulse, 0.85);
+    }
+    _targetFill = next;
+  }
+
+  void setFullGlassOverflow(bool enabled) {
+    _fullGlassOverflow = enabled;
+    if (enabled) {
+      _targetFill = 0.96;
+      _waveImpulse = 1.0;
+    }
   }
 
   void setThemeMode(AppThemeMode mode) {
@@ -226,6 +242,7 @@ class CatchTheDropFlameGame extends FlameGame {
       if (nearDropOrDownPull) {
         _isPullingToGlass = true;
         _rippleTrail.clear();
+        onDropGrab?.call();
       }
     }
 
@@ -488,6 +505,34 @@ class CatchTheDropFlameGame extends FlameGame {
       }
     }
 
+    if (_fullGlassOverflow) {
+      _overflowTimer += safeDt;
+      if (_overflowTimer >= 0.14) {
+        _overflowTimer = 0;
+        const sparkleColors = [
+          Color(0xFFFDE68A),
+          Color(0xFF67E8F9),
+          Color(0xFF38BDF8),
+          Color(0xFF34D399),
+        ];
+        final rimLeft = _glassCenterX - _glassWidth * 0.42;
+        final px = rimLeft + _rng.nextDouble() * (_glassWidth * 0.84);
+        _particles.add(
+          _HydroParticle(
+            x: px,
+            y: _glassTopY + 4,
+            vx: (_rng.nextDouble() - 0.5) * 72,
+            vy: -65 - _rng.nextDouble() * 80,
+            radius: 2.0 + _rng.nextDouble() * 2.4,
+            color: sparkleColors[_rng.nextInt(sparkleColors.length)],
+            life: 0.72 + _rng.nextDouble() * 0.35,
+            maxLife: 1.05,
+            gravity: 165,
+          ),
+        );
+      }
+    }
+
     for (var i = _rings.length - 1; i >= 0; i--) {
       _rings[i].life -= safeDt;
       if (_rings[i].life <= 0) _rings.removeAt(i);
@@ -619,7 +664,9 @@ class CatchTheDropFlameGame extends FlameGame {
 
     final glowColor = _glassMissFlash > 0.1
         ? const Color(0xFFFB7185).withValues(alpha: 0.42 * _glassMissFlash)
-        : _glassCatchGlow > 0.1
+        : _fullGlassOverflow
+            ? const Color(0xFFFACC15).withValues(alpha: 0.42)
+            : _glassCatchGlow > 0.1
             ? const Color(0xFF34D399).withValues(alpha: 0.38)
             : urgency > 0.05
                 ? const Color(0xFFFB923C).withValues(alpha: 0.36 * urgency)
@@ -755,7 +802,9 @@ class CatchTheDropFlameGame extends FlameGame {
             const Color(0xFFFB7185),
             _glassMissFlash,
           )!
-        : _glassCatchGlow > 0.05
+        : _fullGlassOverflow
+            ? const Color(0xFFFACC15).withValues(alpha: 0.88)
+            : _glassCatchGlow > 0.05
             ? Color.lerp(
                 baseRimColor,
                 const Color(0xFF10B981),

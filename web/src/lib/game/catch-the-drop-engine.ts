@@ -79,6 +79,7 @@ export class CatchTheDropCanvasEngine {
   private ctx: CanvasRenderingContext2D;
   private onRoundResolved: (outcome: DropActionOutcome) => void;
   private onDropMove: (pos: { x: number; y: number } | null) => void;
+  private onDropGrab?: () => void;
 
   private rafId: number | null = null;
   private lastTs = 0;
@@ -90,6 +91,8 @@ export class CatchTheDropCanvasEngine {
   private themeMode: GameThemeMode = "dark";
   private targetFill = 0.28;
   private currentFill = 0.28;
+  private fullGlassOverflow = false;
+  private overflowTimer = 0;
   private waveImpulse = 0;
   private glassCatchGlow = 0;
   private glassMissFlash = 0;
@@ -125,6 +128,7 @@ export class CatchTheDropCanvasEngine {
     callbacks: {
       onRoundResolved: (outcome: DropActionOutcome) => void;
       onDropMove: (pos: { x: number; y: number } | null) => void;
+      onDropGrab?: () => void;
     }
   ) {
     this.canvas = canvas;
@@ -133,6 +137,7 @@ export class CatchTheDropCanvasEngine {
     this.ctx = ctx;
     this.onRoundResolved = callbacks.onRoundResolved;
     this.onDropMove = callbacks.onDropMove;
+    this.onDropGrab = callbacks.onDropGrab;
     this.resize();
   }
 
@@ -192,7 +197,19 @@ export class CatchTheDropCanvasEngine {
   }
 
   public setFillRatio(ratio: number): void {
-    this.targetFill = Math.max(0.18, Math.min(0.92, ratio));
+    const next = Math.max(0.18, Math.min(0.96, ratio));
+    if (next > this.targetFill + 0.02) {
+      this.waveImpulse = Math.max(this.waveImpulse, 0.85);
+    }
+    this.targetFill = next;
+  }
+
+  public setFullGlassOverflow(enabled: boolean): void {
+    this.fullGlassOverflow = enabled;
+    if (enabled) {
+      this.targetFill = 0.96;
+      this.waveImpulse = 1.0;
+    }
   }
 
   public setThemeMode(mode: GameThemeMode): void {
@@ -273,6 +290,7 @@ export class CatchTheDropCanvasEngine {
       if (distFromDrop < 145 || totalY > 32) {
         this.isPullingToGlass = true;
         this.rippleTrail = [];
+        this.onDropGrab?.();
       }
     }
 
@@ -501,6 +519,27 @@ export class CatchTheDropCanvasEngine {
       }
     }
 
+    if (this.fullGlassOverflow) {
+      this.overflowTimer += dt;
+      if (this.overflowTimer >= 0.14) {
+        this.overflowTimer = 0;
+        const sparkleColors = ["#FDE68A", "#67E8F9", "#38BDF8", "#34D399"];
+        const rimLeft = this.glassCenterX - this.glassWidth * 0.42;
+        const px = rimLeft + Math.random() * (this.glassWidth * 0.84);
+        this.particles.push({
+          x: px,
+          y: this.glassTopY + 4,
+          vx: (Math.random() - 0.5) * 72,
+          vy: -65 - Math.random() * 80,
+          radius: 2.0 + Math.random() * 2.4,
+          color: sparkleColors[Math.floor(Math.random() * sparkleColors.length)],
+          life: 0.72 + Math.random() * 0.35,
+          maxLife: 1.05,
+          gravity: 165,
+        });
+      }
+    }
+
     for (let i = this.rings.length - 1; i >= 0; i -= 1) {
       this.rings[i].life -= dt;
       if (this.rings[i].life <= 0) this.rings.splice(i, 1);
@@ -714,6 +753,8 @@ export class CatchTheDropCanvasEngine {
     );
     if (this.glassMissFlash > 0.1) {
       glowGrad.addColorStop(0, `rgba(251, 113, 133, ${(0.44 * this.glassMissFlash).toFixed(3)})`);
+    } else if (this.fullGlassOverflow) {
+      glowGrad.addColorStop(0, "rgba(250, 204, 21, 0.42)");
     } else if (this.glassCatchGlow > 0.1) {
       glowGrad.addColorStop(0, "rgba(52, 211, 153, 0.40)");
     } else if (urgency > 0.05) {
@@ -807,6 +848,8 @@ export class CatchTheDropCanvasEngine {
     const rimStroke =
       this.glassMissFlash > 0.1
         ? `rgba(244, 63, 94, ${(0.6 + this.glassMissFlash * 0.4).toFixed(3)})`
+        : this.fullGlassOverflow
+        ? "rgba(250, 204, 21, 0.85)"
         : this.glassCatchGlow > 0.05
         ? `rgba(16, 185, 129, ${(0.6 + this.glassCatchGlow * 0.4).toFixed(3)})`
         : urgency > 0.05

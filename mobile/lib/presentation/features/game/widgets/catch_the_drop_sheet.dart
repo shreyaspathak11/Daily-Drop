@@ -18,6 +18,7 @@ import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/domain/entities/game_entity.dart';
 import 'package:daily_drop/domain/entities/preferences_entity.dart';
 import 'package:daily_drop/presentation/features/game/audio/catch_the_drop_audio.dart';
+import 'package:daily_drop/presentation/features/game/audio/game_haptics.dart';
 import 'package:daily_drop/presentation/features/game/controller/game_controller.dart';
 import 'package:daily_drop/presentation/features/game/engine/catch_the_drop_flame_game.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_arcade_painters.dart';
@@ -25,6 +26,7 @@ import 'package:daily_drop/presentation/features/game/widgets/game_hud_bar.dart'
 import 'package:daily_drop/presentation/features/game/widgets/game_intro_overlay.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_tutorial_overlay.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_victory_overlay.dart';
+import 'package:daily_drop/presentation/features/game/widgets/storm_avatar.dart';
 
 Future<void> showCatchTheDropSheet(
   BuildContext context, {
@@ -82,6 +84,13 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
   Color _feedbackColor = const Color(0xFF67E8F9);
   Timer? _autoAdvanceTimer;
 
+  int? _xpRollFrom;
+  int? _myRankDelta;
+  bool _isNewRank = false;
+  DropRankTier? _evolvedFromRank;
+  DropRankTier? _evolvedToRank;
+  int _evolvedNewXp = 0;
+
   @override
   void initState() {
     super.initState();
@@ -91,6 +100,7 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     _audioEngine = CatchTheDropAudioEngine(initialMuted: _soundMuted);
     _flameGame = CatchTheDropFlameGame(
       onRoundResolved: _handleFlameOutcome,
+      onDropGrab: () => GameHaptics.grab(),
     );
 
     final initial = ref.read(dailyGameProvider);
@@ -133,7 +143,11 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
       _results = List<bool>.from(gameState.stats.todayResults);
       _phase = _GamePhase.summary;
       final score = _results.where((ok) => ok).length;
-      _flameGame.setIdleMode(fillRatio: 0.42 + (score / total) * 0.50);
+      final isFull = total > 0 && score >= total;
+      _flameGame.setIdleMode(
+        fillRatio: isFull ? 0.96 : 0.34 + (score / total) * 0.56,
+      );
+      _flameGame.setFullGlassOverflow(isFull);
     } else if (gameState.canResume && gameState.savedProgress != null) {
       _roundIdx = gameState.savedProgress!.roundIdx;
       _results = List<bool>.from(gameState.savedProgress!.results);
@@ -173,11 +187,15 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
       }
       _phase = _GamePhase.playing;
       _showTutorial = !tutorialSeen;
+      _xpRollFrom = null;
+      _evolvedFromRank = null;
+      _evolvedToRank = null;
     });
 
     final total = gameState.rounds.isEmpty ? 6 : gameState.rounds.length;
     final correctSoFar = _results.where((ok) => ok).length;
-    _flameGame.setFillRatio(0.20 + (correctSoFar / total) * 0.68);
+    _flameGame.setFullGlassOverflow(false);
+    _flameGame.setFillRatio(0.20 + (correctSoFar / total) * 0.72);
     _flameGame.setPaused(!tutorialSeen);
     _flameGame.spawnDrop(durationSeconds: _durationForRound(_roundIdx));
     if (tutorialSeen) {
@@ -213,16 +231,13 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
 
     if (outcome == DropActionOutcome.caught) {
       _audioEngine.playCatch(correct);
+      GameHaptics.catchDrop(correct: correct);
     } else if (outcome == DropActionOutcome.burst) {
       _audioEngine.playBurst(correct);
+      GameHaptics.burstDrop(correct: correct);
     } else {
       _audioEngine.playMiss();
-    }
-
-    if (correct) {
-      MotionCurves.impactLight();
-    } else {
-      MotionCurves.tapTick();
+      GameHaptics.miss();
     }
 
     final nextResults = [..._results, correct];
@@ -230,7 +245,7 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     final correctCount = nextResults.where((ok) => ok).length;
 
     // Update fixed crystal glass water fill smoothly on caught real drops
-    _flameGame.setFillRatio(0.20 + (correctCount / total) * 0.68);
+    _flameGame.setFillRatio(0.20 + (correctCount / total) * 0.72);
 
     // Save same-day mid-game progress for instant resume later today
     if (!_isPracticeReplay && _roundIdx + 1 < total) {
@@ -287,13 +302,23 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
       final score = _results.where((ok) => ok).length;
       final total =
           gameState.rounds.isEmpty ? _results.length : gameState.rounds.length;
+      final isFullGlass = total > 0 && score >= total;
+      final preRunXp = gameState.stats.totalXp;
+      final preRank = DropGameEngine.getRank(preRunXp).current;
 
-      setState(() => _phase = _GamePhase.summary);
+      setState(() {
+        _xpRollFrom = preRunXp;
+        _phase = _GamePhase.summary;
+      });
       _audioEngine.stopMusic();
-      _audioEngine.playVictory(isPerfect: total > 0 && score >= total);
+      _audioEngine.playVictory(isPerfect: isFullGlass);
+      GameHaptics.victory(isPerfect: isFullGlass);
       _flameGame.setIdleMode(
-        fillRatio: (0.42 + (score / total) * 0.50).clamp(0.42, 0.92),
+        fillRatio: isFullGlass
+            ? 0.96
+            : (0.32 + (score / total) * 0.58).clamp(0.32, 0.90),
       );
+      _flameGame.setFullGlassOverflow(isFullGlass);
 
       if (!_isPracticeReplay) {
         await ref.read(dailyGameProvider.notifier).completeRun(
@@ -301,6 +326,21 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
               totalRounds: total,
               results: _results,
             );
+        if (!mounted) return;
+        final updated = ref.read(dailyGameProvider);
+        _computeLeaderboardMovement(updated.leaderboard);
+
+        final postXp = updated.stats.totalXp;
+        final postRank = DropGameEngine.getRank(postXp).current;
+        if (postRank.minXp > preRank.minXp) {
+          setState(() {
+            _evolvedFromRank = preRank;
+            _evolvedToRank = postRank;
+            _evolvedNewXp = postXp;
+          });
+          _audioEngine.playEvolution();
+          GameHaptics.evolve();
+        }
       }
     } else {
       setState(() {
@@ -310,6 +350,31 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
       _flameGame.setPaused(false);
       _flameGame.spawnDrop(durationSeconds: _durationForRound(nextIdx));
       _audioEngine.playSpawn();
+    }
+  }
+
+  void _computeLeaderboardMovement(List<LeaderboardEntry> entries) {
+    final myIdx = entries.indexWhere((e) => e.isMe);
+    if (myIdx < 0) return;
+    final currentRank = myIdx + 1;
+    final prefs = ref.read(sharedPrefsProvider);
+    final prevRank = prefs.getInt(StorageKeys.gamePrevRank);
+    prefs.setInt(StorageKeys.gamePrevRank, currentRank);
+
+    if (prevRank == null) {
+      setState(() {
+        _myRankDelta = null;
+        _isNewRank = true;
+      });
+      return;
+    }
+    final delta = prevRank - currentRank;
+    setState(() {
+      _myRankDelta = delta;
+      _isNewRank = false;
+    });
+    if (delta > 0) {
+      GameHaptics.rankClimb();
     }
   }
 
@@ -529,8 +594,8 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                     results: _results,
                     activeRoundIdx: _roundIdx,
                     isPlaying: _phase == _GamePhase.playing,
-                    rankName:
-                        '${gameState.rankInfo.current.emoji} ${gameState.rankInfo.current.name}',
+                    rankName: gameState.rankInfo.current.name,
+                    rankId: gameState.rankInfo.current.id,
                     isMuted: _soundMuted,
                     onToggleMute: _toggleSoundMute,
                     onClose: () {
@@ -542,6 +607,57 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                       }
                     },
                   ),
+                  if (_phase == _GamePhase.playing ||
+                      _phase == _GamePhase.feedback)
+                    Padding(
+                      padding: EdgeInsets.only(top: SizeConfig.h(4)),
+                      child: Builder(
+                        builder: (context) {
+                          final correctCount =
+                              _results.where((ok) => ok).length;
+                          final pct = totalRounds > 0
+                              ? ((correctCount / totalRounds) * 100)
+                                  .round()
+                                  .clamp(0, 100)
+                              : 0;
+                          return Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: SizeConfig.w(10),
+                              vertical: SizeConfig.h(3),
+                            ),
+                            decoration: BoxDecoration(
+                              color: pct == 100
+                                  ? const Color(0xFFF59E0B)
+                                      .withValues(alpha: 0.22)
+                                  : (isLight
+                                      ? Colors.white.withValues(alpha: 0.78)
+                                      : Colors.white.withValues(alpha: 0.10)),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: pct == 100
+                                    ? const Color(0xFFFDE68A)
+                                        .withValues(alpha: 0.65)
+                                    : (isLight
+                                        ? const Color(0xFFBAE6FD)
+                                        : Colors.white.withValues(alpha: 0.14)),
+                              ),
+                            ),
+                            child: Text(
+                              '💧 Glass $pct%${pct == 100 ? ' Full!' : ''}',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: SizeConfig.sp(10.2),
+                                fontWeight: FontWeight.w800,
+                                color: pct == 100
+                                    ? const Color(0xFFFDE68A)
+                                    : (isLight
+                                        ? const Color(0xFF0369A1)
+                                        : const Color(0xFFBAE6FD)),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   Expanded(
                     child: gameState.isLoading && rounds.isEmpty
                         ? Center(
@@ -599,9 +715,16 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                                     gameState: gameState,
                                     results: _results,
                                     isPracticeReplay: _isPracticeReplay,
+                                    xpRollFrom: _xpRollFrom,
+                                    myRankDelta: _myRankDelta,
+                                    isNewRank: _isNewRank,
                                     onShareScore: _shareScorecard,
                                     onReplay: () =>
                                         _startOrResumeRun(forceFresh: true),
+                                    onWheelTick: () {
+                                      _audioEngine.playWheelTick();
+                                      GameHaptics.wheelTick();
+                                    },
                                     onReadDrop: widget.onJumpToDrop,
                                   ),
                               },
@@ -615,6 +738,22 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
               Positioned.fill(
                 child: SafeArea(
                   child: GameTutorialOverlay(onDismiss: _dismissTutorial),
+                ),
+              ),
+
+            // 6. STORM AVATAR EVOLUTION CEREMONY OVERLAY
+            if (_evolvedFromRank != null && _evolvedToRank != null)
+              Positioned.fill(
+                child: StormEvolutionOverlay(
+                  fromRank: _evolvedFromRank!,
+                  toRank: _evolvedToRank!,
+                  newXp: _evolvedNewXp,
+                  onDismiss: () {
+                    setState(() {
+                      _evolvedFromRank = null;
+                      _evolvedToRank = null;
+                    });
+                  },
                 ),
               ),
           ],

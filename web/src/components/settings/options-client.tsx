@@ -10,6 +10,8 @@ import {
   Check,
   ChevronRight,
   Compass,
+  Flame,
+  Gamepad2,
   MessageSquare,
   Moon,
   Share2,
@@ -25,13 +27,19 @@ import { InstallAppSettingsRow } from "@/components/pwa/install-app-prompt";
 import { NavigationGuideModal } from "@/components/pwa/navigation-guide-modal";
 import { resetAllNavigationGuides } from "@/components/pwa/section-guide-tip";
 import {
+  getStormIdentitySentence,
+  StormAvatar,
+} from "@/components/pwa/storm-avatar";
+import {
   usePreferences,
   type AppTheme,
   type ImageQualityOption,
   type TextSizeOption,
 } from "@/components/settings/preferences-provider";
+import { useDailyGameQuery } from "@/hooks/use-daily-queries";
 import { isAdminEmail } from "@/lib/auth/admin-policy";
 import type { ConfiguredOAuthProviders } from "@/lib/auth/options";
+import { getPlayerRank } from "@/lib/game-ranks";
 import { buildAppShareText } from "@/lib/share-copy";
 
 interface OptionsClientProps {
@@ -92,7 +100,18 @@ function ChoiceChipButton({
 export function OptionsClient(_props: OptionsClientProps) {
   const { data: session } = useSession();
   const { preferences, updatePreferences } = usePreferences();
+  const { data: gameData } = useDailyGameQuery(true);
   const [sharedCopied, setSharedCopied] = useState(false);
+
+  const playerTotalXp = gameData?.stats.totalXp ?? 0;
+  const playerStreak = gameData?.stats.streak ?? 0;
+  const stormRank = getPlayerRank(playerTotalXp);
+  const stormMessage = getStormIdentitySentence({
+    current: stormRank.current,
+    next: stormRank.next,
+    totalXp: playerTotalXp,
+    xpToNext: stormRank.xpToNext,
+  });
   const [guideOpen, setGuideOpen] = useState(false);
   const [pushStatus, setPushStatus] = useState<string | null>(null);
   const [subscribingPush, setSubscribingPush] = useState(false);
@@ -300,6 +319,82 @@ export function OptionsClient(_props: OptionsClientProps) {
                 {profile ? "Manage" : "Sign In"}
               </Link>
             </div>
+          </div>
+        </section>
+
+        {/* STORM RANK AVATAR PROFILE CARD */}
+        <section>
+          <SectionLabel label="STORM RANK" isLight={isLight} />
+          <div className={`rounded-[22px] border p-4 ${cardBg}`}>
+            <div className="flex items-center gap-3.5">
+              <StormAvatar rankId={stormRank.current.id} size={68} animate showAura />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[15px] font-extrabold tracking-tight">
+                    {stormRank.current.name}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-[10.5px] font-bold ${
+                      isLight
+                        ? "bg-sky-50 text-sky-700"
+                        : "bg-cyan-500/15 text-cyan-300"
+                    }`}
+                  >
+                    {playerTotalXp} XP
+                  </span>
+                  {playerStreak > 0 && (
+                    <span
+                      className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-mono text-[10.5px] font-bold ${
+                        isLight
+                          ? "bg-amber-50 text-amber-700"
+                          : "bg-amber-500/15 text-amber-300"
+                      }`}
+                    >
+                      <Flame className="h-3 w-3 fill-amber-400 text-amber-500" />
+                      {playerStreak}d
+                    </span>
+                  )}
+                </div>
+                <p className={`mt-1 text-xs leading-relaxed ${subTextColor}`}>
+                  {stormMessage}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3.5">
+              <div className="flex items-center justify-between text-[10.5px] font-semibold">
+                <span className={subTextColor}>
+                  {stormRank.current.emoji} {stormRank.current.name}
+                </span>
+                <span className={accentText}>
+                  {stormRank.next
+                    ? `${stormRank.xpToNext} XP to ${stormRank.next.name}`
+                    : "🌀 Apex Storm Unlocked"}
+                </span>
+              </div>
+              <div
+                className={`mt-1.5 h-2 w-full overflow-hidden rounded-full ${
+                  isLight ? "bg-slate-200" : "bg-white/10"
+                }`}
+              >
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-indigo-400 transition-all duration-700"
+                  style={{ width: `${stormRank.progressPct}%` }}
+                />
+              </div>
+            </div>
+
+            <Link
+              href="/game"
+              className={`mt-3.5 flex w-full items-center justify-center gap-2 rounded-2xl border py-2.5 text-xs font-extrabold transition active:scale-[0.98] ${
+                isLight
+                  ? "border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                  : "border-cyan-400/30 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25"
+              }`}
+            >
+              <Gamepad2 className="h-4 w-4" />
+              <span>Play Catch the Drop to Earn XP</span>
+            </Link>
           </div>
         </section>
 

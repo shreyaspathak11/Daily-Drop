@@ -16,4 +16,5 @@ class StorageKeys {
   static const String gameSameDayProgress = 'dd_catch_drop_progress_v2';
   static const String gameTutorialSeen = 'dd_game_tutorial_seen_v1';
   static const String gameSoundMuted = 'dd_game_sound_muted_v1';
+  static const String gamePrevRank = 'dd_game_prev_rank_v1';
 }

@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
@@ -8,6 +9,7 @@ import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/domain/entities/game_entity.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_arcade_painters.dart';
+import 'package:daily_drop/presentation/features/game/widgets/storm_avatar.dart';
 
 /// Single floating frosted-glass HUD bar matching the concept video:
 /// [ 🔥 5 ]   💧💧💧💧💧💧   RankName  ×
@@ -20,6 +22,7 @@ class GameHudBar extends StatelessWidget {
     required this.activeRoundIdx,
     required this.isPlaying,
     required this.rankName,
+    this.rankId = 'dewdrop',
     required this.isMuted,
     required this.onToggleMute,
     required this.onClose,
@@ -31,6 +34,7 @@ class GameHudBar extends StatelessWidget {
   final int activeRoundIdx;
   final bool isPlaying;
   final String rankName;
+  final String rankId;
   final bool isMuted;
   final VoidCallback onToggleMute;
   final VoidCallback onClose;
@@ -137,10 +141,17 @@ class GameHudBar extends StatelessWidget {
                     }),
                   ),
                 ),
+                StormAvatar(
+                  rankId: rankId,
+                  size: SizeConfig.r(20),
+                  animate: false,
+                  showAura: false,
+                ),
+                SizedBox(width: SizeConfig.w(4)),
                 Text(
                   rankName,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: SizeConfig.sp(11.5),
+                    fontSize: SizeConfig.sp(11.2),
                     fontWeight: FontWeight.w700,
                     color: isLight
                         ? const Color(0xFF0369A1)
@@ -305,14 +316,18 @@ class GamePillTab extends StatelessWidget {
   }
 }
 
-/// Privacy-safe Global Top 10 Leaderboard list.
+/// Privacy-safe Global Top 10 Leaderboard list with animated entry and rank movement badges.
 class GameLeaderboardList extends StatelessWidget {
   const GameLeaderboardList({
     super.key,
     required this.leaderboard,
+    this.myRankDelta,
+    this.isNewRank = false,
   });
 
   final List<LeaderboardEntry> leaderboard;
+  final int? myRankDelta;
+  final bool isNewRank;
 
   @override
   Widget build(BuildContext context) {
@@ -370,6 +385,9 @@ class GameLeaderboardList extends StatelessWidget {
             _ => '#${i + 1}',
           };
 
+          final showDelta = entry.isMe && (myRankDelta != null || isNewRank);
+          final deltaVal = myRankDelta ?? 0;
+
           return Container(
             margin: EdgeInsets.only(bottom: SizeConfig.h(7)),
             padding: EdgeInsets.symmetric(
@@ -387,7 +405,7 @@ class GameLeaderboardList extends StatelessWidget {
               border: Border.all(
                 color: entry.isMe
                     ? const Color(0xFF0284C7)
-                        .withValues(alpha: isLight ? 0.45 : 0.55)
+                        .withValues(alpha: isLight ? 0.50 : 0.60)
                     : (isLight
                         ? const Color(0xFFE2E8F0)
                         : Colors.white.withValues(alpha: 0.08)),
@@ -396,7 +414,7 @@ class GameLeaderboardList extends StatelessWidget {
             child: Row(
               children: [
                 SizedBox(
-                  width: SizeConfig.w(28),
+                  width: SizeConfig.w(26),
                   child: Text(
                     badge,
                     textAlign: TextAlign.center,
@@ -409,27 +427,103 @@ class GameLeaderboardList extends StatelessWidget {
                     ),
                   ),
                 ),
-                SizedBox(width: SizeConfig.w(6)),
+                SizedBox(width: SizeConfig.w(5)),
+                StormAvatar(
+                  rankId: entryRank.id,
+                  size: SizeConfig.r(30),
+                  animate: entry.isMe,
+                  showAura: entry.isMe,
+                ),
+                SizedBox(width: SizeConfig.w(8)),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        entry.isMe
-                            ? '${entry.displayName} (You)'
-                            : entry.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: SizeConfig.sp(12.2),
-                          fontWeight: FontWeight.w700,
-                          color: isLight
-                              ? const Color(0xFF0F172A)
-                              : Colors.white,
-                        ),
+                      Wrap(
+                        spacing: SizeConfig.w(4),
+                        runSpacing: SizeConfig.h(2),
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            entry.isMe
+                                ? '${entry.displayName} (You)'
+                                : entry.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: SizeConfig.sp(12),
+                              fontWeight: FontWeight.w700,
+                              color: isLight
+                                  ? const Color(0xFF0F172A)
+                                  : Colors.white,
+                            ),
+                          ),
+                          if (showDelta && deltaVal > 0)
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: SizeConfig.w(5),
+                                vertical: SizeConfig.h(1.5),
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF10B981)
+                                    .withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '▲ +$deltaVal',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: SizeConfig.sp(8.8),
+                                  fontWeight: FontWeight.w900,
+                                  color: const Color(0xFF10B981),
+                                ),
+                              ),
+                            ),
+                          if (showDelta && deltaVal < 0)
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: SizeConfig.w(5),
+                                vertical: SizeConfig.h(1.5),
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF43F5E)
+                                    .withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '▼ $deltaVal',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: SizeConfig.sp(8.8),
+                                  fontWeight: FontWeight.w900,
+                                  color: const Color(0xFFF43F5E),
+                                ),
+                              ),
+                            ),
+                          if (showDelta && isNewRank)
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: SizeConfig.w(5),
+                                vertical: SizeConfig.h(1.5),
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF59E0B)
+                                    .withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '✨ NEW',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: SizeConfig.sp(8.8),
+                                  fontWeight: FontWeight.w900,
+                                  color: isLight
+                                      ? const Color(0xFFB45309)
+                                      : const Color(0xFFFDE68A),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       Text(
-                        '${entryRank.emoji} ${entryRank.name} · 🔥 ${entry.streak}d',
+                        '${entryRank.name} · 🔥 ${entry.streak}d',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: SizeConfig.sp(10),
                           color: isLight
@@ -464,7 +558,10 @@ class GameLeaderboardList extends StatelessWidget {
                 ),
               ],
             ),
-          );
+          )
+              .animate(delay: Duration(milliseconds: (i * 45).clamp(0, 360)))
+              .fadeIn(duration: 280.ms)
+              .slideY(begin: 0.18, end: 0, curve: Curves.easeOutCubic);
         }),
       ],
     );

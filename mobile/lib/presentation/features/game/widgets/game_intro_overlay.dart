@@ -7,6 +7,7 @@ import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/presentation/features/game/controller/game_controller.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_arcade_painters.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_hud_bar.dart';
+import 'package:daily_drop/presentation/features/game/widgets/storm_avatar.dart';
 
 /// Intro screen floating cleanly above the permanently fixed Flame crystal glass.
 class GameIntroOverlay extends StatefulWidget {
@@ -92,16 +93,22 @@ class _GameIntroOverlayState extends State<GameIntroOverlay> {
                         GameFrostedCard(
                           child: Column(
                             children: [
-                              StormIdentityPill(rankInfo: gameState.rankInfo),
+                              StormAvatar(
+                                rankId: gameState.rankInfo.current.id,
+                                size: SizeConfig.r(82),
+                                animate: true,
+                                showAura: true,
+                              ),
                               SizeConfig.verticalSpacer(0.9),
                               Text(
-                                StormIdentityPill.journeyTagline(
-                                  gameState.rankInfo.current.id,
+                                stormIdentitySentence(
+                                  rankInfo: gameState.rankInfo,
+                                  totalXp: gameState.stats.totalXp,
                                 ),
                                 textAlign: TextAlign.center,
                                 style: GoogleFonts.plusJakartaSans(
-                                  fontSize: SizeConfig.sp(11.6),
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: SizeConfig.sp(11.8),
+                                  fontWeight: FontWeight.w700,
                                   height: 1.4,
                                   color: isLight
                                       ? const Color(0xFF0369A1)

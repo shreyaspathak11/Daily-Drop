@@ -30,6 +30,8 @@ class CatchTheDropAudioEngine {
   late final Uint8List _missWav = _buildMissWav();
   late final Uint8List _victoryWav = _buildVictoryWav(isPerfect: false);
   late final Uint8List _perfectVictoryWav = _buildVictoryWav(isPerfect: true);
+  late final Uint8List _wheelTickWav = _buildWheelTickWav();
+  late final Uint8List _evolutionWav = _buildEvolutionWav();
 
   bool get isMuted => _muted;
 
@@ -95,6 +97,10 @@ class CatchTheDropAudioEngine {
 
   void playVictory({required bool isPerfect}) =>
       _playSfx(isPerfect ? _perfectVictoryWav : _victoryWav);
+
+  void playWheelTick() => _playSfx(_wheelTickWav);
+
+  void playEvolution() => _playSfx(_evolutionWav);
 
   Future<void> dispose() async {
     _musicActive = false;
@@ -298,6 +304,42 @@ class CatchTheDropAudioEngine {
         if (lt > tail) break;
         final env = math.exp(-lt * 6.5) * math.min(1.0, lt / 0.015);
         samples[i] += math.sin(2 * math.pi * freq * lt) * env * 0.26;
+      }
+    }
+    return _encodeMonoWav(samples);
+  }
+
+  static Uint8List _buildWheelTickWav() {
+    const dur = 0.055;
+    final n = (dur * _sampleRate).round();
+    final samples = List<double>.filled(n, 0.0);
+    double phase = 0;
+    for (var i = 0; i < n; i++) {
+      final t = i / _sampleRate;
+      final freq = 920 - (t / dur) * 280;
+      phase += 2 * math.pi * freq / _sampleRate;
+      final env = math.exp(-t * 48.0) * math.min(1.0, t / 0.005);
+      samples[i] = math.sin(phase) * env * 0.28;
+    }
+    return _encodeMonoWav(samples);
+  }
+
+  static Uint8List _buildEvolutionWav() {
+    const notes = [392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+    const step = 0.075;
+    const tail = 0.62;
+    final dur = notes.length * step + tail;
+    final n = (dur * _sampleRate).round();
+    final samples = List<double>.filled(n, 0.0);
+
+    for (var idx = 0; idx < notes.length; idx++) {
+      final startSample = (idx * step * _sampleRate).round();
+      final freq = notes[idx];
+      for (var i = startSample; i < n; i++) {
+        final lt = (i - startSample) / _sampleRate;
+        if (lt > tail) break;
+        final env = math.exp(-lt * 5.2) * math.min(1.0, lt / 0.015);
+        samples[i] += math.sin(2 * math.pi * freq * lt) * env * 0.24;
       }
     }
     return _encodeMonoWav(samples);
