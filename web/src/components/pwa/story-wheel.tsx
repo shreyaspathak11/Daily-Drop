@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronLeft, ChevronRight, RotateCw } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import type { GameRound } from "@/lib/game-ranks";
 
@@ -88,21 +88,7 @@ export function StoryWheel({
   const subText = isLight ? "text-slate-500" : "text-slate-400";
 
   return (
-    <div className="space-y-2.5">
-      <div className="flex items-center justify-between px-1">
-        <span
-          className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold ${
-            isLight ? "text-sky-700" : "text-cyan-200"
-          }`}
-        >
-          <RotateCw className="h-3.5 w-3.5" />
-          Spin the Story Wheel
-        </span>
-        <span className={`font-mono text-[10.5px] font-bold ${subText}`}>
-          {safeActive + 1} / {count}
-        </span>
-      </div>
-
+    <div>
       {/* 3D Carousel Stage */}
       <div
         onPointerDown={handlePointerDown}
@@ -223,57 +209,6 @@ export function StoryWheel({
           );
         })}
       </div>
-
-      {/* Tactile Spin Controls & Dots */}
-      {count > 1 && (
-        <div className="flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => stepTo(safeActive - 1)}
-            aria-label="Previous headline"
-            className={`flex h-7 w-7 items-center justify-center rounded-full border transition active:scale-90 ${
-              isLight
-                ? "border-sky-200 bg-white text-slate-700 hover:bg-sky-50"
-                : "border-white/15 bg-white/10 text-white hover:bg-white/20"
-            }`}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-
-          <div className="flex items-center gap-1.5">
-            {ordered.map((item, idx) => (
-              <button
-                key={item.round.id}
-                type="button"
-                aria-label={`View headline ${idx + 1}`}
-                onClick={() => stepTo(idx)}
-                className={`h-1.5 rounded-full transition-all ${
-                  idx === safeActive
-                    ? "w-5 bg-sky-400"
-                    : item.wasMissed
-                    ? "w-1.5 bg-amber-400/60"
-                    : isLight
-                    ? "w-1.5 bg-slate-300"
-                    : "w-1.5 bg-white/25"
-                }`}
-              />
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => stepTo(safeActive + 1)}
-            aria-label="Next headline"
-            className={`flex h-7 w-7 items-center justify-center rounded-full border transition active:scale-90 ${
-              isLight
-                ? "border-sky-200 bg-white text-slate-700 hover:bg-sky-50"
-                : "border-white/15 bg-white/10 text-white hover:bg-white/20"
-            }`}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      )}
     </div>
   );
 }

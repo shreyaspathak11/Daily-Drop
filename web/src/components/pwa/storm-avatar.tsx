@@ -1,40 +1,95 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Lock, Sparkles, X } from "lucide-react";
 
-import type { DropRankTier } from "@/lib/game-ranks";
+import { DROP_RANK_TIERS, type DropRankTier } from "@/lib/game-ranks";
 
 export type StormRankId = DropRankTier["id"];
 
-const RANK_AURA_STYLE: Record<
-  StormRankId,
-  { ring: string; glow: string; badgeBg: string }
-> = {
+interface EyeBox {
+  cx: number; // % of inner avatar width
+  cy: number; // % of inner avatar height
+  w: number; // % width
+  h: number; // % height
+}
+
+interface RankVisualConfig {
+  ring: string;
+  glow: string;
+  badgeBg: string;
+  lidTop: string;
+  lidBottom: string;
+  lashColor: string;
+  tagline: string;
+  eyes: [EyeBox, EyeBox];
+}
+
+const RANK_VISUALS: Record<StormRankId, RankVisualConfig> = {
   dewdrop: {
     ring: "conic-gradient(from 0deg, #38bdf8, #67e8f9, #bae6fd, #0284c7, #38bdf8)",
     glow: "0 0 24px rgba(56, 189, 248, 0.52)",
     badgeBg: "from-sky-400 to-cyan-400",
+    lidTop: "#63CEF8",
+    lidBottom: "#3EB5E8",
+    lashColor: "#144D6D",
+    tagline: "Curious first drop — every legendary storm begins right here!",
+    eyes: [
+      { cx: 41.0, cy: 51.2, w: 10.6, h: 10.8 },
+      { cx: 59.0, cy: 51.2, w: 10.6, h: 10.8 },
+    ],
   },
   rainmaker: {
     ring: "conic-gradient(from 0deg, #22d3ee, #3b82f6, #7dd3fc, #06b6d4, #22d3ee)",
     glow: "0 0 26px rgba(34, 211, 238, 0.58)",
     badgeBg: "from-cyan-400 to-blue-500",
+    lidTop: "#BDE6F8",
+    lidBottom: "#8CCCEA",
+    lashColor: "#1F4260",
+    tagline: "Joyful cloud bringer — turning daily habits into steady momentum.",
+    eyes: [
+      { cx: 38.6, cy: 44.2, w: 12.6, h: 11.6 },
+      { cx: 61.2, cy: 44.2, w: 12.6, h: 11.6 },
+    ],
   },
   hailstorm: {
     ring: "conic-gradient(from 0deg, #818cf8, #38bdf8, #e0f2fe, #6366f1, #818cf8)",
     glow: "0 0 28px rgba(129, 140, 248, 0.62)",
     badgeBg: "from-indigo-400 to-sky-400",
+    lidTop: "#8FD8F8",
+    lidBottom: "#5CB5E3",
+    lashColor: "#144266",
+    tagline: "Crystalline focus — sharp reflexes that freeze fake news cold.",
+    eyes: [
+      { cx: 38.5, cy: 43.0, w: 13.6, h: 10.8 },
+      { cx: 61.5, cy: 43.0, w: 13.6, h: 10.8 },
+    ],
   },
   cloudburst: {
     ring: "conic-gradient(from 0deg, #a855f7, #facc15, #38bdf8, #7c3aed, #a855f7)",
     glow: "0 0 30px rgba(168, 85, 247, 0.65)",
     badgeBg: "from-violet-500 to-amber-400",
+    lidTop: "#8286CA",
+    lidBottom: "#5E62A6",
+    lashColor: "#242550",
+    tagline: "Electric thunder-spirit — crackling with unstoppable daily streaks!",
+    eyes: [
+      { cx: 41.5, cy: 42.2, w: 11.2, h: 10.8 },
+      { cx: 58.5, cy: 42.2, w: 11.2, h: 10.8 },
+    ],
   },
   hurricane: {
     ring: "conic-gradient(from 0deg, #ec4899, #a855f7, #f59e0b, #22d3ee, #ec4899)",
     glow: "0 0 34px rgba(236, 72, 153, 0.68)",
     badgeBg: "from-fuchsia-500 via-violet-500 to-amber-400",
+    lidTop: "#8C78CA",
+    lidBottom: "#6953AA",
+    lashColor: "#2A1A52",
+    tagline: "Apex cosmic cyclone — the ultimate master of Daily Drop!",
+    eyes: [
+      { cx: 41.8, cy: 46.8, w: 11.2, h: 9.0 },
+      { cx: 57.6, cy: 46.0, w: 11.2, h: 9.0 },
+    ],
   },
 };
 
@@ -59,6 +114,7 @@ interface StormAvatarProps {
   rankId: StormRankId;
   size?: number;
   animate?: boolean;
+  blink?: boolean;
   showAura?: boolean;
   className?: string;
 }
@@ -67,21 +123,32 @@ export function StormAvatar({
   rankId,
   size = 76,
   animate = true,
+  blink = true,
   showAura = true,
   className = "",
 }: StormAvatarProps) {
-  const style = RANK_AURA_STYLE[rankId] ?? RANK_AURA_STYLE.dewdrop;
+  const visual = RANK_VISUALS[rankId] ?? RANK_VISUALS.dewdrop;
   const ringPad = Math.max(3, Math.round(size * 0.055));
+  const [tapBlink, setTapBlink] = useState(false);
+
+  const shouldBlink = blink && size >= 44;
+
+  const triggerManualBlink = () => {
+    if (!shouldBlink) return;
+    setTapBlink(true);
+    window.setTimeout(() => setTapBlink(false), 210);
+  };
 
   return (
     <div
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full select-none ${
+      onClick={shouldBlink ? triggerManualBlink : undefined}
+      className={`relative inline-flex shrink-0 items-center justify-center rounded-full select-none transition-transform duration-150 ${
         animate ? "animate-dd-avatar-float" : ""
-      } ${className}`}
+      } ${shouldBlink ? "cursor-pointer active:scale-95" : ""} ${className}`}
       style={{
         width: size,
         height: size,
-        boxShadow: showAura ? style.glow : undefined,
+        boxShadow: showAura ? visual.glow : undefined,
       }}
     >
       {showAura && (
@@ -89,7 +156,7 @@ export function StormAvatar({
           aria-hidden
           className="animate-dd-aura-spin pointer-events-none absolute inset-0 rounded-full opacity-95"
           style={{
-            background: style.ring,
+            background: visual.ring,
             padding: ringPad,
           }}
         />
@@ -107,10 +174,190 @@ export function StormAvatar({
           className="h-full w-full object-cover"
           draggable={false}
         />
+
+        {/* Calibrated living eyelids over both eyes for natural Pixar blinking */}
+        {shouldBlink &&
+          visual.eyes.map((eye, idx) => (
+            <div
+              key={`${rankId}-eye-${idx}`}
+              aria-hidden
+              className="pointer-events-none absolute overflow-hidden rounded-full"
+              style={{
+                left: `${eye.cx - eye.w / 2}%`,
+                top: `${eye.cy - eye.h / 2}%`,
+                width: `${eye.w}%`,
+                height: `${eye.h}%`,
+              }}
+            >
+              {/* Upper eyelid */}
+              <div
+                className={tapBlink ? "" : "animate-dd-blink-top"}
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transformOrigin: "top center",
+                  transform: tapBlink ? "scaleY(1)" : undefined,
+                  transition: tapBlink ? "transform 95ms ease-in-out" : undefined,
+                  background: `linear-gradient(180deg, ${visual.lidTop} 0%, ${visual.lidBottom} 82%, ${visual.lashColor} 100%)`,
+                  borderBottomLeftRadius: "50%",
+                  borderBottomRightRadius: "50%",
+                }}
+              />
+              {/* Lower eyelid */}
+              <div
+                className={tapBlink ? "" : "animate-dd-blink-bottom"}
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transformOrigin: "bottom center",
+                  transform: tapBlink ? "scaleY(0.35)" : undefined,
+                  transition: tapBlink ? "transform 95ms ease-in-out" : undefined,
+                  background: `linear-gradient(0deg, ${visual.lidBottom} 0%, ${visual.lidTop} 100%)`,
+                }}
+              />
+            </div>
+          ))}
+
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset ring-white/30"
         />
+      </div>
+    </div>
+  );
+}
+
+interface StormAvatarPreviewModalProps {
+  selectedRank: DropRankTier;
+  playerXp: number;
+  isLight: boolean;
+  isAmoled: boolean;
+  onSelectRank: (tier: DropRankTier) => void;
+  onClose: () => void;
+}
+
+/**
+ * Interactive Storm Rank Avatar Showcase modal opened when tapping
+ * Dewdrop / Rainmaker / Hailstorm / Cloudburst / Hurricane on the rank track.
+ */
+export function StormAvatarPreviewModal({
+  selectedRank,
+  playerXp,
+  isLight,
+  isAmoled,
+  onSelectRank,
+  onClose,
+}: StormAvatarPreviewModalProps) {
+  const visual = RANK_VISUALS[selectedRank.id] ?? RANK_VISUALS.dewdrop;
+  const isUnlocked = playerXp >= selectedRank.minXp;
+  const xpNeeded = Math.max(0, selectedRank.minXp - playerXp);
+
+  return (
+    <div
+      onClick={onClose}
+      className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/60 p-5 backdrop-blur-md"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`animate-dd-evolve-burst relative w-full max-w-[330px] rounded-[28px] border p-5 text-center shadow-2xl ${
+          isLight
+            ? "border-sky-200 bg-white text-slate-900"
+            : isAmoled
+            ? "border-white/15 bg-[#090B10] text-white"
+            : "border-sky-400/30 bg-[#0D1C38] text-white"
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close avatar preview"
+          className={`absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full transition ${
+            isLight
+              ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              : "bg-white/10 text-slate-300 hover:bg-white/20"
+          }`}
+        >
+          <X className="h-4 w-4" />
+        </button>
+
+        {/* Living blinking mascot avatar */}
+        <div className="mt-1 flex flex-col items-center">
+          <StormAvatar
+            key={selectedRank.id}
+            rankId={selectedRank.id}
+            size={132}
+            animate
+            blink
+            showAura
+          />
+
+          <span
+            className={`mt-3.5 inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[10.5px] font-black uppercase tracking-wider ${
+              isUnlocked
+                ? `bg-gradient-to-r text-slate-950 ${visual.badgeBg}`
+                : isLight
+                ? "bg-slate-100 text-slate-600"
+                : "bg-white/10 text-slate-300"
+            }`}
+          >
+            {isUnlocked ? (
+              <>
+                <Sparkles className="h-3 w-3" />
+                Unlocked · {selectedRank.minXp} XP
+              </>
+            ) : (
+              <>
+                <Lock className="h-3 w-3" />
+                {xpNeeded} XP more to unlock
+              </>
+            )}
+          </span>
+
+          <h3 className="mt-2 text-xl font-black tracking-tight">
+            {selectedRank.emoji} {selectedRank.name}
+          </h3>
+          <p
+            className={`mt-1 text-xs leading-relaxed ${
+              isLight ? "text-slate-600" : "text-slate-300"
+            }`}
+          >
+            {visual.tagline}
+          </p>
+        </div>
+
+        {/* Quick switcher across all 5 Storm Ranks */}
+        <div className="mt-4 grid grid-cols-5 gap-1.5">
+          {DROP_RANK_TIERS.map((tier) => {
+            const active = tier.id === selectedRank.id;
+            return (
+              <button
+                key={tier.id}
+                type="button"
+                onClick={() => onSelectRank(tier)}
+                className={`flex flex-col items-center rounded-xl border py-1.5 transition active:scale-95 ${
+                  active
+                    ? isLight
+                      ? "border-sky-400 bg-sky-50"
+                      : "border-cyan-400/60 bg-cyan-500/20"
+                    : isLight
+                    ? "border-slate-200 bg-slate-50/70 hover:bg-slate-100"
+                    : "border-white/10 bg-white/[0.04] hover:bg-white/10"
+                }`}
+              >
+                <StormAvatar
+                  rankId={tier.id}
+                  size={28}
+                  animate={false}
+                  blink={false}
+                  showAura={active}
+                />
+                <span className="mt-1 truncate text-[8.5px] font-bold">
+                  {tier.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
@@ -141,7 +388,7 @@ export function StormEvolutionOverlay({
   }, []);
 
   const badgeGradient =
-    RANK_AURA_STYLE[toRank.id]?.badgeBg ?? "from-sky-400 to-cyan-400";
+    RANK_VISUALS[toRank.id]?.badgeBg ?? "from-sky-400 to-cyan-400";
 
   return (
     <div
@@ -154,7 +401,6 @@ export function StormEvolutionOverlay({
       }`}
     >
       <div className="relative flex items-center justify-center">
-        {/* Expanding elemental shockwaves */}
         <span
           aria-hidden
           className="animate-dd-ring pointer-events-none absolute h-36 w-36 rounded-full border-2 border-cyan-400/60"
@@ -167,12 +413,15 @@ export function StormEvolutionOverlay({
 
         <div
           key={revealed ? "new" : "old"}
-          className={revealed ? "animate-dd-evolve-burst" : "scale-95 opacity-80 transition"}
+          className={
+            revealed ? "animate-dd-evolve-burst" : "scale-95 opacity-80 transition"
+          }
         >
           <StormAvatar
             rankId={revealed ? toRank.id : fromRank.id}
             size={136}
             animate={revealed}
+            blink={revealed}
             showAura
           />
         </div>
@@ -208,4 +457,3 @@ export function StormEvolutionOverlay({
     </div>
   );
 }
-

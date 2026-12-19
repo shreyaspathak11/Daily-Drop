@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flame/game.dart';
@@ -78,8 +79,15 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
   bool _isPracticeReplay = false;
   bool _soundMuted = false;
 
+  static const int _stormRushMaxLives = 3;
+
   int _roundIdx = 0;
   List<bool> _results = [];
+  bool _isRushMode = false;
+  int _rushLives = _stormRushMaxLives;
+  List<bool> _rushResults = [];
+  StormRushOutcome? _rushOutcome;
+  int _readsToday = 0;
   String _feedbackLabel = '';
   Color _feedbackColor = const Color(0xFF67E8F9);
   Timer? _autoAdvanceTimer;
@@ -90,6 +98,7 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
   DropRankTier? _evolvedFromRank;
   DropRankTier? _evolvedToRank;
   int _evolvedNewXp = 0;
+  DropRankTier? _previewRank;
 
   @override
   void initState() {
@@ -137,6 +146,7 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
   void _syncPhaseFromState(DailyGameState gameState) {
     if (!gameState.hasLoaded || gameState.rounds.isEmpty) return;
     _syncedInitialPhase = true;
+    _readsToday = _readTodayStoryReads(gameState.editionDate).length;
     final total = gameState.rounds.length;
 
     if (gameState.stats.playedToday && gameState.stats.todayResults.isNotEmpty) {
@@ -162,6 +172,65 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     }
   }
 
+  List<String> _readTodayStoryReads(String editionDate) {
+    try {
+      final raw = ref.read(sharedPrefsProvider).getString(
+            StorageKeys.gameStoryReads,
+          );
+      if (raw == null || raw.isEmpty) return const [];
+      final parsed = jsonDecode(raw) as Map<String, dynamic>;
+      if (parsed['editionDate']?.toString() != editionDate) return const [];
+      return (parsed['ids'] as List<dynamic>? ?? const [])
+          .map((v) => v.toString())
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<String>> _recordTodayStoryRead(
+    String editionDate,
+    String dropId,
+  ) async {
+    final prev = _readTodayStoryReads(editionDate);
+    final next = prev.contains(dropId) ? prev : [...prev, dropId];
+    try {
+      await ref.read(sharedPrefsProvider).setString(
+            StorageKeys.gameStoryReads,
+            jsonEncode({'editionDate': editionDate, 'ids': next}),
+          );
+    } catch (_) {}
+    return next;
+  }
+
+  Future<int> _claimQuestBonus(String questId) async {
+    final beforeState = ref.read(dailyGameProvider);
+    final preXp = beforeState.stats.totalXp;
+    final preRank = DropGameEngine.getRank(preXp).current;
+
+    final awarded =
+        await ref.read(dailyGameProvider.notifier).claimQuest(questId);
+    if (!mounted) return awarded;
+
+    final updated = ref.read(dailyGameProvider);
+    _computeLeaderboardMovement(updated.leaderboard);
+    final postXp = updated.stats.totalXp;
+    if (postXp > preXp) {
+      setState(() => _xpRollFrom = preXp);
+      final postRank = DropGameEngine.getRank(postXp).current;
+      if (postRank.minXp > preRank.minXp) {
+        setState(() {
+          _evolvedFromRank = preRank;
+          _evolvedToRank = postRank;
+          _evolvedNewXp = postXp;
+        });
+        _audioEngine.playEvolution();
+        GameHaptics.evolve();
+      }
+    }
+    return awarded;
+  }
+
   void _startOrResumeRun({bool forceFresh = false}) {
     MotionCurves.impactLight();
     _autoAdvanceTimer?.cancel();
@@ -177,6 +246,8 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     }
 
     setState(() {
+      _isRushMode = false;
+      _rushOutcome = null;
       _isPracticeReplay = gameState.stats.playedToday;
       if (shouldResume && gameState.savedProgress != null) {
         _roundIdx = gameState.savedProgress!.roundIdx;
@@ -204,7 +275,41 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     }
   }
 
-  double _durationForRound(int index) => (6.0 - index * 0.24).clamp(4.7, 6.0);
+  void _startStormRush() {
+    MotionCurves.impactLight();
+    _autoAdvanceTimer?.cancel();
+    final gameState = ref.read(dailyGameProvider);
+    final rushPool = gameState.rushRounds.isNotEmpty
+        ? gameState.rushRounds
+        : gameState.rounds;
+    if (rushPool.isEmpty) return;
+
+    setState(() {
+      _isRushMode = true;
+      _rushLives = _stormRushMaxLives;
+      _rushResults = [];
+      _rushOutcome = null;
+      _roundIdx = 0;
+      _showTutorial = false;
+      _evolvedFromRank = null;
+      _evolvedToRank = null;
+      _phase = _GamePhase.playing;
+    });
+
+    _flameGame.setFullGlassOverflow(false);
+    _flameGame.setFillRatio(0.20);
+    _flameGame.setPaused(false);
+    _flameGame.spawnDrop(durationSeconds: _durationForRound(0, isRush: true));
+    _audioEngine.startMusic();
+    _audioEngine.playSpawn();
+  }
+
+  double _durationForRound(int index, {bool isRush = false}) {
+    if (isRush) {
+      return (4.6 - index * 0.14).clamp(3.2, 4.6);
+    }
+    return (6.0 - index * 0.24).clamp(4.7, 6.0);
+  }
 
   void _dismissTutorial() {
     MotionCurves.tapTick();
@@ -220,8 +325,13 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
   void _handleFlameOutcome(DropActionOutcome outcome) {
     if (!mounted || _phase != _GamePhase.playing) return;
     final gameState = ref.read(dailyGameProvider);
-    if (_roundIdx >= gameState.rounds.length) return;
-    final round = gameState.rounds[_roundIdx];
+    final activeRounds = _isRushMode
+        ? (gameState.rushRounds.isNotEmpty
+            ? gameState.rushRounds
+            : gameState.rounds)
+        : gameState.rounds;
+    if (_roundIdx >= activeRounds.length) return;
+    final round = activeRounds[_roundIdx];
 
     final bool correct = switch (outcome) {
       DropActionOutcome.caught => round.isReal,
@@ -240,15 +350,18 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
       GameHaptics.miss();
     }
 
-    final nextResults = [..._results, correct];
-    final total = gameState.rounds.length;
+    final nextResults = [...(_isRushMode ? _rushResults : _results), correct];
+    final total = activeRounds.length;
     final correctCount = nextResults.where((ok) => ok).length;
+    final nextLives = _isRushMode
+        ? (_rushLives - (correct ? 0 : 1)).clamp(0, _stormRushMaxLives)
+        : _rushLives;
 
     // Update fixed crystal glass water fill smoothly on caught real drops
     _flameGame.setFillRatio(0.20 + (correctCount / total) * 0.72);
 
-    // Save same-day mid-game progress for instant resume later today
-    if (!_isPracticeReplay && _roundIdx + 1 < total) {
+    // Save same-day mid-game progress for instant resume later today (daily mode only)
+    if (!_isRushMode && !_isPracticeReplay && _roundIdx + 1 < total) {
       ref.read(dailyGameProvider.notifier).recordMidGameProgress(
             nextRoundIdx: _roundIdx + 1,
             results: nextResults,
@@ -281,7 +394,12 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     }
 
     setState(() {
-      _results = nextResults;
+      if (_isRushMode) {
+        _rushResults = nextResults;
+        _rushLives = nextLives;
+      } else {
+        _results = nextResults;
+      }
       _feedbackLabel = label;
       _feedbackColor = color;
       _phase = _GamePhase.feedback;
@@ -295,9 +413,80 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     });
   }
 
+  Future<void> _finishStormRush({required bool won}) async {
+    final gameState = ref.read(dailyGameProvider);
+    final rushPool = gameState.rushRounds.isNotEmpty
+        ? gameState.rushRounds
+        : gameState.rounds;
+    final total = rushPool.isEmpty ? _rushResults.length : rushPool.length;
+    final survived = _rushResults.where((ok) => ok).length;
+
+    setState(() {
+      _isRushMode = false;
+      _phase = _GamePhase.summary;
+    });
+    _audioEngine.stopMusic();
+
+    if (won) {
+      _audioEngine.playVictory(isPerfect: true);
+      GameHaptics.victory(isPerfect: true);
+      _flameGame.setIdleMode(fillRatio: 0.96);
+      _flameGame.setFullGlassOverflow(true);
+      final awarded = await _claimQuestBonus(DailyQuestIds.stormRush);
+      if (mounted) {
+        setState(() {
+          _rushOutcome = StormRushOutcome(
+            won: true,
+            survived: survived,
+            total: total,
+            bonusXp: awarded,
+          );
+        });
+      }
+    } else {
+      _audioEngine.playMiss();
+      GameHaptics.miss();
+      _flameGame.setIdleMode(fillRatio: 0.50);
+      _flameGame.setFullGlassOverflow(false);
+      setState(() {
+        _rushOutcome = StormRushOutcome(
+          won: false,
+          survived: survived,
+          total: total,
+          bonusXp: 0,
+        );
+      });
+    }
+  }
+
   Future<void> _advanceToNextDrop() async {
     final gameState = ref.read(dailyGameProvider);
     final nextIdx = _roundIdx + 1;
+
+    if (_isRushMode) {
+      final rushPool = gameState.rushRounds.isNotEmpty
+          ? gameState.rushRounds
+          : gameState.rounds;
+      if (_rushLives <= 0) {
+        await _finishStormRush(won: false);
+        return;
+      }
+      if (nextIdx >= rushPool.length) {
+        await _finishStormRush(won: true);
+        return;
+      }
+      setState(() {
+        _roundIdx = nextIdx;
+        _phase = _GamePhase.playing;
+      });
+      _flameGame.setPaused(false);
+      _flameGame.spawnDrop(
+        durationSeconds: _durationForRound(nextIdx, isRush: true),
+      );
+      _audioEngine.playSpawn();
+      return;
+    }
+
     if (nextIdx >= gameState.rounds.length) {
       final score = _results.where((ok) => ok).length;
       final total =
@@ -378,6 +567,26 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     }
   }
 
+  void _openRankPreview(DropRankTier tier) {
+    _audioEngine.playAvatarPreview();
+    GameHaptics.wheelTick();
+    setState(() => _previewRank = tier);
+  }
+
+  Future<void> _handleReadDropFromWheel(String dropId) async {
+    final gameState = ref.read(dailyGameProvider);
+    final updatedReads =
+        await _recordTodayStoryRead(gameState.editionDate, dropId);
+    if (mounted) {
+      setState(() => _readsToday = updatedReads.length);
+    }
+    if (updatedReads.length >= 2 &&
+        !gameState.stats.completedQuests.contains(DailyQuestIds.read2)) {
+      await _claimQuestBonus(DailyQuestIds.read2);
+    }
+    widget.onJumpToDrop?.call(dropId);
+  }
+
   Future<void> _shareScorecard() async {
     MotionCurves.tapTick();
     final gameState = ref.read(dailyGameProvider);
@@ -393,6 +602,9 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
       appUrl: EnvConfig.webAppUrl,
     );
     await Share.share(text, subject: 'Daily Drop — Catch the Drop');
+    if (!gameState.stats.completedQuests.contains(DailyQuestIds.shareScore)) {
+      await _claimQuestBonus(DailyQuestIds.shareScore);
+    }
   }
 
   @override
@@ -404,9 +616,16 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     _flameGame.setThemeMode(themeMode);
 
     final rounds = gameState.rounds;
-    final totalRounds = rounds.isEmpty ? 6 : rounds.length;
-    final currentRound =
-        (_roundIdx >= 0 && _roundIdx < rounds.length) ? rounds[_roundIdx] : null;
+    final activeRounds = _isRushMode
+        ? (gameState.rushRounds.isNotEmpty ? gameState.rushRounds : rounds)
+        : rounds;
+    final activeResults = _isRushMode ? _rushResults : _results;
+    final totalRounds = activeRounds.isEmpty
+        ? (_isRushMode ? 10 : 6)
+        : activeRounds.length;
+    final currentRound = (_roundIdx >= 0 && _roundIdx < activeRounds.length)
+        ? activeRounds[_roundIdx]
+        : null;
     final screenH = MediaQuery.sizeOf(context).height;
     final topPad = MediaQuery.paddingOf(context).top;
 
@@ -521,34 +740,17 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                                         .withValues(alpha: 0.36),
                               ),
                             ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'DROP ${_roundIdx + 1} / $totalRounds · ${currentRound.sourceTag}',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: SizeConfig.sp(9.5),
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.85,
-                                    color: isLight
-                                        ? const Color(0xFF0284C7)
-                                        : const Color(0xFF7DD3FC),
-                                  ),
-                                ),
-                                SizedBox(height: SizeConfig.h(4)),
-                                Text(
-                                  currentRound.claim,
-                                  textAlign: TextAlign.center,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: SizeConfig.sp(13.8),
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.3,
-                                    color: isLight
-                                        ? const Color(0xFF0F172A)
-                                        : Colors.white,
-                                  ),
-                                ),
-                              ],
+                            child: Text(
+                              currentRound.claim,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: SizeConfig.sp(13.8),
+                                fontWeight: FontWeight.w700,
+                                height: 1.3,
+                                color: isLight
+                                    ? const Color(0xFF0F172A)
+                                    : Colors.white,
+                              ),
                             ),
                           ),
                         ),
@@ -591,7 +793,7 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                   GameHudBar(
                     streak: gameState.stats.streak,
                     totalRounds: totalRounds,
-                    results: _results,
+                    results: activeResults,
                     activeRoundIdx: _roundIdx,
                     isPlaying: _phase == _GamePhase.playing,
                     rankName: gameState.rankInfo.current.name,
@@ -611,52 +813,83 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                       _phase == _GamePhase.feedback)
                     Padding(
                       padding: EdgeInsets.only(top: SizeConfig.h(4)),
-                      child: Builder(
-                        builder: (context) {
-                          final correctCount =
-                              _results.where((ok) => ok).length;
-                          final pct = totalRounds > 0
-                              ? ((correctCount / totalRounds) * 100)
-                                  .round()
-                                  .clamp(0, 100)
-                              : 0;
-                          return Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: SizeConfig.w(10),
-                              vertical: SizeConfig.h(3),
-                            ),
-                            decoration: BoxDecoration(
-                              color: pct == 100
-                                  ? const Color(0xFFF59E0B)
-                                      .withValues(alpha: 0.22)
-                                  : (isLight
-                                      ? Colors.white.withValues(alpha: 0.78)
-                                      : Colors.white.withValues(alpha: 0.10)),
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: pct == 100
-                                    ? const Color(0xFFFDE68A)
-                                        .withValues(alpha: 0.65)
-                                    : (isLight
-                                        ? const Color(0xFFBAE6FD)
-                                        : Colors.white.withValues(alpha: 0.14)),
+                      child: _isRushMode
+                          ? Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: SizeConfig.w(11),
+                                vertical: SizeConfig.h(3.5),
                               ),
-                            ),
-                            child: Text(
-                              '💧 Glass $pct%${pct == 100 ? ' Full!' : ''}',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: SizeConfig.sp(10.2),
-                                fontWeight: FontWeight.w800,
-                                color: pct == 100
-                                    ? const Color(0xFFFDE68A)
-                                    : (isLight
-                                        ? const Color(0xFF0369A1)
-                                        : const Color(0xFFBAE6FD)),
+                              decoration: BoxDecoration(
+                                color: isLight
+                                    ? const Color(0xFFFFFBEB)
+                                    : const Color(0xFFF59E0B)
+                                        .withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: const Color(0xFFFBBF24)
+                                      .withValues(alpha: 0.55),
+                                ),
                               ),
+                              child: Text(
+                                '⚡ Storm Rush  ${'❤️' * _rushLives}${'🖤' * (_stormRushMaxLives - _rushLives).clamp(0, _stormRushMaxLives)}  ${activeResults.length}/$totalRounds',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: SizeConfig.sp(10.2),
+                                  fontWeight: FontWeight.w800,
+                                  color: isLight
+                                      ? const Color(0xFFB45309)
+                                      : const Color(0xFFFDE68A),
+                                ),
+                              ),
+                            )
+                          : Builder(
+                              builder: (context) {
+                                final correctCount =
+                                    activeResults.where((ok) => ok).length;
+                                final pct = totalRounds > 0
+                                    ? ((correctCount / totalRounds) * 100)
+                                        .round()
+                                        .clamp(0, 100)
+                                    : 0;
+                                return Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: SizeConfig.w(10),
+                                    vertical: SizeConfig.h(3),
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: pct == 100
+                                        ? const Color(0xFFF59E0B)
+                                            .withValues(alpha: 0.22)
+                                        : (isLight
+                                            ? Colors.white
+                                                .withValues(alpha: 0.78)
+                                            : Colors.white
+                                                .withValues(alpha: 0.10)),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: pct == 100
+                                          ? const Color(0xFFFDE68A)
+                                              .withValues(alpha: 0.65)
+                                          : (isLight
+                                              ? const Color(0xFFBAE6FD)
+                                              : Colors.white
+                                                  .withValues(alpha: 0.14)),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '💧 Glass $pct%${pct == 100 ? ' Full!' : ''}',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: SizeConfig.sp(10.2),
+                                      fontWeight: FontWeight.w800,
+                                      color: pct == 100
+                                          ? const Color(0xFFFDE68A)
+                                          : (isLight
+                                              ? const Color(0xFF0369A1)
+                                              : const Color(0xFFBAE6FD)),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
                     ),
                   Expanded(
                     child: gameState.isLoading && rounds.isEmpty
@@ -708,6 +941,7 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                                       _flameGame.setPaused(true);
                                       setState(() => _showTutorial = true);
                                     },
+                                    onPreviewRank: _openRankPreview,
                                   ),
                                 _GamePhase.playing || _GamePhase.feedback =>
                                   const SizedBox.shrink(),
@@ -715,17 +949,27 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                                     gameState: gameState,
                                     results: _results,
                                     isPracticeReplay: _isPracticeReplay,
+                                    readsToday: _readsToday,
+                                    rushOutcome: _rushOutcome,
                                     xpRollFrom: _xpRollFrom,
                                     myRankDelta: _myRankDelta,
                                     isNewRank: _isNewRank,
                                     onShareScore: _shareScorecard,
                                     onReplay: () =>
                                         _startOrResumeRun(forceFresh: true),
+                                    onStartStormRush: _startStormRush,
                                     onWheelTick: () {
                                       _audioEngine.playWheelTick();
                                       GameHaptics.wheelTick();
                                     },
-                                    onReadDrop: widget.onJumpToDrop,
+                                    onXpTick: (step, totalSteps) {
+                                      _audioEngine.playXpTick(step, totalSteps);
+                                      GameHaptics.wheelTick();
+                                    },
+                                    onXpComplete: () =>
+                                        _audioEngine.playXpComplete(),
+                                    onPreviewRank: _openRankPreview,
+                                    onReadDrop: _handleReadDropFromWheel,
                                   ),
                               },
                   ),
@@ -741,7 +985,18 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                 ),
               ),
 
-            // 6. STORM AVATAR EVOLUTION CEREMONY OVERLAY
+            // 6. STORM AVATAR PREVIEW MODAL (Clicking Dewdrop / Rainmaker / Hailstorm / Cloudburst / Hurricane)
+            if (_previewRank != null)
+              Positioned.fill(
+                child: StormAvatarPreviewModal(
+                  selectedRank: _previewRank!,
+                  playerXp: gameState.stats.totalXp,
+                  onSelectRank: _openRankPreview,
+                  onClose: () => setState(() => _previewRank = null),
+                ),
+              ),
+
+            // 7. STORM AVATAR EVOLUTION CEREMONY OVERLAY
             if (_evolvedFromRank != null && _evolvedToRank != null)
               Positioned.fill(
                 child: StormEvolutionOverlay(

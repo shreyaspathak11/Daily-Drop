@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -189,63 +191,142 @@ class StormIdentityPill extends StatelessWidget {
   }
 }
 
-/// Video-style single-track glowing white-dot rank bar across all 5 tiers:
+/// Video-style single-track glowing rank bar across all 5 tiers:
 /// Dewdrop -> Rainmaker -> Hailstorm -> Cloudburst -> Hurricane.
+/// Supports live two-tone XP growth animation (y -> y + x) and clickable tiers.
 class VideoRankTrackBar extends StatelessWidget {
   const VideoRankTrackBar({
     super.key,
     required this.rankInfo,
     required this.totalXp,
+    this.baseXp,
+    this.animatedXp,
+    this.xpAnimating = false,
+    this.onSelectTier,
   });
 
   final DropRankProgress rankInfo;
   final int totalXp;
+  final int? baseXp;
+  final int? animatedXp;
+  final bool xpAnimating;
+  final ValueChanged<DropRankTier>? onSelectTier;
+
+  static double _visualLadderFraction(int xp) {
+    final safeXp = xp < 0 ? 0 : xp;
+    final tiers = DropGameEngine.tiers;
+    final segments = tiers.length - 1;
+    var idx = 0;
+    for (var i = 0; i < tiers.length; i++) {
+      if (safeXp >= tiers[i].minXp) idx = i;
+    }
+    final current = tiers[idx];
+    final next = idx + 1 < tiers.length ? tiers[idx + 1] : null;
+    if (next == null) return 1.0;
+    final span = (next.minXp - current.minXp).clamp(1, 100000);
+    final fill = ((safeXp - current.minXp) / span).clamp(0.0, 1.0);
+    final curved = math.pow(fill, 0.55).toDouble();
+    return ((idx + curved) / segments).clamp(0.0, 1.0);
+  }
 
   @override
   Widget build(BuildContext context) {
     final isLight = context.palette.isLight;
-    final pct = rankInfo.overallProgress.clamp(0.04, 1.0);
+    final displayXp = animatedXp ?? totalXp;
+    final startXp = baseXp ?? displayXp;
+    final gained = (displayXp - startXp).clamp(0, 100000);
+    final showGrowthHeader = baseXp != null;
+    final basePct = _visualLadderFraction(startXp);
+    final livePct = _visualLadderFraction(displayXp);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              '${rankInfo.current.emoji} ${rankInfo.current.name} · $totalXp XP',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: SizeConfig.sp(11.5),
-                fontWeight: FontWeight.w700,
-                color: isLight ? const Color(0xFF0F172A) : Colors.white,
+        if (showGrowthHeader)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Before: $startXp XP',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: SizeConfig.sp(10.5),
+                  fontWeight: FontWeight.w700,
+                  color: isLight
+                      ? const Color(0xFF64748B)
+                      : Colors.white.withValues(alpha: 0.65),
+                ),
               ),
-            ),
-            Text(
-              rankInfo.next != null
-                  ? '${rankInfo.xpToNext} XP → ${rankInfo.next!.emoji} ${rankInfo.next!.name}'
-                  : '🌀 Apex Storm',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: SizeConfig.sp(10.5),
-                fontWeight: FontWeight.w600,
-                color: isLight
-                    ? const Color(0xFF0284C7)
-                    : const Color(0xFF7DD3FC),
+              AnimatedScale(
+                scale: xpAnimating ? 1.08 : 1.0,
+                duration: const Duration(milliseconds: 140),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: SizeConfig.w(8),
+                    vertical: SizeConfig.h(2.5),
+                  ),
+                  decoration: BoxDecoration(
+                    color: isLight
+                        ? const Color(0xFFD1FAE5)
+                        : const Color(0xFF10B981).withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '+$gained XP → $displayXp XP',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: SizeConfig.sp(10.5),
+                      fontWeight: FontWeight.w900,
+                      color: isLight
+                          ? const Color(0xFF047857)
+                          : const Color(0xFF6EE7B7),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
-        ),
-        SizeConfig.verticalSpacer(1.0),
+            ],
+          )
+        else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${rankInfo.current.emoji} ${rankInfo.current.name} · $displayXp XP',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: SizeConfig.sp(11.5),
+                  fontWeight: FontWeight.w700,
+                  color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                ),
+              ),
+              Text(
+                rankInfo.next != null
+                    ? '${rankInfo.xpToNext} XP → ${rankInfo.next!.emoji} ${rankInfo.next!.name}'
+                    : '🌀 Apex Storm',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: SizeConfig.sp(10.5),
+                  fontWeight: FontWeight.w600,
+                  color: isLight
+                      ? const Color(0xFF0284C7)
+                      : const Color(0xFF7DD3FC),
+                ),
+              ),
+            ],
+          ),
+        SizeConfig.verticalSpacer(0.9),
         LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
-            final dotCenter = (width * pct).clamp(7.0, width - 7.0);
+            final liveWidth = (width * livePct).clamp(0.0, width);
+            final baseWidth = (width * math.min(basePct, livePct)).clamp(
+              0.0,
+              width,
+            );
+            final dotCenter = liveWidth.clamp(7.0, width - 7.0);
             return SizedBox(
               height: SizeConfig.h(16),
               child: Stack(
                 alignment: Alignment.centerLeft,
                 children: [
                   Container(
-                    height: SizeConfig.h(6),
+                    height: SizeConfig.h(7),
                     decoration: BoxDecoration(
                       color: isLight
                           ? const Color(0xFFCBD5E1)
@@ -253,27 +334,42 @@ class VideoRankTrackBar extends StatelessWidget {
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
-                  Container(
-                    height: SizeConfig.h(6),
-                    width: dotCenter,
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    height: SizeConfig.h(7),
+                    width: liveWidth,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         colors: [
                           Color(0xFF0EA5E9),
-                          Color(0xFF38BDF8),
-                          Color(0xFF818CF8),
+                          Color(0xFF34D399),
+                          Color(0xFF67E8F9),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(999),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF38BDF8).withValues(alpha: 0.55),
-                          blurRadius: 8,
+                          color: const Color(0xFF34D399).withValues(alpha: 0.65),
+                          blurRadius: 10,
                         ),
                       ],
                     ),
                   ),
-                  Positioned(
+                  if (showGrowthHeader && baseWidth > 0)
+                    Container(
+                      height: SizeConfig.h(7),
+                      width: baseWidth,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF0284C7), Color(0xFF38BDF8)],
+                        ),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
                     left: dotCenter - 7,
                     child: Container(
                       width: 14,
@@ -283,13 +379,15 @@ class VideoRankTrackBar extends StatelessWidget {
                         shape: BoxShape.circle,
                         border: isLight
                             ? Border.all(
-                                color: const Color(0xFF0284C7),
+                                color: showGrowthHeader
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFF0284C7),
                                 width: 2,
                               )
                             : null,
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF67E8F9).withValues(alpha: 0.9),
+                            color: const Color(0xFF34D399).withValues(alpha: 0.9),
                             blurRadius: 10,
                             spreadRadius: 2,
                           ),
@@ -309,52 +407,75 @@ class VideoRankTrackBar extends StatelessWidget {
             final isCurrent = tier.id == rankInfo.current.id;
             final isApex = tier.id == 'hurricane';
             final reached = totalXp >= tier.minXp;
-            return Flexible(
-              child: Column(
-                children: [
-                  Text(
-                    tier.emoji,
-                    style: TextStyle(fontSize: SizeConfig.sp(12.5)),
-                  ),
-                  SizedBox(height: SizeConfig.h(2)),
-                  Text(
-                    tier.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: SizeConfig.sp(9.0),
-                      fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
-                      color: isCurrent
-                          ? (isLight
-                              ? const Color(0xFF0284C7)
-                              : const Color(0xFF67E8F9))
-                          : isApex
+            return Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onSelectTier != null ? () => onSelectTier!(tier) : null,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: SizeConfig.h(3)),
+                  child: Column(
+                    children: [
+                      Text(
+                        tier.emoji,
+                        style: TextStyle(fontSize: SizeConfig.sp(12.5)),
+                      ),
+                      SizedBox(height: SizeConfig.h(2)),
+                      Text(
+                        tier.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: SizeConfig.sp(9.0),
+                          fontWeight:
+                              isCurrent ? FontWeight.w800 : FontWeight.w600,
+                          color: isCurrent
                               ? (isLight
-                                  ? const Color(0xFF4F46E5)
-                                  : const Color(0xFFA5B4FC))
-                              : reached
+                                  ? const Color(0xFF0284C7)
+                                  : const Color(0xFF67E8F9))
+                              : isApex
                                   ? (isLight
-                                      ? const Color(0xFF334155)
-                                      : Colors.white.withValues(alpha: 0.82))
-                                  : (isLight
-                                      ? const Color(0xFF94A3B8)
-                                      : Colors.white.withValues(alpha: 0.40)),
-                    ),
+                                      ? const Color(0xFF4F46E5)
+                                      : const Color(0xFFA5B4FC))
+                                  : reached
+                                      ? (isLight
+                                          ? const Color(0xFF334155)
+                                          : Colors.white
+                                              .withValues(alpha: 0.82))
+                                      : (isLight
+                                          ? const Color(0xFF94A3B8)
+                                          : Colors.white
+                                              .withValues(alpha: 0.40)),
+                        ),
+                      ),
+                      Text(
+                        '${tier.minXp}',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: SizeConfig.sp(8.0),
+                          color: isLight
+                              ? const Color(0xFF94A3B8)
+                              : Colors.white.withValues(alpha: 0.36),
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    '${tier.minXp}',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: SizeConfig.sp(8.0),
-                      color: isLight
-                          ? const Color(0xFF94A3B8)
-                          : Colors.white.withValues(alpha: 0.36),
-                    ),
-                  ),
-                ],
+                ),
               ),
             );
           }).toList(),
         ),
+        if (onSelectTier != null) ...[
+          SizedBox(height: SizeConfig.h(3)),
+          Text(
+            'Tap any Storm Rank above to preview its avatar',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: SizeConfig.sp(9.2),
+              color: isLight
+                  ? const Color(0xFF64748B)
+                  : Colors.white.withValues(alpha: 0.48),
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -27,16 +27,44 @@ class GameRound {
   }
 }
 
+class DailyQuestIds {
+  DailyQuestIds._();
+
+  static const String stormRush = 'storm_rush';
+  static const String read2 = 'read_2';
+  static const String shareScore = 'share_score';
+
+  static const Map<String, int> rewards = {
+    stormRush: 10,
+    read2: 3,
+    shareScore: 2,
+  };
+
+  static const int maxDailyBonusXp = 15;
+
+  static int bonusXpFor(List<String> completedQuests) {
+    final seen = <String>{};
+    var total = 0;
+    for (final q in completedQuests) {
+      if (!seen.add(q)) continue;
+      total += rewards[q] ?? 0;
+    }
+    return total.clamp(0, maxDailyBonusXp);
+  }
+}
+
 class ScoreHistoryItem {
   const ScoreHistoryItem({
     required this.editionDate,
     required this.score,
     required this.totalRounds,
+    this.bonusXp = 0,
   });
 
   final String editionDate;
   final int score;
   final int totalRounds;
+  final int bonusXp;
 }
 
 class NetXpResult {
@@ -109,6 +137,8 @@ class DailyGameStats {
     this.playedToday = false,
     this.todayScore,
     this.todayResults = const [],
+    this.todayBonusXp = 0,
+    this.completedQuests = const [],
   });
 
   final int streak;
@@ -118,16 +148,20 @@ class DailyGameStats {
   final bool playedToday;
   final int? todayScore;
   final List<bool> todayResults;
+  final int todayBonusXp;
+  final List<String> completedQuests;
 }
 
 class GameSaveResult {
   const GameSaveResult({
     required this.stats,
     required this.leaderboard,
+    this.bonusAwarded = 0,
   });
 
   final DailyGameStats stats;
   final List<LeaderboardEntry> leaderboard;
+  final int bonusAwarded;
 }
 
 class DailyGameData {
@@ -135,6 +169,7 @@ class DailyGameData {
     required this.editionDate,
     required this.title,
     required this.rounds,
+    this.rushRounds = const [],
     required this.stats,
     this.leaderboard = const [],
   });
@@ -142,6 +177,7 @@ class DailyGameData {
   final String editionDate;
   final String title;
   final List<GameRound> rounds;
+  final List<GameRound> rushRounds;
   final DailyGameStats stats;
   final List<LeaderboardEntry> leaderboard;
 }
@@ -295,6 +331,7 @@ class DropGameEngine {
           editionDate: key,
           score: item.score,
           totalRounds: item.totalRounds,
+          bonusXp: item.bonusXp,
         );
       }
     }
@@ -315,7 +352,8 @@ class DropGameEngine {
           xp = (xp - penalty).clamp(0, 1000000);
         }
       }
-      xp += calculateRunXp(entry.score, entry.totalRounds);
+      final bonus = entry.bonusXp.clamp(0, DailyQuestIds.maxDailyBonusXp);
+      xp += calculateRunXp(entry.score, entry.totalRounds) + bonus;
       prevDate = entry.editionDate;
     }
 

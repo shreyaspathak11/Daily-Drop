@@ -70,17 +70,6 @@ class _StoryWheelState extends State<StoryWheel> {
     super.dispose();
   }
 
-  void _stepTo(int idx) {
-    if (_ordered.isEmpty) return;
-    final target = idx.clamp(0, _ordered.length - 1);
-    if (target == _activeIndex) return;
-    _pageController.animateToPage(
-      target,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (_ordered.isEmpty) return const SizedBox.shrink();
@@ -101,52 +90,9 @@ class _StoryWheelState extends State<StoryWheel> {
         ? const Color(0xFF64748B)
         : Colors.white.withValues(alpha: 0.6);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: SizeConfig.w(4)),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    LucideIcons.rotateCw,
-                    size: SizeConfig.r(13),
-                    color: isLight
-                        ? const Color(0xFF0369A1)
-                        : const Color(0xFF67E8F9),
-                  ),
-                  SizedBox(width: SizeConfig.w(5)),
-                  Text(
-                    'Spin the Story Wheel',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: SizeConfig.sp(11.5),
-                      fontWeight: FontWeight.w800,
-                      color: isLight
-                          ? const Color(0xFF0369A1)
-                          : const Color(0xFFBAE6FD),
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                '${_activeIndex + 1} / ${_ordered.length}',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: SizeConfig.sp(10.5),
-                  fontWeight: FontWeight.w700,
-                  color: subText,
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizeConfig.verticalSpacer(0.8),
-        SizedBox(
-          height: SizeConfig.h(168),
-          child: PageView.builder(
+    return SizedBox(
+      height: SizeConfig.h(168),
+      child: PageView.builder(
             controller: _pageController,
             physics: const BouncingScrollPhysics(),
             itemCount: _ordered.length,
@@ -336,91 +282,7 @@ class _StoryWheelState extends State<StoryWheel> {
               );
             },
           ),
-        ),
-        if (_ordered.length > 1) ...[
-          SizeConfig.verticalSpacer(0.5),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _WheelArrowButton(
-                icon: LucideIcons.chevronLeft,
-                isLight: isLight,
-                onTap: () => _stepTo(_activeIndex - 1),
-              ),
-              SizedBox(width: SizeConfig.w(10)),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(_ordered.length, (i) {
-                  final active = i == _activeIndex;
-                  final missed = _ordered[i].wasMissed;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: EdgeInsets.symmetric(horizontal: SizeConfig.w(2.5)),
-                    height: SizeConfig.h(5),
-                    width: active ? SizeConfig.w(18) : SizeConfig.w(5.5),
-                    decoration: BoxDecoration(
-                      color: active
-                          ? const Color(0xFF38BDF8)
-                          : missed
-                              ? const Color(0xFFF59E0B).withValues(alpha: 0.6)
-                              : (isLight
-                                  ? const Color(0xFFCBD5E1)
-                                  : Colors.white.withValues(alpha: 0.25)),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  );
-                }),
-              ),
-              SizedBox(width: SizeConfig.w(10)),
-              _WheelArrowButton(
-                icon: LucideIcons.chevronRight,
-                isLight: isLight,
-                onTap: () => _stepTo(_activeIndex + 1),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _WheelArrowButton extends StatelessWidget {
-  const _WheelArrowButton({
-    required this.icon,
-    required this.isLight,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final bool isLight;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: SizeConfig.r(26),
-        height: SizeConfig.r(26),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: isLight
-              ? Colors.white
-              : Colors.white.withValues(alpha: 0.10),
-          border: Border.all(
-            color: isLight
-                ? const Color(0xFFBAE6FD)
-                : Colors.white.withValues(alpha: 0.16),
-          ),
-        ),
-        child: Icon(
-          icon,
-          size: SizeConfig.r(14),
-          color: isLight ? const Color(0xFF334155) : Colors.white,
-        ),
-      ),
-    );
+        );
   }
 }
 

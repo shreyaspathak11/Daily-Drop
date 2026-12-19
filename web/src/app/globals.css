@@ -838,3 +838,64 @@ html[data-theme="amoled"] body {
 .animate-dd-rank-row {
   animation: ddRankRowIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* Lifelike Pixar-style periodic single + double eye blink for Storm Avatars */
+@keyframes ddEyeBlinkTop {
+  0%,
+  39%,
+  45%,
+  81%,
+  86%,
+  90%,
+  95%,
+  100% {
+    transform: scaleY(0);
+  }
+  42%,
+  83.5%,
+  92.5% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes ddEyeBlinkBottom {
+  0%,
+  39%,
+  45%,
+  81%,
+  86%,
+  90%,
+  95%,
+  100% {
+    transform: scaleY(0);
+  }
+  42%,
+  83.5%,
+  92.5% {
+    transform: scaleY(0.35);
+  }
+}
+
+@keyframes ddXpSurgeGlow {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.35);
+  }
+}
+
+.animate-dd-blink-top {
+  transform-origin: top center;
+  animation: ddEyeBlinkTop 4.4s ease-in-out infinite;
+}
+
+.animate-dd-blink-bottom {
+  transform-origin: bottom center;
+  animation: ddEyeBlinkBottom 4.4s ease-in-out infinite;
+}
+
+.animate-dd-xp-surge {
+  animation: ddXpSurgeGlow 0.55s ease-in-out infinite;
+}

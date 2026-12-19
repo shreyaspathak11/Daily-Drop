@@ -32,6 +32,12 @@ class CatchTheDropAudioEngine {
   late final Uint8List _perfectVictoryWav = _buildVictoryWav(isPerfect: true);
   late final Uint8List _wheelTickWav = _buildWheelTickWav();
   late final Uint8List _evolutionWav = _buildEvolutionWav();
+  late final Uint8List _xpCompleteWav = _buildXpCompleteWav();
+  late final Uint8List _avatarPreviewWav = _buildAvatarPreviewWav();
+  late final List<Uint8List> _xpTickWavs = List<Uint8List>.generate(
+    8,
+    (idx) => _buildXpTickWav(idx / 7.0),
+  );
 
   bool get isMuted => _muted;
 
@@ -101,6 +107,21 @@ class CatchTheDropAudioEngine {
   void playWheelTick() => _playSfx(_wheelTickWav);
 
   void playEvolution() => _playSfx(_evolutionWav);
+
+  void playXpTick(int stepIndex, int totalSteps) {
+    final ratio = totalSteps > 1
+        ? (stepIndex / (totalSteps - 1)).clamp(0.0, 1.0)
+        : 1.0;
+    final idx = (ratio * (_xpTickWavs.length - 1)).round().clamp(
+          0,
+          _xpTickWavs.length - 1,
+        );
+    _playSfx(_xpTickWavs[idx]);
+  }
+
+  void playXpComplete() => _playSfx(_xpCompleteWav);
+
+  void playAvatarPreview() => _playSfx(_avatarPreviewWav);
 
   Future<void> dispose() async {
     _musicActive = false;
@@ -341,6 +362,57 @@ class CatchTheDropAudioEngine {
         final env = math.exp(-lt * 5.2) * math.min(1.0, lt / 0.015);
         samples[i] += math.sin(2 * math.pi * freq * lt) * env * 0.24;
       }
+    }
+    return _encodeMonoWav(samples);
+  }
+
+  static Uint8List _buildXpTickWav(double ratio) {
+    const dur = 0.14;
+    final n = (dur * _sampleRate).round();
+    final samples = List<double>.filled(n, 0.0);
+    final baseFreq = 523.25 * math.pow(2.0, ratio.clamp(0.0, 1.0));
+    double phase = 0;
+    for (var i = 0; i < n; i++) {
+      final t = i / _sampleRate;
+      final freq = baseFreq * (1.0 + 0.06 * (t / dur));
+      phase += 2 * math.pi * freq / _sampleRate;
+      final env = math.exp(-t * 24.0) * math.min(1.0, t / 0.008);
+      samples[i] = math.sin(phase) * env * 0.36;
+    }
+    return _encodeMonoWav(samples);
+  }
+
+  static Uint8List _buildXpCompleteWav() {
+    const notes = [1046.5, 1318.5];
+    const step = 0.055;
+    const tail = 0.34;
+    final dur = notes.length * step + tail;
+    final n = (dur * _sampleRate).round();
+    final samples = List<double>.filled(n, 0.0);
+    for (var idx = 0; idx < notes.length; idx++) {
+      final startSample = (idx * step * _sampleRate).round();
+      final freq = notes[idx];
+      for (var i = startSample; i < n; i++) {
+        final lt = (i - startSample) / _sampleRate;
+        if (lt > tail) break;
+        final env = math.exp(-lt * 9.0) * math.min(1.0, lt / 0.012);
+        samples[i] += math.sin(2 * math.pi * freq * lt) * env * 0.30;
+      }
+    }
+    return _encodeMonoWav(samples);
+  }
+
+  static Uint8List _buildAvatarPreviewWav() {
+    const dur = 0.16;
+    final n = (dur * _sampleRate).round();
+    final samples = List<double>.filled(n, 0.0);
+    double phase = 0;
+    for (var i = 0; i < n; i++) {
+      final t = i / _sampleRate;
+      final freq = 660 + 330 * (t / dur);
+      phase += 2 * math.pi * freq / _sampleRate;
+      final env = math.exp(-t * 20.0) * math.min(1.0, t / 0.01);
+      samples[i] = math.sin(phase) * env * 0.32;
     }
     return _encodeMonoWav(samples);
   }

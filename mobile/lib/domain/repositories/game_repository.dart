@@ -10,6 +10,11 @@ abstract class GameRepository {
     required List<bool> results,
   });
 
+  Future<GameSaveResult> claimQuest({
+    required String editionDate,
+    required String questId,
+  });
+
   SavedDayProgress? readSameDayProgress(String editionDate);
 
   Future<void> saveSameDayProgress(SavedDayProgress? progress);

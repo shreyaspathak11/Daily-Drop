@@ -131,10 +131,11 @@ class GameHudBar extends StatelessWidget {
                       }
                       return Padding(
                         padding: EdgeInsets.symmetric(
-                          horizontal: SizeConfig.w(2.2),
+                          horizontal:
+                              SizeConfig.w(totalRounds > 6 ? 1.1 : 2.2),
                         ),
                         child: GlossyTeardropIcon(
-                          size: SizeConfig.r(13),
+                          size: SizeConfig.r(totalRounds > 6 ? 9.5 : 13),
                           state: pipState,
                         ),
                       );

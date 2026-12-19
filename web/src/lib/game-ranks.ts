@@ -7,6 +7,29 @@ export interface GameRound {
   source_tag: string;
 }
 
+export type DailyQuestId = "storm_rush" | "read_2" | "share_score";
+
+export const DAILY_QUEST_REWARDS: Record<DailyQuestId, number> = {
+  storm_rush: 10,
+  read_2: 3,
+  share_score: 2,
+};
+
+export const MAX_DAILY_BONUS_XP = 15;
+
+export function calculateBonusXpFromQuests(quests: string[]): number {
+  const seen = new Set<string>();
+  let total = 0;
+  for (const q of quests) {
+    if (seen.has(q)) continue;
+    seen.add(q);
+    if (q in DAILY_QUEST_REWARDS) {
+      total += DAILY_QUEST_REWARDS[q as DailyQuestId];
+    }
+  }
+  return Math.min(MAX_DAILY_BONUS_XP, total);
+}
+
 export interface DailyGameStats {
   streak: number;
   totalXp: number;
@@ -15,6 +38,8 @@ export interface DailyGameStats {
   playedToday: boolean;
   todayScore: number | null;
   todayResults: boolean[];
+  todayBonusXp?: number;
+  completedQuests?: DailyQuestId[];
 }
 
 export interface LeaderboardEntry {
@@ -31,6 +56,7 @@ export interface DailyGameResponse {
   edition_date: string;
   title: string;
   rounds: GameRound[];
+  rush_rounds?: GameRound[];
   stats: DailyGameStats;
   leaderboard: LeaderboardEntry[];
 }
@@ -173,6 +199,7 @@ export interface ScoreHistoryItem {
   editionDate: string;
   score: number;
   totalRounds: number;
+  bonusXp?: number;
 }
 
 /**
@@ -210,7 +237,11 @@ export function calculateNetXpAndPenalty(
         xp = Math.max(0, xp - penalty);
       }
     }
-    xp += calculateRunXp(entry.score, entry.totalRounds);
+    const bonus = Math.min(
+      MAX_DAILY_BONUS_XP,
+      Math.max(0, Math.round(Number(entry.bonusXp) || 0))
+    );
+    xp += calculateRunXp(entry.score, entry.totalRounds) + bonus;
     prevDate = entry.editionDate;
   }
 

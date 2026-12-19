@@ -4,6 +4,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
+import 'package:daily_drop/domain/entities/game_entity.dart';
 import 'package:daily_drop/presentation/features/game/controller/game_controller.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_arcade_painters.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_hud_bar.dart';
@@ -17,12 +18,14 @@ class GameIntroOverlay extends StatefulWidget {
     required this.onPlay,
     required this.onRestart,
     required this.onOpenTutorial,
+    this.onPreviewRank,
   });
 
   final DailyGameState gameState;
   final VoidCallback onPlay;
   final VoidCallback onRestart;
   final VoidCallback onOpenTutorial;
+  final ValueChanged<DropRankTier>? onPreviewRank;
 
   @override
   State<GameIntroOverlay> createState() => _GameIntroOverlayState();
@@ -143,6 +146,7 @@ class _GameIntroOverlayState extends State<GameIntroOverlay> {
                               VideoRankTrackBar(
                                 rankInfo: gameState.rankInfo,
                                 totalXp: gameState.stats.totalXp,
+                                onSelectTier: widget.onPreviewRank,
                               ),
                             ],
                           ),
