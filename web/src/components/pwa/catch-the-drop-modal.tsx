@@ -1,40 +1,58 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
-  ArrowRight,
-  BookOpen,
   Check,
   Flame,
   HelpCircle,
   Loader2,
   Share2,
+  Sparkles,
   Timer,
+  TrendingDown,
+  TrendingUp,
   Trophy,
+  Volume2,
+  VolumeX,
   Waves,
   X,
 } from "lucide-react";
 
+import { DailyQuestsCard } from "@/components/pwa/daily-quests-card";
+import {
+  getStormIdentitySentence,
+  StormAvatar,
+  StormAvatarPreviewModal,
+  StormEvolutionOverlay,
+} from "@/components/pwa/storm-avatar";
+import { StoryWheel, type StoryWheelItem } from "@/components/pwa/story-wheel";
 import { usePreferences } from "@/components/settings/preferences-provider";
 import {
+  useClaimGameQuestMutation,
   useDailyGameQuery,
   useSubmitGameScoreMutation,
 } from "@/hooks/use-daily-queries";
+import { CatchTheDropAudioEngine } from "@/lib/game/catch-the-drop-audio";
 import {
   CatchTheDropCanvasEngine,
   type DropActionOutcome,
 } from "@/lib/game/catch-the-drop-engine";
+import { CatchTheDropHaptics } from "@/lib/game/catch-the-drop-haptics";
 import {
   buildShareScorecard,
+  calculateBonusXpFromQuests,
   calculateNetXpAndPenalty,
   calculateRunXp,
   calculateStreak,
+  DAILY_QUEST_REWARDS,
   DROP_RANK_TIERS,
   getPlayerRank,
   getTodayIstEditionDate,
+  mergeStormRushQuestEntries,
   type DailyGameStats,
+  type DailyQuestId,
+  type DropRankTier,
   type GameRound,
   type LeaderboardEntry,
 } from "@/lib/game-ranks";
@@ -47,25 +65,108 @@ interface CatchTheDropModalProps {
 
 const LOCAL_HISTORY_KEY = "dd_catch_drop_history_v2";
 const LOCAL_PROGRESS_KEY = "dd_catch_drop_progress_v2";
+const LOCAL_READS_KEY = "dd_quest_reads_v1";
 const TUTORIAL_SEEN_KEY = "dd_game_tutorial_seen_v1";
+const SOUND_MUTED_KEY = "dd_game_sound_muted_v1";
+const PREV_LEADERBOARD_RANK_KEY = "dd_game_prev_rank_v1";
 const FEEDBACK_AUTO_ADVANCE_MS = 900;
+const STORM_RUSH_LIVES = 3;
 
-function getStormJourneyLine(rankId: string): string {
-  switch (rankId) {
-    case "rainmaker":
-      return "Your clouds are gathering — play daily to grow into a 🌀 Hurricane.";
-    case "hailstorm":
-      return "Serious storm momentum — keep playing daily to reach 🌀 Hurricane!";
-    case "cloudburst":
-      return "Almost apex power — one final daily surge unlocks 🌀 Hurricane!";
-    case "hurricane":
-      return "Apex storm unlocked — you rose all the way from 💧 Dewdrop to 🌀 Hurricane!";
-    default:
-      return "Every 🌀 Hurricane starts as a single 💧 Dewdrop — play daily to grow your storm.";
+function readTodayStoryReads(editionDate: string): string[] {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_READS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { editionDate?: string; ids?: string[] };
+    if (parsed.editionDate !== editionDate || !Array.isArray(parsed.ids)) {
+      return [];
+    }
+    return parsed.ids.filter((v): v is string => typeof v === "string");
+  } catch {
+    return [];
   }
 }
 
-function durationForRound(index: number): number {
+function recordTodayStoryRead(editionDate: string, dropId: string): string[] {
+  const prev = readTodayStoryReads(editionDate);
+  const next = prev.includes(dropId) ? prev : [...prev, dropId];
+  try {
+    window.localStorage.setItem(
+      LOCAL_READS_KEY,
+      JSON.stringify({ editionDate, ids: next })
+    );
+  } catch {
+    // Ignore storage errors
+  }
+  return next;
+}
+
+function readSavedLeaderboardRank(): number | null {
+  try {
+    const raw = window.localStorage.getItem(PREV_LEADERBOARD_RANK_KEY);
+    if (!raw) return null;
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLeaderboardRank(rank: number): void {
+  try {
+    window.localStorage.setItem(PREV_LEADERBOARD_RANK_KEY, String(rank));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function getVisualLadderPct(xp: number): number {
+  const safeXp = Math.max(0, xp);
+  const tierCount = DROP_RANK_TIERS.length - 1;
+  let idx = 0;
+  for (let i = 0; i < DROP_RANK_TIERS.length; i += 1) {
+    if (safeXp >= DROP_RANK_TIERS[i].minXp) {
+      idx = i;
+    }
+  }
+  const current = DROP_RANK_TIERS[idx];
+  const next = DROP_RANK_TIERS[idx + 1] ?? null;
+  if (!next) return 100;
+  const span = Math.max(1, next.minXp - current.minXp);
+  const fill = Math.min(1, Math.max(0, (safeXp - current.minXp) / span));
+  const curved = Math.pow(fill, 0.55);
+  return Math.min(100, Math.max(0, ((idx + curved) / tierCount) * 100));
+}
+
+function getGlassCompletionMessage(score: number, total: number): {
+  title: string;
+  body: string;
+  tone: "full" | "half" | "low";
+} {
+  if (total > 0 && score >= total) {
+    return {
+      title: "Glass Full & Overflowing! ✨",
+      body: "You gathered all the important headlines today — nothing slipped past you!",
+      tone: "full",
+    };
+  }
+  if (score >= Math.max(2, Math.ceil(total * 0.35))) {
+    return {
+      title: "Half Water, Half Air — Never Empty 🌤️",
+      body: "No worries! Your glass is filled with half water and half air, not empty. See you tomorrow — stay updated and spin through the drops you missed!",
+      tone: "half",
+    };
+  }
+  return {
+    title: "Every Ocean Starts With One Drop 🌊",
+    body: "No worries — spin the Story Wheel below to catch up on today's real headlines. Tomorrow is your comeback!",
+    tone: "low",
+  };
+}
+
+function durationForRound(index: number, isRush = false): number {
+  if (isRush) {
+    return Math.max(3.2, Math.min(4.6, 4.6 - index * 0.14));
+  }
   return Math.max(4.7, Math.min(6.0, 6.0 - index * 0.24));
 }
 
@@ -74,6 +175,8 @@ interface LocalScoreEntry {
   score: number;
   totalRounds: number;
   results: boolean[];
+  bonusXp?: number;
+  completedQuests?: string[];
 }
 
 interface SavedDayProgress {
@@ -113,6 +216,10 @@ function readLocalStats(editionDate: string): DailyGameStats {
       playedToday: Boolean(todayEntry),
       todayScore: todayEntry?.score ?? null,
       todayResults: todayEntry?.results ?? [],
+      todayBonusXp: todayEntry?.bonusXp ?? 0,
+      completedQuests: Array.isArray(todayEntry?.completedQuests)
+        ? todayEntry!.completedQuests
+        : [],
     };
   } catch {
     return {
@@ -123,6 +230,8 @@ function readLocalStats(editionDate: string): DailyGameStats {
       playedToday: false,
       todayScore: null,
       todayResults: [],
+      todayBonusXp: 0,
+      completedQuests: [],
     };
   }
 }
@@ -131,15 +240,76 @@ function saveLocalScore(entry: LocalScoreEntry): DailyGameStats {
   try {
     const raw = window.localStorage.getItem(LOCAL_HISTORY_KEY);
     const prev: LocalScoreEntry[] = raw ? JSON.parse(raw) : [];
+    const existingToday = Array.isArray(prev)
+      ? prev.find((item) => item.editionDate === entry.editionDate)
+      : undefined;
     const filtered = Array.isArray(prev)
       ? prev.filter((item) => item.editionDate !== entry.editionDate)
       : [];
-    const next = [entry, ...filtered].slice(0, 180);
+    const mergedEntry: LocalScoreEntry = {
+      ...entry,
+      bonusXp: entry.bonusXp ?? existingToday?.bonusXp ?? 0,
+      completedQuests:
+        entry.completedQuests ?? existingToday?.completedQuests ?? [],
+    };
+    const next = [mergedEntry, ...filtered].slice(0, 180);
     window.localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage errors
   }
   return readLocalStats(entry.editionDate);
+}
+
+function saveLocalQuestClaim(
+  editionDate: string,
+  questId: DailyQuestId,
+  rushScore?: number
+): { stats: DailyGameStats; newlyAwarded: number } {
+  let newlyAwarded = 0;
+  try {
+    const raw = window.localStorage.getItem(LOCAL_HISTORY_KEY);
+    const prev: LocalScoreEntry[] = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(prev) ? prev : [];
+    const existing = list.find((item) => item.editionDate === editionDate);
+    const prevQuests = Array.isArray(existing?.completedQuests)
+      ? existing!.completedQuests
+      : [];
+
+    let nextQuests: string[];
+    if (questId === "storm_rush") {
+      const merged = mergeStormRushQuestEntries(prevQuests, rushScore ?? 10);
+      nextQuests = merged.nextQuests;
+      newlyAwarded = merged.deltaAwarded;
+    } else {
+      const alreadyDone = prevQuests.includes(questId);
+      nextQuests = alreadyDone ? prevQuests : [...prevQuests, questId];
+      newlyAwarded = alreadyDone ? 0 : DAILY_QUEST_REWARDS[questId];
+    }
+    const nextBonus = calculateBonusXpFromQuests(nextQuests);
+
+    const updatedEntry: LocalScoreEntry = existing
+      ? {
+          ...existing,
+          bonusXp: nextBonus,
+          completedQuests: nextQuests,
+        }
+      : {
+          editionDate,
+          score: 0,
+          totalRounds: 6,
+          results: [],
+          bonusXp: nextBonus,
+          completedQuests: nextQuests,
+        };
+    const filtered = list.filter((item) => item.editionDate !== editionDate);
+    window.localStorage.setItem(
+      LOCAL_HISTORY_KEY,
+      JSON.stringify([updatedEntry, ...filtered].slice(0, 180))
+    );
+  } catch {
+    // Ignore storage errors
+  }
+  return { stats: readLocalStats(editionDate), newlyAwarded };
 }
 
 function readSameDayProgress(editionDate: string): SavedDayProgress | null {
@@ -239,9 +409,21 @@ export function CatchTheDropModal({
 
   const { data: gameData, isPending: gamePending } = useDailyGameQuery(open);
   const { mutateAsync: submitGameScore } = useSubmitGameScoreMutation();
+  const { mutateAsync: claimGameQuest } = useClaimGameQuestMutation();
 
   const [editionDate, setEditionDate] = useState(getTodayIstEditionDate());
   const [rounds, setRounds] = useState<GameRound[]>([]);
+  const [rushRounds, setRushRounds] = useState<GameRound[]>([]);
+  const [gameMode, setGameMode] = useState<"daily" | "rush">("daily");
+  const [rushLives, setRushLives] = useState(STORM_RUSH_LIVES);
+  const [rushResults, setRushResults] = useState<boolean[]>([]);
+  const [rushBanner, setRushBanner] = useState<{
+    won: boolean;
+    survived: number;
+    total: number;
+    bonusXp: number;
+  } | null>(null);
+  const [readsToday, setReadsToday] = useState(0);
   const [stats, setStats] = useState<DailyGameStats>({
     streak: 0,
     totalXp: 0,
@@ -250,11 +432,13 @@ export function CatchTheDropModal({
     playedToday: false,
     todayScore: null,
     todayResults: [],
+    todayBonusXp: 0,
+    completedQuests: [],
   });
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
 
   const [phase, setPhase] = useState<"intro" | "playing" | "feedback" | "summary">("intro");
-  const [summaryTab, setSummaryTab] = useState<"victory" | "leaderboard" | "stories">("victory");
+  const [summaryTab, setSummaryTab] = useState<"victory" | "leaderboard">("victory");
   const [roundIdx, setRoundIdx] = useState(0);
   const [results, setResults] = useState<boolean[]>([]);
   const [feedbackBanner, setFeedbackBanner] = useState<{
@@ -262,41 +446,268 @@ export function CatchTheDropModal({
     tone: "catch" | "burst" | "wrong";
   } | null>(null);
   const [earnedXp, setEarnedXp] = useState(0);
+  const [displayedXp, setDisplayedXp] = useState(0);
+  const [xpRollTarget, setXpRollTarget] = useState<{
+    from: number;
+    to: number;
+    playSound: boolean;
+  } | null>(null);
+  const [xpAnimating, setXpAnimating] = useState(false);
+  const [previewRank, setPreviewRank] = useState<DropRankTier | null>(null);
+  const [evolutionBanner, setEvolutionBanner] = useState<{
+    from: DropRankTier;
+    to: DropRankTier;
+    newXp: number;
+  } | null>(null);
+  const [leaderboardDelta, setLeaderboardDelta] = useState<{
+    delta: number;
+    isNew: boolean;
+  } | null>(null);
   const [copiedShare, setCopiedShare] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
+  const [soundMuted, setSoundMuted] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem(SOUND_MUTED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<CatchTheDropCanvasEngine | null>(null);
+  const audioRef = useRef<CatchTheDropAudioEngine | null>(null);
   const pillRef = useRef<HTMLDivElement | null>(null);
   const initializedOpenRef = useRef<boolean>(false);
   const autoAdvanceTimerRef = useRef<number | null>(null);
+
+  const toggleSound = () => {
+    setSoundMuted((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SOUND_MUTED_KEY, next ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+      audioRef.current?.setMuted(next);
+      return next;
+    });
+  };
 
   // Latest state refs for 60fps Canvas callback without tearing down the engine
   const stateRef = useRef({
     editionDate,
     rounds,
+    rushRounds,
+    gameMode,
+    rushLives,
+    rushResults,
     roundIdx,
     results,
     phase,
+    totalXp: stats.totalXp,
   });
-  stateRef.current = { editionDate, rounds, roundIdx, results, phase };
+  stateRef.current = {
+    editionDate,
+    rounds,
+    rushRounds,
+    gameMode,
+    rushLives,
+    rushResults,
+    roundIdx,
+    results,
+    phase,
+    totalXp: stats.totalXp,
+  };
+
+  // Step-by-step RPG XP bar growth animation with ascending chime sound on every +1 XP
+  useEffect(() => {
+    if (!xpRollTarget) {
+      setDisplayedXp(stats.totalXp);
+      setXpAnimating(false);
+      return;
+    }
+    const { from, to, playSound } = xpRollTarget;
+    if (to <= from) {
+      setDisplayedXp(to);
+      setXpAnimating(false);
+      return;
+    }
+
+    const totalGain = to - from;
+    const stepSize = totalGain > 18 ? Math.ceil(totalGain / 14) : 1;
+    const totalSteps = Math.max(1, Math.ceil(totalGain / stepSize));
+    const stepMs = Math.max(95, Math.min(165, Math.round(920 / totalSteps)));
+
+    setDisplayedXp(from);
+    setXpAnimating(true);
+
+    let step = 0;
+    let intervalId: number | null = null;
+    const startDelay = window.setTimeout(() => {
+      intervalId = window.setInterval(() => {
+        step += 1;
+        const nextVal = Math.min(to, from + step * stepSize);
+        setDisplayedXp(nextVal);
+        if (playSound) {
+          audioRef.current?.playXpTick(step - 1, totalSteps);
+          CatchTheDropHaptics.wheelTick();
+        }
+        if (nextVal >= to) {
+          if (intervalId !== null) window.clearInterval(intervalId);
+          setXpAnimating(false);
+          if (playSound) {
+            window.setTimeout(() => {
+              audioRef.current?.playXpComplete();
+            }, 90);
+          }
+        }
+      }, stepMs);
+    }, 360);
+
+    return () => {
+      window.clearTimeout(startDelay);
+      if (intervalId !== null) window.clearInterval(intervalId);
+    };
+  }, [xpRollTarget, stats.totalXp]);
+
+  const computeLeaderboardMovement = useCallback((entries: LeaderboardEntry[]) => {
+    const myIdx = entries.findIndex((e) => e.is_me);
+    if (myIdx < 0) {
+      setLeaderboardDelta(null);
+      return;
+    }
+    const currentRank = myIdx + 1;
+    const prevRank = readSavedLeaderboardRank();
+    saveLeaderboardRank(currentRank);
+    if (prevRank === null) {
+      setLeaderboardDelta({ delta: 0, isNew: true });
+      return;
+    }
+    const delta = prevRank - currentRank;
+    setLeaderboardDelta({ delta, isNew: false });
+    if (delta > 0) {
+      CatchTheDropHaptics.rankClimb();
+    }
+  }, []);
 
   const loading = gamePending && rounds.length === 0;
+
+  const claimQuestBonus = useCallback(
+    async (questId: DailyQuestId, rushScore?: number): Promise<number> => {
+      const currentDate = stateRef.current.editionDate;
+      const preXp = stateRef.current.totalXp;
+      const preRank = getPlayerRank(preXp).current;
+
+      const localClaim = saveLocalQuestClaim(currentDate, questId, rushScore);
+      setStats((prev) => ({
+        ...prev,
+        totalXp: Math.max(prev.totalXp, localClaim.stats.totalXp),
+        todayBonusXp: Math.max(
+          prev.todayBonusXp ?? 0,
+          localClaim.stats.todayBonusXp ?? 0
+        ),
+        completedQuests:
+          localClaim.stats.completedQuests ?? prev.completedQuests ?? [],
+      }));
+
+      let finalXp = Math.max(preXp, localClaim.stats.totalXp);
+      let awarded = localClaim.newlyAwarded;
+
+      try {
+        const res = await claimGameQuest({
+          editionDate: currentDate,
+          questId,
+          rushScore,
+        });
+        if (res.saved && res.stats) {
+          setStats(res.stats);
+          finalXp = res.stats.totalXp;
+        }
+        if (typeof res.bonusAwarded === "number") {
+          awarded = res.bonusAwarded;
+        }
+        if (Array.isArray(res.leaderboard)) {
+          setLeaderboard(res.leaderboard);
+          computeLeaderboardMovement(res.leaderboard);
+        }
+      } catch {
+        // Local quest claim already reflected
+      }
+
+      if (finalXp > preXp) {
+        setXpRollTarget({ from: preXp, to: finalXp, playSound: true });
+        const postRank = getPlayerRank(finalXp).current;
+        if (postRank.minXp > preRank.minXp) {
+          setEvolutionBanner({
+            from: preRank,
+            to: postRank,
+            newXp: finalXp,
+          });
+          audioRef.current?.playEvolution();
+          CatchTheDropHaptics.evolve();
+        }
+      }
+      return awarded;
+    },
+    [claimGameQuest, computeLeaderboardMovement]
+  );
+
+  const finishStormRush = useCallback(
+    async (finalRushResults: boolean[], won: boolean) => {
+      const total = stateRef.current.rushRounds.length || finalRushResults.length || 10;
+      const correctCount = finalRushResults.filter(Boolean).length;
+      setGameMode("daily");
+      setSummaryTab("victory");
+      setPhase("summary");
+      audioRef.current?.stopMusic();
+      const gotXp = correctCount > 0;
+      if (won || gotXp) {
+        audioRef.current?.playVictory(correctCount >= total);
+        CatchTheDropHaptics.victory(correctCount >= total);
+        engineRef.current?.setIdleMode(
+          Math.max(0.35, 0.25 + (correctCount / Math.max(1, total)) * 0.71)
+        );
+        engineRef.current?.setFullGlassOverflow(correctCount >= total);
+        const awarded = await claimQuestBonus("storm_rush", correctCount);
+        setRushBanner({
+          won: correctCount >= total || won,
+          survived: correctCount,
+          total,
+          bonusXp: awarded,
+        });
+      } else {
+        audioRef.current?.playMiss();
+        CatchTheDropHaptics.miss();
+        engineRef.current?.setIdleMode(0.35);
+        engineRef.current?.setFullGlassOverflow(false);
+        setRushBanner({ won: false, survived: 0, total, bonusXp: 0 });
+      }
+    },
+    [claimQuestBonus]
+  );
 
   const finishGame = useCallback(
     async (finalResults: boolean[]) => {
       const currentRounds = stateRef.current.rounds;
       const currentDate = stateRef.current.editionDate;
+      const preRunXp = stateRef.current.totalXp;
+      const preRank = getPlayerRank(preRunXp).current;
       const score = finalResults.filter(Boolean).length;
       const totalRounds = currentRounds.length || finalResults.length || 6;
+      const isFullGlass = totalRounds > 0 && score >= totalRounds;
       const xp = calculateRunXp(score, totalRounds);
       saveSameDayProgress(null);
       setEarnedXp(xp);
       setSummaryTab("victory");
       setPhase("summary");
+      audioRef.current?.stopMusic();
+      audioRef.current?.playVictory(isFullGlass);
+      CatchTheDropHaptics.victory(isFullGlass);
       engineRef.current?.setIdleMode(
-        Math.max(0.42, 0.42 + (score / totalRounds) * 0.5)
+        isFullGlass ? 0.96 : Math.max(0.32, 0.24 + (score / totalRounds) * 0.64)
       );
+      engineRef.current?.setFullGlassOverflow(isFullGlass);
 
       const localUpdated = saveLocalScore({
         editionDate: currentDate,
@@ -305,6 +716,8 @@ export function CatchTheDropModal({
         results: finalResults,
       });
       setStats(localUpdated);
+
+      let finalTotalXp = localUpdated.totalXp;
 
       try {
         const saved = await submitGameScore({
@@ -315,22 +728,42 @@ export function CatchTheDropModal({
         });
         if (saved.saved && saved.stats) {
           setStats(saved.stats);
+          finalTotalXp = saved.stats.totalXp;
         }
         if (Array.isArray(saved.leaderboard)) {
           setLeaderboard(saved.leaderboard);
+          computeLeaderboardMovement(saved.leaderboard);
         }
       } catch {
         // Local stats already updated
       }
+
+      const rollFrom =
+        finalTotalXp > preRunXp
+          ? preRunXp
+          : Math.max(0, finalTotalXp - xp);
+      setXpRollTarget({ from: rollFrom, to: finalTotalXp, playSound: true });
+      const postRank = getPlayerRank(finalTotalXp).current;
+      if (postRank.minXp > preRank.minXp) {
+        setEvolutionBanner({
+          from: preRank,
+          to: postRank,
+          newXp: finalTotalXp,
+        });
+        audioRef.current?.playEvolution();
+        CatchTheDropHaptics.evolve();
+      }
     },
-    [submitGameScore]
+    [submitGameScore, computeLeaderboardMovement]
   );
 
   const handleEngineOutcome = useCallback(
     (outcome: DropActionOutcome) => {
       const snap = stateRef.current;
       if (snap.phase !== "playing") return;
-      const round = snap.rounds[snap.roundIdx];
+      const isRush = snap.gameMode === "rush";
+      const activeList = isRush ? snap.rushRounds : snap.rounds;
+      const round = activeList[snap.roundIdx];
       if (!round) return;
 
       const correct =
@@ -340,12 +773,28 @@ export function CatchTheDropModal({
           ? !round.is_real
           : false;
 
-      const updatedResults = [...snap.results, correct];
-      const total = snap.rounds.length || 6;
-      const correctCount = updatedResults.filter(Boolean).length;
-      engineRef.current?.setFillRatio(0.2 + (correctCount / total) * 0.68);
+      if (outcome === "caught") {
+        audioRef.current?.playCatch(correct);
+        CatchTheDropHaptics.catchDrop(correct);
+      } else if (outcome === "burst") {
+        audioRef.current?.playBurst(correct);
+        CatchTheDropHaptics.burstDrop(correct);
+      } else {
+        audioRef.current?.playMiss();
+        CatchTheDropHaptics.miss();
+      }
 
-      if (snap.roundIdx + 1 < total) {
+      const prevList = isRush ? snap.rushResults : snap.results;
+      const updatedResults = [...prevList, correct];
+      const total = activeList.length || (isRush ? 10 : 6);
+      const correctCount = updatedResults.filter(Boolean).length;
+      const nextLives = isRush
+        ? Math.max(0, snap.rushLives - (correct ? 0 : 1))
+        : snap.rushLives;
+
+      engineRef.current?.setFillRatio(0.2 + (correctCount / total) * 0.72);
+
+      if (!isRush && snap.roundIdx + 1 < total) {
         saveSameDayProgress({
           editionDate: snap.editionDate,
           roundIdx: snap.roundIdx + 1,
@@ -368,7 +817,12 @@ export function CatchTheDropModal({
           ? "burst"
           : "wrong";
 
-      setResults(updatedResults);
+      if (isRush) {
+        setRushResults(updatedResults);
+        setRushLives(nextLives);
+      } else {
+        setResults(updatedResults);
+      }
       setFeedbackBanner({ label, tone });
       setPhase("feedback");
 
@@ -378,18 +832,32 @@ export function CatchTheDropModal({
       const nextIdx = snap.roundIdx + 1;
       autoAdvanceTimerRef.current = window.setTimeout(() => {
         autoAdvanceTimerRef.current = null;
-        if (nextIdx >= snap.rounds.length) {
+        if (isRush) {
+          if (nextLives <= 0) {
+            void finishStormRush(updatedResults, false);
+          } else if (nextIdx >= activeList.length) {
+            void finishStormRush(updatedResults, true);
+          } else {
+            setRoundIdx(nextIdx);
+            setFeedbackBanner(null);
+            setPhase("playing");
+            engineRef.current?.setPaused(false);
+            engineRef.current?.spawnDrop(durationForRound(nextIdx, true));
+            audioRef.current?.playSpawn();
+          }
+        } else if (nextIdx >= activeList.length) {
           void finishGame(updatedResults);
         } else {
           setRoundIdx(nextIdx);
           setFeedbackBanner(null);
           setPhase("playing");
           engineRef.current?.setPaused(false);
-          engineRef.current?.spawnDrop(durationForRound(nextIdx));
+          engineRef.current?.spawnDrop(durationForRound(nextIdx, false));
+          audioRef.current?.playSpawn();
         }
       }, FEEDBACK_AUTO_ADVANCE_MS);
     },
-    [finishGame]
+    [finishGame, finishStormRush]
   );
 
   const handleEngineOutcomeRef = useRef(handleEngineOutcome);
@@ -397,6 +865,9 @@ export function CatchTheDropModal({
 
   const themeRef = useRef(preferences.theme);
   themeRef.current = preferences.theme;
+
+  const soundMutedRef = useRef(soundMuted);
+  soundMutedRef.current = soundMuted;
 
   // Mount & run the persistent 60fps Canvas Physics Engine ONCE per modal open
   // (NEVER tear down on React state/phase/theme re-renders!)
@@ -406,6 +877,8 @@ export function CatchTheDropModal({
         window.clearTimeout(autoAdvanceTimerRef.current);
         autoAdvanceTimerRef.current = null;
       }
+      audioRef.current?.destroy();
+      audioRef.current = null;
       engineRef.current?.destroy();
       engineRef.current = null;
       return;
@@ -414,8 +887,12 @@ export function CatchTheDropModal({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const audio = new CatchTheDropAudioEngine(soundMutedRef.current);
+    audioRef.current = audio;
+
     const engine = new CatchTheDropCanvasEngine(canvas, {
       onRoundResolved: (outcome) => handleEngineOutcomeRef.current(outcome),
+      onDropGrab: () => CatchTheDropHaptics.grab(),
       onDropMove: (pos) => {
         const pill = pillRef.current;
         if (!pill) return;
@@ -441,6 +918,8 @@ export function CatchTheDropModal({
         window.clearTimeout(autoAdvanceTimerRef.current);
         autoAdvanceTimerRef.current = null;
       }
+      audio.destroy();
+      audioRef.current = null;
       engine.destroy();
       engineRef.current = null;
     };
@@ -460,13 +939,33 @@ export function CatchTheDropModal({
 
     const today = gameData.edition_date;
     const loadedRounds = gameData.rounds || [];
+    const loadedRush =
+      Array.isArray(gameData.rush_rounds) && gameData.rush_rounds.length > 0
+        ? gameData.rush_rounds
+        : loadedRounds;
     setEditionDate(today);
     setRounds(loadedRounds);
+    setRushRounds(loadedRush);
+    setReadsToday(readTodayStoryReads(today).length);
     setLeaderboard(gameData.leaderboard || []);
 
     const local = readLocalStats(today);
     const merged: DailyGameStats =
-      gameData.stats.gamesPlayed >= local.gamesPlayed ? gameData.stats : local;
+      gameData.stats.gamesPlayed >= local.gamesPlayed
+        ? {
+            ...gameData.stats,
+            completedQuests: Array.from(
+              new Set([
+                ...(gameData.stats.completedQuests ?? []),
+                ...(local.completedQuests ?? []),
+              ])
+            ),
+            todayBonusXp: Math.max(
+              gameData.stats.todayBonusXp ?? 0,
+              local.todayBonusXp ?? 0
+            ),
+          }
+        : local;
     setStats(merged);
 
     if (initializedOpenRef.current) return;
@@ -476,11 +975,19 @@ export function CatchTheDropModal({
     if (merged.playedToday && merged.todayResults.length > 0) {
       saveSameDayProgress(null);
       setResults(merged.todayResults);
-      setEarnedXp(calculateRunXp(merged.todayScore ?? 0, total));
+      const todayXp = calculateRunXp(merged.todayScore ?? 0, total);
+      setEarnedXp(todayXp);
+      setXpRollTarget({
+        from: Math.max(0, merged.totalXp - todayXp),
+        to: merged.totalXp,
+        playSound: true,
+      });
       setSummaryTab("victory");
       setPhase("summary");
       const sc = merged.todayResults.filter(Boolean).length;
-      engineRef.current?.setIdleMode(0.42 + (sc / total) * 0.5);
+      const isFull = total > 0 && sc >= total;
+      engineRef.current?.setIdleMode(isFull ? 0.96 : 0.34 + (sc / total) * 0.56);
+      engineRef.current?.setFullGlassOverflow(isFull);
       return;
     }
 
@@ -516,17 +1023,48 @@ export function CatchTheDropModal({
       saveSameDayProgress(null);
     }
 
+    setGameMode("daily");
+    setRushBanner(null);
     setRoundIdx(nextIdx);
     setResults(nextResults);
     setFeedbackBanner(null);
+    setEvolutionBanner(null);
+    setXpRollTarget(null);
     setPhase("playing");
     setShowTutorial(!tutorialAlreadySeen);
 
     const total = rounds.length || 6;
     const correctSoFar = nextResults.filter(Boolean).length;
-    engineRef.current?.setFillRatio(0.2 + (correctSoFar / total) * 0.68);
+    audioRef.current?.unlock();
+    engineRef.current?.setFullGlassOverflow(false);
+    engineRef.current?.setFillRatio(0.2 + (correctSoFar / total) * 0.72);
     engineRef.current?.setPaused(!tutorialAlreadySeen);
-    engineRef.current?.spawnDrop(durationForRound(nextIdx));
+    engineRef.current?.spawnDrop(durationForRound(nextIdx, false));
+    if (tutorialAlreadySeen) {
+      audioRef.current?.startMusic();
+      audioRef.current?.playSpawn();
+    }
+  };
+
+  const startStormRush = () => {
+    const rushPool = rushRounds.length > 0 ? rushRounds : rounds;
+    if (rushPool.length === 0) return;
+    setGameMode("rush");
+    setRushLives(STORM_RUSH_LIVES);
+    setRushResults([]);
+    setRushBanner(null);
+    setRoundIdx(0);
+    setFeedbackBanner(null);
+    setEvolutionBanner(null);
+    setShowTutorial(false);
+    setPhase("playing");
+    audioRef.current?.unlock();
+    engineRef.current?.setFullGlassOverflow(false);
+    engineRef.current?.setFillRatio(0.2);
+    engineRef.current?.setPaused(false);
+    engineRef.current?.spawnDrop(durationForRound(0, true));
+    audioRef.current?.startMusic();
+    audioRef.current?.playSpawn();
   };
 
   const dismissTutorial = () => {
@@ -537,6 +1075,10 @@ export function CatchTheDropModal({
     }
     setShowTutorial(false);
     engineRef.current?.setPaused(false);
+    if (phase === "playing") {
+      audioRef.current?.startMusic();
+      audioRef.current?.playSpawn();
+    }
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -557,11 +1099,64 @@ export function CatchTheDropModal({
   };
 
   const rankInfo = getPlayerRank(stats.totalXp);
-  const currentRound = rounds[roundIdx] ?? null;
+  const baseXpForBar = xpRollTarget ? xpRollTarget.from : stats.totalXp;
+  const baseLadderPct = getVisualLadderPct(baseXpForBar);
+  const animatedLadderPct = getVisualLadderPct(displayedXp);
+  const xpGainedDisplay = Math.max(0, displayedXp - baseXpForBar);
+  const openRankPreview = (tier: DropRankTier) => {
+    audioRef.current?.unlock();
+    audioRef.current?.playAvatarPreview();
+    CatchTheDropHaptics.wheelTick();
+    setPreviewRank(tier);
+  };
+  const activeRounds = gameMode === "rush" ? rushRounds : rounds;
+  const activeResults = gameMode === "rush" ? rushResults : results;
+  const currentRound = activeRounds[roundIdx] ?? null;
+  const totalCount = rounds.length || results.length || 6;
   const correctSoFar = results.filter(Boolean).length;
+  const activeTotalCount = activeRounds.length || (gameMode === "rush" ? 10 : 6);
+  const activeCorrectSoFar = activeResults.filter(Boolean).length;
+  const missedCount = Math.max(0, results.length - correctSoFar);
+  const glassFillPct =
+    activeTotalCount > 0
+      ? Math.min(100, Math.round((activeCorrectSoFar / activeTotalCount) * 100))
+      : 0;
   const canResumeToday =
     phase === "intro" && results.length > 0 && roundIdx < rounds.length;
-  const realRounds = rounds.filter((r) => r.is_real);
+
+  const storyWheelItems: StoryWheelItem[] = useMemo(() => {
+    return rounds
+      .map((round, idx) => ({
+        round,
+        wasMissed: idx < results.length ? !results[idx] : false,
+      }))
+      .filter((item) => item.round.is_real);
+  }, [rounds, results]);
+
+  const glassCopy = getGlassCompletionMessage(correctSoFar, totalCount);
+  const stormIdentitySentence = getStormIdentitySentence({
+    current: rankInfo.current,
+    next: rankInfo.next,
+    totalXp: stats.totalXp,
+    xpToNext: rankInfo.xpToNext,
+  });
+
+  const handleReadFromWheel = (dropId: string) => {
+    const updatedReads = recordTodayStoryRead(editionDate, dropId);
+    setReadsToday(updatedReads.length);
+    if (
+      updatedReads.length >= 2 &&
+      !(stats.completedQuests ?? []).includes("read_2")
+    ) {
+      void claimQuestBonus("read_2");
+    }
+    if (onJumpToDrop) {
+      onJumpToDrop(dropId);
+      onClose();
+    } else if (typeof window !== "undefined") {
+      window.location.href = `/drop/${dropId}`;
+    }
+  };
 
   const handleShareScore = async () => {
     const text = buildShareScorecard({
@@ -573,19 +1168,25 @@ export function CatchTheDropModal({
       rank: rankInfo.current,
       appUrl: window.location.origin,
     });
+    let sharedOk = false;
     try {
       if (navigator.share) {
         await navigator.share({
           title: "Daily Drop — Catch the Drop",
           text,
         });
+        sharedOk = true;
       } else {
         await navigator.clipboard.writeText(text);
         setCopiedShare(true);
         setTimeout(() => setCopiedShare(false), 2000);
+        sharedOk = true;
       }
     } catch {
       // Dismissed share sheet
+    }
+    if (sharedOk && !(stats.completedQuests ?? []).includes("share_score")) {
+      void claimQuestBonus("share_score");
     }
   };
 
@@ -643,14 +1244,16 @@ export function CatchTheDropModal({
           const entryRank = getPlayerRank(entry.total_xp).current;
           const medal =
             idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+          const showMoveBadge = entry.is_me && leaderboardDelta;
           return (
             <div
               key={entry.user_id}
-              className={`flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 ${
+              style={{ animationDelay: `${Math.min(idx * 45, 360)}ms` }}
+              className={`animate-dd-rank-row flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 transition-all ${
                 entry.is_me
                   ? isLight
-                    ? "border-sky-400/70 bg-sky-50"
-                    : "border-cyan-400/50 bg-cyan-500/15"
+                    ? "border-sky-400/80 bg-sky-50 shadow-[0_4px_14px_rgba(14,165,233,0.16)]"
+                    : "border-cyan-400/55 bg-cyan-500/15 shadow-[0_4px_18px_rgba(34,211,238,0.16)]"
                   : isLight
                   ? "border-slate-200/80 bg-white/80"
                   : "border-white/10 bg-white/[0.04]"
@@ -664,12 +1267,20 @@ export function CatchTheDropModal({
                 >
                   {medal}
                 </span>
+                <StormAvatar
+                  rankId={entryRank.id}
+                  size={34}
+                  animate={Boolean(entry.is_me)}
+                  showAura={Boolean(entry.is_me)}
+                />
                 <div className="min-w-0">
-                  <p className={`truncate text-xs font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                    {entry.display_name}
+                  <div className="flex flex-wrap items-center gap-1">
+                    <p className={`truncate text-xs font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+                      {entry.display_name}
+                    </p>
                     {entry.is_me && (
                       <span
-                        className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[9px] ${
+                        className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
                           isLight
                             ? "bg-sky-100 text-sky-700"
                             : "bg-cyan-400/20 text-cyan-200"
@@ -678,9 +1289,27 @@ export function CatchTheDropModal({
                         You
                       </span>
                     )}
-                  </p>
+                    {showMoveBadge && leaderboardDelta.delta > 0 && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-400">
+                        <TrendingUp className="h-2.5 w-2.5" />
+                        +{leaderboardDelta.delta}
+                      </span>
+                    )}
+                    {showMoveBadge && leaderboardDelta.delta < 0 && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-rose-400">
+                        <TrendingDown className="h-2.5 w-2.5" />
+                        {leaderboardDelta.delta}
+                      </span>
+                    )}
+                    {showMoveBadge && leaderboardDelta.isNew && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-400/25 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-300">
+                        <Sparkles className="h-2.5 w-2.5" />
+                        NEW
+                      </span>
+                    )}
+                  </div>
                   <p className={`text-[10.5px] ${subtleTextClass}`}>
-                    {entryRank.emoji} {entryRank.name} · 🔥 {entry.streak}d
+                    {entryRank.name} · 🔥 {entry.streak}d
                   </p>
                 </div>
               </div>
@@ -736,14 +1365,7 @@ export function CatchTheDropModal({
               className={`mx-auto max-w-[350px] rounded-2xl border px-4 py-2.5 text-center backdrop-blur-xl ${pillSurfaceClass}`}
             >
               <p
-                className={`text-[9.5px] font-extrabold uppercase tracking-wider ${
-                  isLight ? "text-sky-600" : "text-sky-300"
-                }`}
-              >
-                Drop {roundIdx + 1} / {rounds.length} · {currentRound.source_tag}
-              </p>
-              <p
-                className={`mt-1 text-[13.5px] font-bold leading-snug ${
+                className={`text-[13.5px] font-bold leading-snug ${
                   isLight ? "text-slate-900" : "text-white"
                 }`}
               >
@@ -797,27 +1419,60 @@ export function CatchTheDropModal({
             </div>
 
             <div className="flex items-center gap-1">
-              {(rounds.length > 0 ? rounds : Array.from({ length: 6 })).map(
-                (_, i) => {
-                  const pipState =
-                    i < results.length
-                      ? results[i]
-                        ? "filled"
-                        : "missed"
-                      : "pending";
-                  return <TeardropGlyph key={i} state={pipState} size={13} />;
-                }
-              )}
+              {(activeRounds.length > 0
+                ? activeRounds
+                : Array.from({ length: 6 })
+              ).map((_, i) => {
+                const pipState =
+                  i < activeResults.length
+                    ? activeResults[i]
+                      ? "filled"
+                      : "missed"
+                    : "pending";
+                return (
+                  <TeardropGlyph
+                    key={i}
+                    state={pipState}
+                    size={gameMode === "rush" ? 10 : 13}
+                  />
+                );
+              })}
             </div>
 
             <span
-              className={`truncate text-xs font-bold ${
+              className={`inline-flex items-center gap-1.5 truncate text-xs font-bold ${
                 isLight ? "text-slate-800" : "text-slate-100"
               }`}
             >
-              {rankInfo.current.emoji} {rankInfo.current.name}
+              <StormAvatar
+                rankId={rankInfo.current.id}
+                size={22}
+                animate={false}
+                showAura={false}
+              />
+              <span>{rankInfo.current.name}</span>
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label={soundMuted ? "Unmute game sound" : "Mute game sound"}
+            title={soundMuted ? "Sound Off" : "Sound On"}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border backdrop-blur-xl transition active:scale-95 ${
+              isLight
+                ? "border-sky-200 bg-white/85 text-slate-700 hover:bg-white"
+                : isAmoled
+                ? "border-white/15 bg-zinc-950/90 text-slate-200 hover:bg-zinc-900"
+                : "border-white/15 bg-white/[0.08] text-slate-200 hover:bg-white/15"
+            }`}
+          >
+            {soundMuted ? (
+              <VolumeX className="h-4 w-4 opacity-70" />
+            ) : (
+              <Volume2 className="h-4 w-4 text-sky-400" />
+            )}
+          </button>
 
           <button
             type="button"
@@ -834,6 +1489,42 @@ export function CatchTheDropModal({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {/* 4b. LIVE RISING GLASS LEVEL / STORM RUSH HEARTS PILL DURING PLAY */}
+        {(phase === "playing" || phase === "feedback") && (
+          <div className="pointer-events-none relative z-20 mt-2 flex justify-center">
+            {gameMode === "rush" ? (
+              <span
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-0.5 text-[10.5px] font-extrabold backdrop-blur-md ${
+                  isLight
+                    ? "border-amber-300 bg-amber-50/90 text-amber-800"
+                    : "border-amber-400/45 bg-amber-500/20 text-amber-200"
+                }`}
+              >
+                <span>⚡ Storm Rush</span>
+                <span>
+                  {"❤️".repeat(rushLives)}
+                  {"🖤".repeat(Math.max(0, STORM_RUSH_LIVES - rushLives))}
+                </span>
+                <span>
+                  {activeResults.length}/{activeTotalCount}
+                </span>
+              </span>
+            ) : (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold backdrop-blur-md transition-all ${
+                  glassFillPct === 100
+                    ? "border-amber-300/60 bg-amber-400/20 text-amber-200"
+                    : isLight
+                    ? "border-sky-200 bg-white/75 text-sky-800"
+                    : "border-white/15 bg-white/10 text-cyan-200"
+                }`}
+              >
+                💧 Glass {glassFillPct}% {glassFillPct === 100 ? "Full!" : ""}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* 5. OVERLAYS ABOVE THE PERMANENTLY FIXED BOTTOM CRYSTAL GLASS */}
         {loading ? (
@@ -910,21 +1601,19 @@ export function CatchTheDropModal({
             ) : (
               <>
                 <div className={`rounded-[26px] border p-5 text-center backdrop-blur-xl ${cardSurfaceClass}`}>
-                  {/* Player Storm Identity Pill: Dewdrop -> Hurricane */}
-                  <div className="mb-2.5 flex items-center justify-center">
+                  {/* Animated Living 3D Storm Mascot Avatar */}
+                  <div className="mb-3 flex flex-col items-center">
+                    <StormAvatar rankId={rankInfo.current.id} size={86} animate showAura />
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold tracking-tight ${
+                      className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-[10.5px] font-extrabold tracking-tight ${
                         isLight
                           ? "border-sky-200 bg-sky-50 text-sky-800"
                           : "border-cyan-400/35 bg-cyan-500/15 text-cyan-200"
                       }`}
                     >
-                      <span>
-                        {rankInfo.current.emoji} You&apos;re a{" "}
-                        {rankInfo.current.name}
-                      </span>
-                      {rankInfo.current.id !== "hurricane" && (
-                        <span className={subtleTextClass}>→ 🌀 Hurricane</span>
+                      <span>{rankInfo.current.name} · {stats.totalXp} XP</span>
+                      {rankInfo.next && (
+                        <span className={subtleTextClass}>→ {rankInfo.next.name}</span>
                       )}
                     </span>
                   </div>
@@ -932,8 +1621,8 @@ export function CatchTheDropModal({
                   <h2 className="text-xl font-extrabold tracking-tight">
                     Catch the Drop
                   </h2>
-                  <p className={`mt-1 text-[11.5px] font-medium leading-relaxed ${mutedTextClass}`}>
-                    {getStormJourneyLine(rankInfo.current.id)}
+                  <p className={`mt-1.5 text-[12px] font-semibold leading-relaxed ${isLight ? "text-slate-700" : "text-slate-200"}`}>
+                    {stormIdentitySentence}
                   </p>
                   <p className={`mt-2 text-xs leading-relaxed ${mutedTextClass}`}>
                     <strong>Pull Down ↓</strong> into the glass for{" "}
@@ -1003,9 +1692,11 @@ export function CatchTheDropModal({
                         const isCurrent = tier.id === rankInfo.current.id;
                         const isApex = tier.id === "hurricane";
                         return (
-                          <div
+                          <button
                             key={tier.id}
-                            className={`flex flex-col items-center leading-tight ${
+                            type="button"
+                            onClick={() => openRankPreview(tier)}
+                            className={`flex flex-col items-center rounded-xl py-1 leading-tight transition hover:bg-sky-500/10 active:scale-95 ${
                               isCurrent
                                 ? isLight
                                   ? "font-extrabold text-sky-700"
@@ -1019,10 +1710,13 @@ export function CatchTheDropModal({
                           >
                             <span className="text-xs">{tier.emoji}</span>
                             <span className="mt-0.5 truncate">{tier.name}</span>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
+                    <p className={`mt-1 text-[9.5px] font-medium ${subtleTextClass}`}>
+                      Tap any Storm Rank above to preview its avatar
+                    </p>
                   </div>
                 </div>
 
@@ -1080,208 +1774,236 @@ export function CatchTheDropModal({
                   <Trophy className="h-3 w-3 text-amber-400" />
                   Top 10
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setSummaryTab("stories")}
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition ${
-                    summaryTab === "stories"
-                      ? isLight
-                        ? "bg-sky-600 text-white"
-                        : "bg-white/15 text-white"
-                      : subtleTextClass
-                  }`}
-                >
-                  <BookOpen className={`h-3 w-3 ${isLight && summaryTab !== "stories" ? "text-sky-600" : "text-sky-300"}`} />
-                  Real News
-                </button>
               </div>
             </div>
 
             {summaryTab === "victory" ? (
-              <div className={`rounded-[26px] border p-5 text-center backdrop-blur-2xl ${cardSurfaceClass}`}>
-                <div className="flex items-center justify-center gap-2">
-                  {results.map((ok, i) => (
-                    <TeardropGlyph
-                      key={i}
-                      state={ok ? "filled" : "missed"}
-                      size={20}
-                    />
-                  ))}
-                </div>
-
-                <p className="mt-2 text-2xl font-black tracking-tight">
-                  {correctSoFar}/{rounds.length || results.length}
-                </p>
-                <p className={`mt-1 text-xs font-semibold ${isLight ? "text-sky-700" : "text-cyan-200"}`}>
-                  +{earnedXp} XP earned{" "}
-                  {earnedXp > 5 ? "(+5 daily · +1 perfect)" : "(+5 daily)"}
-                </p>
-
-                <div className="mt-4">
-                  <div className={`relative h-2 w-full rounded-full ${isLight ? "bg-slate-200" : "bg-white/15"}`}>
-                    <div
-                      className="relative h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.7)] transition-all duration-700"
-                      style={{ width: `${rankInfo.overallProgressPct}%` }}
-                    >
-                      <span
-                        className={`absolute -right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full ${
-                          isLight
-                            ? "border-2 border-sky-600 bg-white shadow"
-                            : "bg-white shadow-[0_0_10px_#fff]"
-                        }`}
-                      />
+              <div className="space-y-3">
+                <div className={`rounded-[26px] border p-5 text-center backdrop-blur-2xl ${cardSurfaceClass}`}>
+                  {/* Animated Mascot + Floating +XP Roll-Up */}
+                  <div className="mb-3 flex flex-col items-center">
+                    <StormAvatar rankId={rankInfo.current.id} size={82} animate showAura />
+                    <div className="animate-dd-xp-pop mt-2 inline-flex items-center rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 px-3 py-0.5 text-[11px] font-black text-slate-950 shadow-md">
+                      <span>
+                        +{earnedXp} XP{" "}
+                        {earnedXp > 5 ? "· Perfect Bonus!" : "· Daily Complete"}
+                      </span>
                     </div>
                   </div>
-                  <div className={`mt-2 grid grid-cols-5 gap-1 text-[9px] font-semibold ${subtleTextClass}`}>
-                    {DROP_RANK_TIERS.map((tier) => {
-                      const isCurrent = tier.id === rankInfo.current.id;
-                      const isApex = tier.id === "hurricane";
-                      return (
-                        <div
-                          key={tier.id}
-                          className={`flex flex-col items-center leading-tight ${
-                            isCurrent
-                              ? isLight
-                                ? "font-extrabold text-slate-900"
-                                : "font-extrabold text-white"
-                              : isApex
-                              ? isLight
-                                ? "text-indigo-600"
-                                : "text-indigo-300"
-                              : ""
-                          }`}
-                        >
-                          <span className="text-xs">{tier.emoji}</span>
-                          <span className="mt-0.5 truncate">{tier.name}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <p className={`mt-2 text-[11px] font-medium ${mutedTextClass}`}>
-                    {rankInfo.current.id === "hurricane"
-                      ? "🌀 Apex Hurricane — keep playing daily to defend your throne!"
-                      : `${rankInfo.current.emoji} ${rankInfo.current.name} (${stats.totalXp} XP) · Play daily to grow toward 🌀 Hurricane!`}
+
+                  {/* Poetic Glass Fill Message */}
+                  <p
+                    className={`text-sm font-black tracking-tight ${
+                      glassCopy.tone === "full"
+                        ? isLight
+                          ? "text-amber-600"
+                          : "text-amber-300"
+                        : isLight
+                        ? "text-sky-800"
+                        : "text-cyan-200"
+                    }`}
+                  >
+                    {glassCopy.title}
                   </p>
-                </div>
+                  <p className={`mt-1 text-[11.5px] leading-relaxed ${mutedTextClass}`}>
+                    {glassCopy.body}
+                  </p>
 
-                <div className="mt-4 flex items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleShareScore()}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-5 py-2.5 text-xs font-bold backdrop-blur-md transition active:scale-95 ${
-                      isLight
-                        ? "border-slate-900 bg-slate-900 text-white hover:bg-slate-800"
-                        : "border-white/25 bg-white/15 text-white hover:bg-white/25"
-                    }`}
-                  >
-                    {copiedShare ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        Copied!
-                      </>
-                    ) : (
-                      <>
-                        <Share2 className="h-3.5 w-3.5" />
-                        Share Score
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startOrResumeRun(true)}
-                    className={`rounded-full border px-4 py-2.5 text-xs font-semibold transition ${
-                      isLight
-                        ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                        : "border-white/15 bg-white/[0.05] text-slate-300 hover:bg-white/10"
-                    }`}
-                  >
-                    Replay
-                  </button>
-                </div>
+                  <div className="mt-3 flex items-center justify-center gap-2">
+                    {results.map((ok, i) => (
+                      <TeardropGlyph
+                        key={i}
+                        state={ok ? "filled" : "missed"}
+                        size={19}
+                      />
+                    ))}
+                  </div>
 
-                {realRounds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSummaryTab("stories")}
-                    className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border px-4 py-2.5 text-xs font-bold transition ${
-                      isLight
-                        ? "border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100"
-                        : "border-sky-400/35 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25"
-                    }`}
-                  >
-                    <BookOpen className="h-3.5 w-3.5" />
-                    <span>Read Today&apos;s {realRounds.length} Real Stories</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-            ) : summaryTab === "leaderboard" ? (
-              <div className={`rounded-[24px] border p-4 backdrop-blur-xl ${cardSurfaceClass}`}>
-                {renderLeaderboard()}
-              </div>
-            ) : (
-              <div className={`space-y-2.5 rounded-[24px] border p-4 backdrop-blur-xl ${cardSurfaceClass}`}>
-                <p className={`text-xs font-bold ${isLight ? "text-sky-700" : "text-sky-200"}`}>
-                  📰 Today&apos;s Real Stories — Tap to Read Full Brief
-                </p>
-                {realRounds.map((r) => (
-                  <div
-                    key={r.id}
-                    className={`flex items-center justify-between gap-3 rounded-2xl border p-3 text-left ${
-                      isLight
-                        ? "border-sky-200/80 bg-sky-50/50"
-                        : "border-sky-400/20 bg-white/[0.06]"
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
+                  <p className="mt-1.5 font-mono text-xl font-black tracking-tight">
+                    {correctSoFar}/{totalCount} Drops · {displayedXp} XP
+                  </p>
+
+                  <div className="mt-3.5">
+                    {/* Live RPG XP Equation: earlier y XP + x XP -> (y + x) XP */}
+                    <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-extrabold">
+                      <span className={subtleTextClass}>
+                        Before: {baseXpForBar} XP
+                      </span>
                       <span
-                        className={`inline-block rounded-full px-2 py-0.5 text-[9.5px] font-extrabold tracking-wide ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono transition-transform ${
+                          xpAnimating ? "scale-110" : "scale-100"
+                        } ${
                           isLight
                             ? "bg-emerald-100 text-emerald-700"
                             : "bg-emerald-500/20 text-emerald-300"
                         }`}
                       >
-                        REAL · {r.source_tag}
+                        +{xpGainedDisplay} XP → {displayedXp} XP
                       </span>
-                      <p className={`mt-1 text-xs font-bold leading-snug ${isLight ? "text-slate-900" : "text-white"}`}>
-                        {r.claim}
-                      </p>
                     </div>
-                    {r.drop_id ? (
-                      onJumpToDrop ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onJumpToDrop(r.drop_id!);
-                            onClose();
-                          }}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-sky-400 to-cyan-400 px-3 py-1.5 text-[11px] font-extrabold text-slate-950"
-                        >
-                          <span>Read</span>
-                          <ArrowRight className="h-3 w-3" />
-                        </button>
+
+                    <div className={`relative h-2.5 w-full overflow-hidden rounded-full ${isLight ? "bg-slate-200" : "bg-white/15"}`}>
+                      {/* Animated newly added growth surge (y -> y + x) */}
+                      <div
+                        className={`absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-sky-500 via-emerald-400 to-cyan-300 shadow-[0_0_14px_rgba(52,211,153,0.85)] transition-all duration-200 ${
+                          xpAnimating ? "animate-dd-xp-surge" : ""
+                        }`}
+                        style={{ width: `${animatedLadderPct.toFixed(2)}%` }}
+                      />
+                      {/* Previous base XP fill (y) so the newly added +x segment visibly glows ahead of it */}
+                      <div
+                        className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-sky-600 to-sky-400"
+                        style={{
+                          width: `${Math.min(baseLadderPct, animatedLadderPct).toFixed(2)}%`,
+                        }}
+                      />
+                      <span
+                        className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-200 ${
+                          isLight
+                            ? "border-2 border-emerald-500 bg-white shadow"
+                            : "bg-white shadow-[0_0_12px_#34d399]"
+                        }`}
+                        style={{ left: `${Math.max(1.5, animatedLadderPct).toFixed(2)}%` }}
+                      />
+                    </div>
+                    <div className={`mt-2 grid grid-cols-5 gap-1 text-[9px] font-semibold ${subtleTextClass}`}>
+                      {DROP_RANK_TIERS.map((tier) => {
+                        const isCurrent = tier.id === rankInfo.current.id;
+                        const isApex = tier.id === "hurricane";
+                        return (
+                          <button
+                            key={tier.id}
+                            type="button"
+                            onClick={() => openRankPreview(tier)}
+                            className={`flex flex-col items-center rounded-xl py-1 leading-tight transition hover:bg-sky-500/10 active:scale-95 ${
+                              isCurrent
+                                ? isLight
+                                  ? "font-extrabold text-slate-900"
+                                  : "font-extrabold text-white"
+                                : isApex
+                                ? isLight
+                                  ? "text-indigo-600"
+                                  : "text-indigo-300"
+                                : ""
+                            }`}
+                          >
+                            <span className="text-xs">{tier.emoji}</span>
+                            <span className="mt-0.5 truncate">{tier.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className={`mt-1 text-[9.5px] font-medium ${subtleTextClass}`}>
+                      Tap Rainmaker, Hailstorm, Cloudburst or Hurricane to preview!
+                    </p>
+                    <p className={`mt-1.5 text-[11px] font-semibold leading-snug ${isLight ? "text-slate-700" : "text-slate-200"}`}>
+                      {stormIdentitySentence}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleShareScore()}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-5 py-2.5 text-xs font-bold backdrop-blur-md transition active:scale-95 ${
+                        isLight
+                          ? "border-slate-900 bg-slate-900 text-white hover:bg-slate-800"
+                          : "border-white/25 bg-white/15 text-white hover:bg-white/25"
+                      }`}
+                    >
+                      {copiedShare ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          Copied!
+                        </>
                       ) : (
-                        <Link
-                          href={`/drop/${r.drop_id}`}
-                          onClick={onClose}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-sky-400 to-cyan-400 px-3 py-1.5 text-[11px] font-extrabold text-slate-950"
-                        >
-                          <span>Read</span>
-                          <ArrowRight className="h-3 w-3" />
-                        </Link>
-                      )
-                    ) : (
+                        <>
+                          <Share2 className="h-3.5 w-3.5" />
+                          Share Score
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startOrResumeRun(true)}
+                      className={`rounded-full border px-4 py-2.5 text-xs font-semibold transition ${
+                        isLight
+                          ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                          : "border-white/15 bg-white/[0.05] text-slate-300 hover:bg-white/10"
+                      }`}
+                    >
+                      Replay
+                    </button>
+                  </div>
+                </div>
+
+                {/* Storm Rush Result Banner (1 XP per correct drop, up to +10 XP/day) */}
+                {rushBanner && (
+                  <div
+                    className={`rounded-[22px] border p-3.5 text-center backdrop-blur-xl ${
+                      rushBanner.bonusXp > 0 || rushBanner.won
+                        ? isLight
+                          ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                          : "border-emerald-400/40 bg-emerald-500/15 text-emerald-100"
+                        : isLight
+                        ? "border-amber-300 bg-amber-50 text-amber-900"
+                        : "border-amber-400/40 bg-amber-500/15 text-amber-100"
+                    }`}
+                  >
+                    <p className="text-xs font-black">
+                      {rushBanner.bonusXp > 0
+                        ? `⚡ Storm Rush: ${rushBanner.survived}/${rushBanner.total} Correct · +${rushBanner.bonusXp} XP Added!`
+                        : `⚡ Storm Rush: ${rushBanner.survived}/${rushBanner.total} Correct`}
+                    </p>
+                    {rushBanner.survived < rushBanner.total && (
                       <button
                         type="button"
-                        onClick={onClose}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-[11px] font-bold text-sky-200"
+                        onClick={startStormRush}
+                        className="mt-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-4 py-1 text-[11px] font-extrabold text-slate-950"
                       >
-                        <span>Home</span>
-                        <ArrowRight className="h-3 w-3" />
+                        Retry to Earn Up to +10 XP
                       </button>
                     )}
                   </div>
-                ))}
+                )}
+
+                {/* Play More: Storm Rush (+10 XP) & Daily Quests (+5 XP) */}
+                <div className={`rounded-[24px] border p-4 backdrop-blur-xl ${cardSurfaceClass}`}>
+                  <DailyQuestsCard
+                    completedQuests={stats.completedQuests ?? []}
+                    readsToday={readsToday}
+                    isLight={isLight}
+                    canPlayRush={rushRounds.length > 0 || rounds.length > 0}
+                    onStartStormRush={startStormRush}
+                    onShareScore={() => void handleShareScore()}
+                  />
+                </div>
+
+                {/* Interactive 3D Story Wheel directly below Victory if user missed drops or wants to browse */}
+                {storyWheelItems.length > 0 && (
+                  <div className={`rounded-[24px] border p-4 backdrop-blur-xl ${cardSurfaceClass}`}>
+                    {missedCount > 0 && (
+                      <p className={`mb-2 text-center text-xs font-bold ${isLight ? "text-amber-700" : "text-amber-200"}`}>
+                        Oh, you missed {missedCount} {missedCount === 1 ? "drop" : "drops"} — let&apos;s spin &amp; read the real stories!
+                      </p>
+                    )}
+                    <StoryWheel
+                      items={storyWheelItems}
+                      isLight={isLight}
+                      isAmoled={isAmoled}
+                      onTick={() => {
+                        audioRef.current?.playWheelTick();
+                        CatchTheDropHaptics.wheelTick();
+                      }}
+                      onReadDrop={handleReadFromWheel}
+                      onFallbackClose={onClose}
+                    />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className={`rounded-[24px] border p-4 backdrop-blur-xl ${cardSurfaceClass}`}>
+                {renderLeaderboard()}
               </div>
             )}
           </div>
@@ -1415,6 +2137,29 @@ export function CatchTheDropModal({
               Got it — Let&apos;s Play!
             </button>
           </div>
+        )}
+        {/* 7. STORM AVATAR PREVIEW MODAL (Clicking Dewdrop / Rainmaker / Hailstorm / Cloudburst / Hurricane) */}
+        {previewRank && (
+          <StormAvatarPreviewModal
+            selectedRank={previewRank}
+            playerXp={stats.totalXp}
+            isLight={isLight}
+            isAmoled={isAmoled}
+            onSelectRank={(tier) => openRankPreview(tier)}
+            onClose={() => setPreviewRank(null)}
+          />
+        )}
+
+        {/* 8. STORM AVATAR EVOLUTION CEREMONY OVERLAY */}
+        {evolutionBanner && (
+          <StormEvolutionOverlay
+            fromRank={evolutionBanner.from}
+            toRank={evolutionBanner.to}
+            newXp={evolutionBanner.newXp}
+            isLight={isLight}
+            isAmoled={isAmoled}
+            onDismiss={() => setEvolutionBanner(null)}
+          />
         )}
       </div>
     </div>

@@ -97,8 +97,12 @@ export default function RootLayout({
       lang="en"
       data-theme="light"
       className={plusJakartaSans.variable}
+      suppressHydrationWarning
     >
-      <body className="min-h-dvh bg-[#F1F5F9] font-sans text-slate-900 antialiased selection:bg-blue-500/20 selection:text-blue-900">
+      <body
+        suppressHydrationWarning
+        className="min-h-dvh bg-[#F1F5F9] font-sans text-slate-900 antialiased selection:bg-blue-500/20 selection:text-blue-900"
+      >
         <AuthProvider>
           <QueryProvider>
             <PreferencesProvider>

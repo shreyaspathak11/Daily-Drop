@@ -19,6 +19,7 @@ import 'package:daily_drop/core/widgets/guide/navigation_guide_sheet.dart';
 import 'package:daily_drop/core/widgets/guide/section_guide_tip_card.dart';
 import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/presentation/features/audio_briefing/controller/audio_controller.dart';
+import 'package:daily_drop/presentation/features/game/widgets/catch_the_drop_sheet.dart';
 import 'package:daily_drop/presentation/features/settings/widgets/options_account_card.dart';
 import 'package:daily_drop/presentation/features/settings/widgets/options_appearance_card.dart';
 import 'package:daily_drop/presentation/features/settings/widgets/options_audio_speed_card.dart';
@@ -27,6 +28,7 @@ import 'package:daily_drop/presentation/features/settings/widgets/options_image_
 import 'package:daily_drop/presentation/features/settings/widgets/options_links_section.dart';
 import 'package:daily_drop/presentation/features/settings/widgets/options_notifications_card.dart';
 import 'package:daily_drop/presentation/features/settings/widgets/options_section_label.dart';
+import 'package:daily_drop/presentation/features/settings/widgets/options_storm_rank_card.dart';
 import 'package:daily_drop/presentation/features/settings/widgets/options_text_size_card.dart';
 
 class OptionsScreen extends ConsumerWidget {
@@ -108,6 +110,12 @@ class OptionsScreen extends ConsumerWidget {
                   OptionsAccountCard(
                     user: user,
                     onManageTap: () => context.push(RouteNames.login),
+                  ),
+                  SizeConfig.verticalSpacer(2.7),
+
+                  const OptionsSectionLabel(label: 'STORM RANK'),
+                  OptionsStormRankCard(
+                    onPlayGame: () => showCatchTheDropSheet(context),
                   ),
                   SizeConfig.verticalSpacer(2.7),
 

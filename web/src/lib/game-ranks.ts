@@ -7,6 +7,61 @@ export interface GameRound {
   source_tag: string;
 }
 
+export type DailyQuestId = "storm_rush" | "read_2" | "share_score";
+
+export const DAILY_QUEST_REWARDS: Record<DailyQuestId, number> = {
+  storm_rush: 10,
+  read_2: 3,
+  share_score: 2,
+};
+
+export const MAX_STORM_RUSH_XP = 10;
+export const MAX_DAILY_BONUS_XP = 15;
+
+export function extractStormRushBestXp(quests: string[]): number {
+  let best = 0;
+  for (const q of quests) {
+    if (q === "storm_rush") {
+      best = Math.max(best, MAX_STORM_RUSH_XP);
+    } else if (q.startsWith("storm_rush_xp:")) {
+      const parsed = Number.parseInt(q.slice("storm_rush_xp:".length), 10);
+      if (Number.isFinite(parsed)) {
+        best = Math.max(best, Math.min(MAX_STORM_RUSH_XP, Math.max(0, parsed)));
+      }
+    }
+  }
+  return best;
+}
+
+export function mergeStormRushQuestEntries(
+  quests: string[],
+  newScore: number
+): { nextQuests: string[]; bestRushXp: number; deltaAwarded: number } {
+  const clamped = Math.min(MAX_STORM_RUSH_XP, Math.max(0, Math.round(newScore)));
+  const prevBest = extractStormRushBestXp(quests);
+  const bestRushXp = Math.max(prevBest, clamped);
+  const deltaAwarded = Math.max(0, bestRushXp - prevBest);
+  const nonRush = quests.filter(
+    (q) => q !== "storm_rush" && !q.startsWith("storm_rush_xp:")
+  );
+  const nextQuests =
+    bestRushXp > 0
+      ? [
+          ...nonRush,
+          `storm_rush_xp:${bestRushXp}`,
+          ...(bestRushXp >= MAX_STORM_RUSH_XP ? ["storm_rush"] : []),
+        ]
+      : nonRush;
+  return { nextQuests, bestRushXp, deltaAwarded };
+}
+
+export function calculateBonusXpFromQuests(quests: string[]): number {
+  let total = extractStormRushBestXp(quests);
+  if (quests.includes("read_2")) total += DAILY_QUEST_REWARDS.read_2;
+  if (quests.includes("share_score")) total += DAILY_QUEST_REWARDS.share_score;
+  return Math.min(MAX_DAILY_BONUS_XP, total);
+}
+
 export interface DailyGameStats {
   streak: number;
   totalXp: number;
@@ -15,6 +70,9 @@ export interface DailyGameStats {
   playedToday: boolean;
   todayScore: number | null;
   todayResults: boolean[];
+  todayBonusXp?: number;
+  todayRushBestXp?: number;
+  completedQuests?: string[];
 }
 
 export interface LeaderboardEntry {
@@ -31,6 +89,7 @@ export interface DailyGameResponse {
   edition_date: string;
   title: string;
   rounds: GameRound[];
+  rush_rounds?: GameRound[];
   stats: DailyGameStats;
   leaderboard: LeaderboardEntry[];
 }
@@ -173,6 +232,7 @@ export interface ScoreHistoryItem {
   editionDate: string;
   score: number;
   totalRounds: number;
+  bonusXp?: number;
 }
 
 /**
@@ -210,7 +270,11 @@ export function calculateNetXpAndPenalty(
         xp = Math.max(0, xp - penalty);
       }
     }
-    xp += calculateRunXp(entry.score, entry.totalRounds);
+    const bonus = Math.min(
+      MAX_DAILY_BONUS_XP,
+      Math.max(0, Math.round(Number(entry.bonusXp) || 0))
+    );
+    xp += calculateRunXp(entry.score, entry.totalRounds) + bonus;
     prevDate = entry.editionDate;
   }
 

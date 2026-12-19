@@ -6,6 +6,7 @@ import {
   getTodayIstEditionDate,
   type DailyGameResponse,
   type DailyGameStats,
+  type DailyQuestId,
   type LeaderboardEntry,
 } from "@/lib/game-ranks";
 import { fetchJsonWithAbort, queryKeys } from "@/lib/query-keys";
@@ -66,6 +67,56 @@ export function useSubmitGameScoreMutation() {
         throw new Error(`Failed to save game score (${resp.status})`);
       }
       return (await resp.json()) as SubmitGameScoreResponse;
+    },
+    onSuccess: (saved, variables) => {
+      const key = queryKeys.gameToday(variables.editionDate);
+      queryClient.setQueryData<DailyGameResponse>(key, (prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          stats: saved.saved && saved.stats ? saved.stats : prev.stats,
+          leaderboard: Array.isArray(saved.leaderboard)
+            ? saved.leaderboard
+            : prev.leaderboard,
+        };
+      });
+    },
+  });
+}
+
+interface ClaimQuestPayload {
+  editionDate: string;
+  questId: DailyQuestId;
+  rushScore?: number;
+}
+
+interface ClaimQuestResponse {
+  saved?: boolean;
+  questId?: DailyQuestId;
+  bonusAwarded?: number;
+  stats?: DailyGameStats;
+  leaderboard?: LeaderboardEntry[];
+}
+
+export function useClaimGameQuestMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation<ClaimQuestResponse, Error, ClaimQuestPayload>({
+    mutationFn: async (payload) => {
+      const resp = await fetch("/api/game/today", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "claim_quest",
+          editionDate: payload.editionDate,
+          questId: payload.questId,
+          rushScore: payload.rushScore,
+        }),
+      });
+      if (!resp.ok) {
+        throw new Error(`Failed to claim quest (${resp.status})`);
+      }
+      return (await resp.json()) as ClaimQuestResponse;
     },
     onSuccess: (saved, variables) => {
       const key = queryKeys.gameToday(variables.editionDate);

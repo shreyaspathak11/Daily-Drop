@@ -9,6 +9,7 @@ class DailyGameState {
     required this.editionDate,
     this.title = 'Catch the Drop',
     this.rounds = const [],
+    this.rushRounds = const [],
     this.stats = const DailyGameStats(),
     this.leaderboard = const [],
     this.savedProgress,
@@ -20,6 +21,7 @@ class DailyGameState {
   final String editionDate;
   final String title;
   final List<GameRound> rounds;
+  final List<GameRound> rushRounds;
   final DailyGameStats stats;
   final List<LeaderboardEntry> leaderboard;
   final SavedDayProgress? savedProgress;
@@ -40,6 +42,7 @@ class DailyGameState {
     String? editionDate,
     String? title,
     List<GameRound>? rounds,
+    List<GameRound>? rushRounds,
     DailyGameStats? stats,
     List<LeaderboardEntry>? leaderboard,
     SavedDayProgress? savedProgress,
@@ -52,6 +55,7 @@ class DailyGameState {
       editionDate: editionDate ?? this.editionDate,
       title: title ?? this.title,
       rounds: rounds ?? this.rounds,
+      rushRounds: rushRounds ?? this.rushRounds,
       stats: stats ?? this.stats,
       leaderboard: leaderboard ?? this.leaderboard,
       savedProgress:
@@ -111,6 +115,7 @@ class GameController extends StateNotifier<DailyGameState> {
         editionDate: data.editionDate,
         title: data.title,
         rounds: data.rounds,
+        rushRounds: data.rushRounds,
         stats: data.stats,
         leaderboard: data.leaderboard,
         savedProgress: validSaved,
@@ -164,6 +169,21 @@ class GameController extends StateNotifier<DailyGameState> {
       clearSavedProgress: true,
       lastFetchedAt: DateTime.now(),
     );
+  }
+
+  Future<int> claimQuest(String questId, {int? rushScore}) async {
+    final result = await _repo.claimQuest(
+      editionDate: state.editionDate,
+      questId: questId,
+      rushScore: rushScore,
+    );
+    state = state.copyWith(
+      stats: result.stats,
+      leaderboard:
+          result.leaderboard.isNotEmpty ? result.leaderboard : state.leaderboard,
+      lastFetchedAt: DateTime.now(),
+    );
+    return result.bonusAwarded;
   }
 }
 
