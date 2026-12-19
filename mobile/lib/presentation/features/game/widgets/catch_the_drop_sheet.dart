@@ -4,11 +4,13 @@ import 'dart:ui';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:daily_drop/core/animations/motion_curves.dart';
 import 'package:daily_drop/core/config/env_config.dart';
+import 'package:daily_drop/core/constants/route_names.dart';
 import 'package:daily_drop/core/constants/storage_keys.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
@@ -31,7 +33,7 @@ Future<void> showCatchTheDropSheet(
       opaque: true,
       transitionDuration: const Duration(milliseconds: 260),
       reverseTransitionDuration: const Duration(milliseconds: 200),
-      pageBuilder: (_, __, ___) => _CatchTheDropScreen(
+      pageBuilder: (_, __, ___) => CatchTheDropScreen(
         onJumpToDrop: onJumpToDrop,
       ),
       transitionsBuilder: (_, animation, __, child) {
@@ -53,16 +55,16 @@ Future<void> showCatchTheDropSheet(
 
 enum _GamePhase { intro, playing, feedback, summary }
 
-class _CatchTheDropScreen extends ConsumerStatefulWidget {
-  const _CatchTheDropScreen({this.onJumpToDrop});
+class CatchTheDropScreen extends ConsumerStatefulWidget {
+  const CatchTheDropScreen({super.key, this.onJumpToDrop});
 
   final ValueChanged<String>? onJumpToDrop;
 
   @override
-  ConsumerState<_CatchTheDropScreen> createState() => _CatchTheDropScreenState();
+  ConsumerState<CatchTheDropScreen> createState() => _CatchTheDropScreenState();
 }
 
-class _CatchTheDropScreenState extends ConsumerState<_CatchTheDropScreen> {
+class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
   late final CatchTheDropFlameGame _flameGame;
 
   _GamePhase _phase = _GamePhase.intro;
@@ -449,7 +451,13 @@ class _CatchTheDropScreenState extends ConsumerState<_CatchTheDropScreen> {
                     activeRoundIdx: _roundIdx,
                     isPlaying: _phase == _GamePhase.playing,
                     rankName: gameState.rankInfo.current.name,
-                    onClose: () => Navigator.of(context).pop(),
+                    onClose: () {
+                      if (Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      } else {
+                        context.go(RouteNames.home);
+                      }
+                    },
                   ),
                   Expanded(
                     child: gameState.isLoading && rounds.isEmpty

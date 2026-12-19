@@ -376,11 +376,13 @@ class DropGameEngine {
     required String appUrl,
   }) {
     final xpEarned = calculateRunXp(score, totalRounds);
+    final baseUrl = appUrl.replaceFirst(RegExp(r'/+$'), '');
+    final gameUrl = '$baseUrl/game';
     return [
       'Yay! I scored +$xpEarned XP ($score/$totalRounds) today on Catch the Drop! Let\'s see how much you can earn — let\'s compete!🔥',
       '',
-      'Play today\'s 60s tech news game:',
-      appUrl,
+      'Play',
+      gameUrl,
     ].join('\n');
   }
 }

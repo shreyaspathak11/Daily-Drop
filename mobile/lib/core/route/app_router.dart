@@ -7,6 +7,7 @@ import 'package:daily_drop/presentation/features/activity/screen/activity_screen
 import 'package:daily_drop/presentation/features/auth/screen/login_screen.dart';
 import 'package:daily_drop/presentation/features/contribute/screen/submit_story_screen.dart';
 import 'package:daily_drop/presentation/features/feedback/screen/feedback_screen.dart';
+import 'package:daily_drop/presentation/features/game/widgets/catch_the_drop_sheet.dart';
 import 'package:daily_drop/presentation/features/onboarding/screen/onboarding_screen.dart';
 import 'package:daily_drop/presentation/features/saved/screen/saved_drops_screen.dart';
 import 'package:daily_drop/presentation/features/settings/screen/options_screen.dart';
@@ -142,6 +143,16 @@ final GoRouter appRouter = GoRouter(
         state: state,
         child: const FeedbackScreen(),
         slideUp: true,
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.game,
+      pageBuilder: (context, state) => _smoothPage(
+        state: state,
+        child: CatchTheDropScreen(
+          onJumpToDrop: (dropId) =>
+              context.go(RouteNames.dropDetailPath(dropId)),
+        ),
       ),
     ),
   ],

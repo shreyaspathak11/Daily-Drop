@@ -118,7 +118,7 @@ export function getPlayerRank(totalXp: number): {
   const overallProgressPct = next
     ? Math.min(
         100,
-        Math.max(4, Math.round(((idx + segmentFill) / tierSegments) * 100))
+        Math.max(4, Math.round(((idx + segmentFill) / tierSegments) * 100)),
       )
     : 100;
 
@@ -182,7 +182,7 @@ export interface ScoreHistoryItem {
  */
 export function calculateNetXpAndPenalty(
   history: ScoreHistoryItem[],
-  todayEditionDate: string
+  todayEditionDate: string,
 ): { totalXp: number; missedDaysPenalty: number } {
   if (history.length === 0) {
     return { totalXp: 0, missedDaysPenalty: 0 };
@@ -194,7 +194,7 @@ export function calculateNetXpAndPenalty(
     if (key) byDate.set(key, { ...item, editionDate: key });
   }
   const sortedAsc = Array.from(byDate.values()).sort((a, b) =>
-    a.editionDate.localeCompare(b.editionDate)
+    a.editionDate.localeCompare(b.editionDate),
   );
 
   let xp = 0;
@@ -216,7 +216,10 @@ export function calculateNetXpAndPenalty(
 
   // Apply -2 XP for each full missed day strictly before today
   if (prevDate && prevDate < todayEditionDate) {
-    const missedSinceLast = Math.max(0, daysBetween(prevDate, todayEditionDate) - 1);
+    const missedSinceLast = Math.max(
+      0,
+      daysBetween(prevDate, todayEditionDate) - 1,
+    );
     if (missedSinceLast > 0) {
       const penalty = missedSinceLast * MISSED_DAY_PENALTY_XP;
       totalPenalty += penalty;
@@ -229,7 +232,7 @@ export function calculateNetXpAndPenalty(
 
 export function calculateStreak(
   editionDates: string[],
-  todayEditionDate: string
+  todayEditionDate: string,
 ): number {
   const uniqueSet = new Set(editionDates.map((d) => String(d).slice(0, 10)));
   if (uniqueSet.size === 0) return 0;
@@ -263,10 +266,11 @@ export function buildShareScorecard(params: {
   appUrl: string;
 }): string {
   const xpEarned = calculateRunXp(params.score, params.totalRounds);
+  const gameUrl = `${params.appUrl.replace(/\/+$/, "")}/game`;
   return [
     `Yay! I scored +${xpEarned} XP (${params.score}/${params.totalRounds}) today on Catch the Drop! Let's see how much you can earn — let's compete!🔥`,
     "",
-    "Play today's 60s tech news game:",
-    params.appUrl,
+    "Play",
+    gameUrl,
   ].join("\n");
 }
