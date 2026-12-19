@@ -20,6 +20,8 @@ class GameHudBar extends StatelessWidget {
     required this.activeRoundIdx,
     required this.isPlaying,
     required this.rankName,
+    required this.isMuted,
+    required this.onToggleMute,
     required this.onClose,
   });
 
@@ -29,6 +31,8 @@ class GameHudBar extends StatelessWidget {
   final int activeRoundIdx;
   final bool isPlaying;
   final String rankName;
+  final bool isMuted;
+  final VoidCallback onToggleMute;
   final VoidCallback onClose;
 
   @override
@@ -144,6 +148,31 @@ class GameHudBar extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: SizeConfig.w(6)),
+                GestureDetector(
+                  onTap: onToggleMute,
+                  child: Container(
+                    width: SizeConfig.r(26),
+                    height: SizeConfig.r(26),
+                    decoration: BoxDecoration(
+                      color: isLight
+                          ? const Color(0xFFE2E8F0).withValues(alpha: 0.85)
+                          : Colors.white.withValues(alpha: 0.10),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      isMuted ? LucideIcons.volumeX : LucideIcons.volume2,
+                      size: SizeConfig.r(13.5),
+                      color: isMuted
+                          ? (isLight
+                              ? const Color(0xFF64748B)
+                              : Colors.white.withValues(alpha: 0.55))
+                          : (isLight
+                              ? const Color(0xFF0284C7)
+                              : const Color(0xFF38BDF8)),
+                    ),
+                  ),
+                ),
+                SizedBox(width: SizeConfig.w(5)),
                 GestureDetector(
                   onTap: onClose,
                   child: Container(

@@ -17,6 +17,7 @@ import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/domain/entities/game_entity.dart';
 import 'package:daily_drop/domain/entities/preferences_entity.dart';
+import 'package:daily_drop/presentation/features/game/audio/catch_the_drop_audio.dart';
 import 'package:daily_drop/presentation/features/game/controller/game_controller.dart';
 import 'package:daily_drop/presentation/features/game/engine/catch_the_drop_flame_game.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_arcade_painters.dart';
@@ -67,11 +68,13 @@ class CatchTheDropScreen extends ConsumerStatefulWidget {
 
 class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
   late final CatchTheDropFlameGame _flameGame;
+  late final CatchTheDropAudioEngine _audioEngine;
 
   _GamePhase _phase = _GamePhase.intro;
   bool _showTutorial = false;
   bool _syncedInitialPhase = false;
   bool _isPracticeReplay = false;
+  bool _soundMuted = false;
 
   int _roundIdx = 0;
   List<bool> _results = [];
@@ -82,6 +85,10 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
   @override
   void initState() {
     super.initState();
+    _soundMuted =
+        ref.read(sharedPrefsProvider).getBool(StorageKeys.gameSoundMuted) ==
+            true;
+    _audioEngine = CatchTheDropAudioEngine(initialMuted: _soundMuted);
     _flameGame = CatchTheDropFlameGame(
       onRoundResolved: _handleFlameOutcome,
     );
@@ -105,7 +112,16 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
   @override
   void dispose() {
     _autoAdvanceTimer?.cancel();
+    _audioEngine.dispose();
     super.dispose();
+  }
+
+  void _toggleSoundMute() {
+    MotionCurves.tapTick();
+    final nextMuted = !_soundMuted;
+    setState(() => _soundMuted = nextMuted);
+    ref.read(sharedPrefsProvider).setBool(StorageKeys.gameSoundMuted, nextMuted);
+    _audioEngine.setMuted(nextMuted);
   }
 
   void _syncPhaseFromState(DailyGameState gameState) {
@@ -164,6 +180,10 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     _flameGame.setFillRatio(0.20 + (correctSoFar / total) * 0.68);
     _flameGame.setPaused(!tutorialSeen);
     _flameGame.spawnDrop(durationSeconds: _durationForRound(_roundIdx));
+    if (tutorialSeen) {
+      _audioEngine.startMusic();
+      _audioEngine.playSpawn();
+    }
   }
 
   double _durationForRound(int index) => (6.0 - index * 0.24).clamp(4.7, 6.0);
@@ -173,6 +193,10 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     ref.read(sharedPrefsProvider).setBool(StorageKeys.gameTutorialSeen, true);
     setState(() => _showTutorial = false);
     _flameGame.setPaused(false);
+    if (_phase == _GamePhase.playing) {
+      _audioEngine.startMusic();
+      _audioEngine.playSpawn();
+    }
   }
 
   void _handleFlameOutcome(DropActionOutcome outcome) {
@@ -186,6 +210,14 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
       DropActionOutcome.burst => !round.isReal,
       DropActionOutcome.missed => false,
     };
+
+    if (outcome == DropActionOutcome.caught) {
+      _audioEngine.playCatch(correct);
+    } else if (outcome == DropActionOutcome.burst) {
+      _audioEngine.playBurst(correct);
+    } else {
+      _audioEngine.playMiss();
+    }
 
     if (correct) {
       MotionCurves.impactLight();
@@ -257,6 +289,8 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
           gameState.rounds.isEmpty ? _results.length : gameState.rounds.length;
 
       setState(() => _phase = _GamePhase.summary);
+      _audioEngine.stopMusic();
+      _audioEngine.playVictory(isPerfect: total > 0 && score >= total);
       _flameGame.setIdleMode(
         fillRatio: (0.42 + (score / total) * 0.50).clamp(0.42, 0.92),
       );
@@ -275,6 +309,7 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
       });
       _flameGame.setPaused(false);
       _flameGame.spawnDrop(durationSeconds: _durationForRound(nextIdx));
+      _audioEngine.playSpawn();
     }
   }
 
@@ -496,7 +531,10 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                     isPlaying: _phase == _GamePhase.playing,
                     rankName:
                         '${gameState.rankInfo.current.emoji} ${gameState.rankInfo.current.name}',
+                    isMuted: _soundMuted,
+                    onToggleMute: _toggleSoundMute,
                     onClose: () {
+                      _audioEngine.stopMusic();
                       if (Navigator.of(context).canPop()) {
                         Navigator.of(context).pop();
                       } else {

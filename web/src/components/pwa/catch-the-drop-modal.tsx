@@ -13,6 +13,8 @@ import {
   Share2,
   Timer,
   Trophy,
+  Volume2,
+  VolumeX,
   Waves,
   X,
 } from "lucide-react";
@@ -22,6 +24,7 @@ import {
   useDailyGameQuery,
   useSubmitGameScoreMutation,
 } from "@/hooks/use-daily-queries";
+import { CatchTheDropAudioEngine } from "@/lib/game/catch-the-drop-audio";
 import {
   CatchTheDropCanvasEngine,
   type DropActionOutcome,
@@ -48,6 +51,7 @@ interface CatchTheDropModalProps {
 const LOCAL_HISTORY_KEY = "dd_catch_drop_history_v2";
 const LOCAL_PROGRESS_KEY = "dd_catch_drop_progress_v2";
 const TUTORIAL_SEEN_KEY = "dd_game_tutorial_seen_v1";
+const SOUND_MUTED_KEY = "dd_game_sound_muted_v1";
 const FEEDBACK_AUTO_ADVANCE_MS = 900;
 
 function getStormJourneyLine(rankId: string): string {
@@ -264,12 +268,34 @@ export function CatchTheDropModal({
   const [earnedXp, setEarnedXp] = useState(0);
   const [copiedShare, setCopiedShare] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
+  const [soundMuted, setSoundMuted] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem(SOUND_MUTED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<CatchTheDropCanvasEngine | null>(null);
+  const audioRef = useRef<CatchTheDropAudioEngine | null>(null);
   const pillRef = useRef<HTMLDivElement | null>(null);
   const initializedOpenRef = useRef<boolean>(false);
   const autoAdvanceTimerRef = useRef<number | null>(null);
+
+  const toggleSound = () => {
+    setSoundMuted((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SOUND_MUTED_KEY, next ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+      audioRef.current?.setMuted(next);
+      return next;
+    });
+  };
 
   // Latest state refs for 60fps Canvas callback without tearing down the engine
   const stateRef = useRef({
@@ -294,6 +320,8 @@ export function CatchTheDropModal({
       setEarnedXp(xp);
       setSummaryTab("victory");
       setPhase("summary");
+      audioRef.current?.stopMusic();
+      audioRef.current?.playVictory(score >= totalRounds && totalRounds > 0);
       engineRef.current?.setIdleMode(
         Math.max(0.42, 0.42 + (score / totalRounds) * 0.5)
       );
@@ -339,6 +367,14 @@ export function CatchTheDropModal({
           : outcome === "burst"
           ? !round.is_real
           : false;
+
+      if (outcome === "caught") {
+        audioRef.current?.playCatch(correct);
+      } else if (outcome === "burst") {
+        audioRef.current?.playBurst(correct);
+      } else {
+        audioRef.current?.playMiss();
+      }
 
       const updatedResults = [...snap.results, correct];
       const total = snap.rounds.length || 6;
@@ -386,6 +422,7 @@ export function CatchTheDropModal({
           setPhase("playing");
           engineRef.current?.setPaused(false);
           engineRef.current?.spawnDrop(durationForRound(nextIdx));
+          audioRef.current?.playSpawn();
         }
       }, FEEDBACK_AUTO_ADVANCE_MS);
     },
@@ -398,6 +435,9 @@ export function CatchTheDropModal({
   const themeRef = useRef(preferences.theme);
   themeRef.current = preferences.theme;
 
+  const soundMutedRef = useRef(soundMuted);
+  soundMutedRef.current = soundMuted;
+
   // Mount & run the persistent 60fps Canvas Physics Engine ONCE per modal open
   // (NEVER tear down on React state/phase/theme re-renders!)
   useEffect(() => {
@@ -406,6 +446,8 @@ export function CatchTheDropModal({
         window.clearTimeout(autoAdvanceTimerRef.current);
         autoAdvanceTimerRef.current = null;
       }
+      audioRef.current?.destroy();
+      audioRef.current = null;
       engineRef.current?.destroy();
       engineRef.current = null;
       return;
@@ -413,6 +455,9 @@ export function CatchTheDropModal({
 
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    const audio = new CatchTheDropAudioEngine(soundMutedRef.current);
+    audioRef.current = audio;
 
     const engine = new CatchTheDropCanvasEngine(canvas, {
       onRoundResolved: (outcome) => handleEngineOutcomeRef.current(outcome),
@@ -441,6 +486,8 @@ export function CatchTheDropModal({
         window.clearTimeout(autoAdvanceTimerRef.current);
         autoAdvanceTimerRef.current = null;
       }
+      audio.destroy();
+      audioRef.current = null;
       engine.destroy();
       engineRef.current = null;
     };
@@ -524,9 +571,14 @@ export function CatchTheDropModal({
 
     const total = rounds.length || 6;
     const correctSoFar = nextResults.filter(Boolean).length;
+    audioRef.current?.unlock();
     engineRef.current?.setFillRatio(0.2 + (correctSoFar / total) * 0.68);
     engineRef.current?.setPaused(!tutorialAlreadySeen);
     engineRef.current?.spawnDrop(durationForRound(nextIdx));
+    if (tutorialAlreadySeen) {
+      audioRef.current?.startMusic();
+      audioRef.current?.playSpawn();
+    }
   };
 
   const dismissTutorial = () => {
@@ -537,6 +589,10 @@ export function CatchTheDropModal({
     }
     setShowTutorial(false);
     engineRef.current?.setPaused(false);
+    if (phase === "playing") {
+      audioRef.current?.startMusic();
+      audioRef.current?.playSpawn();
+    }
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -818,6 +874,26 @@ export function CatchTheDropModal({
               {rankInfo.current.emoji} {rankInfo.current.name}
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label={soundMuted ? "Unmute game sound" : "Mute game sound"}
+            title={soundMuted ? "Sound Off" : "Sound On"}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border backdrop-blur-xl transition active:scale-95 ${
+              isLight
+                ? "border-sky-200 bg-white/85 text-slate-700 hover:bg-white"
+                : isAmoled
+                ? "border-white/15 bg-zinc-950/90 text-slate-200 hover:bg-zinc-900"
+                : "border-white/15 bg-white/[0.08] text-slate-200 hover:bg-white/15"
+            }`}
+          >
+            {soundMuted ? (
+              <VolumeX className="h-4 w-4 opacity-70" />
+            ) : (
+              <Volume2 className="h-4 w-4 text-sky-400" />
+            )}
+          </button>
 
           <button
             type="button"
