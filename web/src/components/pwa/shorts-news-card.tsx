@@ -64,7 +64,7 @@ function getSourceDisplayName(source: DropWithMeta["source"]): string {
   }
 }
 
-function buildEditorialParagraph(bullets: string[]): string {
+function cleanSummaryBullets(bullets: string[]): string[] {
   return bullets
     .slice(0, 3)
     .map((raw) =>
@@ -78,8 +78,7 @@ function buildEditorialParagraph(bullets: string[]): string {
         .trim()
     )
     .filter(Boolean)
-    .map((sentence) => (/[.!?]$/.test(sentence) ? sentence : `${sentence}.`))
-    .join(" ");
+    .map((sentence) => (/[.!?]$/.test(sentence) ? sentence : `${sentence}.`));
 }
 
 export const ShortsNewsCard = memo(function ShortsNewsCard({
@@ -117,12 +116,12 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
 
   const bodySizeClass =
     preferences.textSize === "small"
-      ? "text-[13.5px] leading-[1.6]"
+      ? "text-[13px] leading-[1.48]"
       : preferences.textSize === "large"
-      ? "text-[16.5px] leading-[1.68]"
-      : "text-[15px] leading-[1.65]";
+      ? "text-[15.5px] leading-[1.52]"
+      : "text-[14px] leading-[1.5]";
 
-  const summaryParagraph = buildEditorialParagraph(drop.summary_bullets);
+  const summaryBullets = cleanSummaryBullets(drop.summary_bullets);
   const relativeTime = formatRelativeTime(drop.published_at ?? drop.created_at);
 
   const visibleReactions = drop.reactions;
@@ -312,14 +311,26 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
               {drop.title}
             </h2>
 
-            {summaryParagraph && (
-              <p
-                className={`mt-3 line-clamp-[7] font-normal ${bodySizeClass} ${
-                  isLight ? "text-slate-600" : "text-slate-300"
-                }`}
-              >
-                {summaryParagraph}
-              </p>
+            {summaryBullets.length > 0 && (
+              <ul className="mt-3 space-y-2">
+                {summaryBullets.map((point, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5">
+                    <span
+                      aria-hidden
+                      className={`mt-[0.52em] h-1.5 w-1.5 shrink-0 rounded-full ${
+                        isLight ? "bg-indigo-500" : "bg-sky-400"
+                      }`}
+                    />
+                    <span
+                      className={`line-clamp-3 font-normal ${bodySizeClass} ${
+                        isLight ? "text-slate-600" : "text-slate-300"
+                      }`}
+                    >
+                      {point}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             )}
 
             {drop.squad_note && (

@@ -260,11 +260,7 @@ export function DropDetailClient({
           {drop.title}
         </h2>
 
-        <p
-          className={`mt-3 text-[14.5px] leading-[1.65] ${
-            isLight ? "text-slate-600" : "text-slate-300"
-          }`}
-        >
+        <ul className="mt-3 space-y-2.5">
           {drop.summary_bullets
             .slice(0, 3)
             .map((bullet) =>
@@ -278,8 +274,24 @@ export function DropDetailClient({
             )
             .filter(Boolean)
             .map((s) => (/[.!?]$/.test(s) ? s : `${s}.`))
-            .join(" ")}
-        </p>
+            .map((point, idx) => (
+              <li key={idx} className="flex items-start gap-2.5">
+                <span
+                  aria-hidden
+                  className={`mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full ${
+                    isLight ? "bg-indigo-500" : "bg-sky-400"
+                  }`}
+                />
+                <span
+                  className={`text-[14.5px] leading-[1.58] ${
+                    isLight ? "text-slate-600" : "text-slate-300"
+                  }`}
+                >
+                  {point}
+                </span>
+              </li>
+            ))}
+        </ul>
 
         {drop.squad_note && (
           <p

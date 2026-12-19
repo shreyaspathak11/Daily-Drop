@@ -249,23 +249,51 @@ class _ShortReelPageState extends State<ShortReelPage> {
                     ),
                   ),
 
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
 
-                  // Clean editorial paragraph summary (flexes cleanly within card height without scroll trapping)
+                  // 3 scannable summary bullet points (non-scrollable so vertical PageView swipes stay buttery)
                   if (drop.cleanBullets.isNotEmpty)
                     Flexible(
-                      child: Text(
-                        drop.cleanBullets.take(3).join(' '),
-                        maxLines: 8,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppFonts.body(
-                          size: _bodySize,
-                          height: 1.58,
-                          color: palette.textSecondary,
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: drop.cleanBullets.take(3).map((point) {
+                          return Flexible(
+                            fit: FlexFit.loose,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    margin: const EdgeInsets.only(top: 7, right: 10),
+                                    decoration: BoxDecoration(
+                                      color: palette.accent,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      point,
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppFonts.body(
+                                        size: _bodySize,
+                                        height: 1.48,
+                                        color: palette.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
                       ),
                     ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
 
                   if (drop.squadNote != null &&
                       drop.squadNote!.trim().isNotEmpty) ...[
