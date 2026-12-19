@@ -9,6 +9,7 @@ interface ReactionButtonProps {
   reaction: ReactionSummary;
   isLight: boolean;
   showLabel?: boolean;
+  variant?: "pill" | "instagram";
   onToggle: (emoji: ReactionEmoji) => void;
 }
 
@@ -70,10 +71,26 @@ function getSignalStyles(emoji: ReactionEmoji, isLight: boolean) {
   }
 }
 
+function getCompactLabel(emoji: ReactionEmoji): string {
+  switch (emoji) {
+    case "👍":
+      return "Useful";
+    case "💡":
+      return "Insight";
+    case "⚡":
+      return "Breaking";
+    case "👎":
+      return "Skip";
+    default:
+      return "";
+  }
+}
+
 export function ReactionButton({
   reaction,
   isLight,
   showLabel = false,
+  variant = "pill",
   onToggle,
 }: ReactionButtonProps) {
   const [burstId, setBurstId] = useState(0);
@@ -100,6 +117,86 @@ export function ReactionButton({
     }
     onToggle(reaction.emoji);
   };
+
+  if (variant === "instagram") {
+    return (
+      <button
+        type="button"
+        title={meta?.tooltip ?? reaction.emoji}
+        aria-label={meta?.tooltip ?? reaction.emoji}
+        aria-pressed={reaction.reactedByMe}
+        onClick={handleClick}
+        className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 overflow-visible rounded-2xl border py-2 font-semibold tabular-nums transition-all duration-200 active:scale-90 ${
+          reaction.reactedByMe
+            ? style.active
+            : isLight
+            ? "border-transparent bg-slate-100/75 text-slate-700 hover:bg-slate-100"
+            : "border-transparent bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]"
+        }`}
+      >
+        {isBursting && !negative && (
+          <span
+            key={burstId}
+            aria-hidden
+            className="pointer-events-none absolute inset-0 overflow-visible"
+          >
+            <span
+              className={`animate-dd-react-ring absolute inset-0 rounded-2xl border-2 ${style.ring}`}
+            />
+            {SPARK_VECTORS.map((spark, index) => (
+              <span
+                key={index}
+                className={`animate-dd-react-spark absolute left-1/2 top-1/2 rounded-full ${style.spark}`}
+                style={
+                  {
+                    width: spark.size,
+                    height: spark.size,
+                    animationDelay: spark.delay,
+                    "--tx": spark.tx,
+                    "--ty": spark.ty,
+                  } as CSSProperties
+                }
+              />
+            ))}
+            <span className="animate-dd-react-float absolute left-1/2 top-0 text-lg leading-none">
+              {reaction.emoji}
+            </span>
+          </span>
+        )}
+
+        <div className="flex items-center justify-center gap-1.5">
+          <span
+            key={isBursting ? `emoji-${burstId}` : "emoji-idle"}
+            className={`inline-block text-[20px] leading-none ${
+              isBursting ? style.emojiAnim : ""
+            }`}
+          >
+            {reaction.emoji}
+          </span>
+          {meta?.showPublicCount && reaction.count > 0 && (
+            <span
+              key={`count-${reaction.count}`}
+              className="animate-dd-react-count text-[12.5px] font-bold leading-none"
+            >
+              {reaction.count}
+            </span>
+          )}
+        </div>
+
+        <span
+          className={`text-[10px] font-semibold leading-none tracking-tight ${
+            reaction.reactedByMe
+              ? "opacity-95"
+              : isLight
+              ? "text-slate-500"
+              : "text-slate-400"
+          }`}
+        >
+          {getCompactLabel(reaction.emoji)}
+        </span>
+      </button>
+    );
+  }
 
   return (
     <button

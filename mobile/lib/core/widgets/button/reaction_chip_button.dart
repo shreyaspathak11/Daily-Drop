@@ -13,11 +13,13 @@ class ReactionChipButton extends StatefulWidget {
     required this.reaction,
     required this.onTap,
     this.showLabel = false,
+    this.instagramStyle = false,
   });
 
   final ReactionSummary reaction;
   final VoidCallback onTap;
   final bool showLabel;
+  final bool instagramStyle;
 
   @override
   State<ReactionChipButton> createState() => _ReactionChipButtonState();
@@ -95,6 +97,14 @@ class _ReactionChipButtonState extends State<ReactionChipButton>
     }
   }
 
+  String get _compactLabel => switch (widget.reaction.emoji) {
+        '👍' => 'Useful',
+        '💡' => 'Insight',
+        '⚡' => 'Breaking',
+        '👎' => 'Skip',
+        _ => widget.reaction.label,
+      };
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -102,6 +112,146 @@ class _ReactionChipButtonState extends State<ReactionChipButton>
     final negative = widget.reaction.isNegative;
     final accent = _signalAccent(palette);
     final activeBg = accent.withValues(alpha: palette.isLight ? 0.12 : 0.2);
+
+    if (widget.instagramStyle) {
+      return Tooltip(
+        message: widget.reaction.tooltip,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _handleTap,
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              final t = _controller.value;
+              final burstingPositive = !negative && t > 0 && t < 1;
+
+              return Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  if (burstingPositive)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _ReactionBurstPainter(
+                            progress: t,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (burstingPositive)
+                    Positioned(
+                      top: -8 - (28 * Curves.easeOutCubic.transform(t)),
+                      child: IgnorePointer(
+                        child: Opacity(
+                          opacity: (1.0 - t).clamp(0.0, 1.0),
+                          child: Transform.scale(
+                            scale: 0.9 + 0.38 * math.sin(t * math.pi),
+                            child: Text(
+                              widget.reaction.emoji,
+                              style: TextStyle(fontSize: SizeConfig.sp(18)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  AnimatedContainer(
+                    duration: MotionCurves.fast,
+                    width: double.infinity,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: SizeConfig.w(4),
+                      vertical: SizeConfig.h(8),
+                    ),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? activeBg
+                          : palette.isLight
+                              ? const Color(0xFFF1F5F9)
+                              : palette.surface,
+                      borderRadius: BorderRadius.circular(SizeConfig.r(16)),
+                      border: Border.all(
+                        color: active ? accent : Colors.transparent,
+                      ),
+                      boxShadow: active && !negative
+                          ? [
+                              BoxShadow(
+                                color: accent.withValues(alpha: 0.22),
+                                blurRadius: 10,
+                                spreadRadius: 0,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Transform(
+                              alignment: Alignment.center,
+                              transform: _emojiTransform(t),
+                              child: Text(
+                                widget.reaction.emoji,
+                                style: TextStyle(
+                                  fontSize: SizeConfig.sp(19),
+                                ),
+                              ),
+                            ),
+                            if (widget.reaction.showPublicCount &&
+                                widget.reaction.count > 0) ...[
+                              SizedBox(width: SizeConfig.w(4)),
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 220),
+                                transitionBuilder: (child, anim) =>
+                                    FadeTransition(
+                                  opacity: anim,
+                                  child: SlideTransition(
+                                    position: Tween<Offset>(
+                                      begin: const Offset(0, 0.35),
+                                      end: Offset.zero,
+                                    ).animate(anim),
+                                    child: child,
+                                  ),
+                                ),
+                                child: Text(
+                                  '${widget.reaction.count}',
+                                  key: ValueKey<int>(widget.reaction.count),
+                                  style: AppFonts.label(
+                                    size: SizeConfig.sp(12),
+                                    weight: FontWeight.w800,
+                                    color: active ? accent : palette.textPrimary,
+                                    letterSpacing: 0,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        SizedBox(height: SizeConfig.h(3)),
+                        Text(
+                          _compactLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFonts.label(
+                            size: SizeConfig.sp(9.8),
+                            weight: FontWeight.w600,
+                            color: active ? accent : palette.textMuted,
+                            letterSpacing: 0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+    }
 
     return Tooltip(
       message: widget.reaction.tooltip,

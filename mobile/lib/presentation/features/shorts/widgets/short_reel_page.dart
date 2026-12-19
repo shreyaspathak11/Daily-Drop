@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -44,7 +46,37 @@ class ShortReelPage extends StatefulWidget {
   State<ShortReelPage> createState() => _ShortReelPageState();
 }
 
-class _ShortReelPageState extends State<ShortReelPage> {
+class _ShortReelPageState extends State<ShortReelPage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _doubleTapController;
+
+  @override
+  void initState() {
+    super.initState();
+    _doubleTapController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 720),
+    );
+  }
+
+  @override
+  void dispose() {
+    _doubleTapController.dispose();
+    super.dispose();
+  }
+
+  void _handleDoubleTapLike() {
+    MotionCurves.impactLight();
+    _doubleTapController.forward(from: 0);
+
+    // Instagram behavior: double-tap likes (👍) if not already liked, never unlikes
+    final alreadyLiked = widget.drop.reactions.any(
+      (r) => r.emoji == '👍' && r.reactedByMe,
+    );
+    if (!alreadyLiked) {
+      widget.onToggleReaction('👍');
+    }
+  }
 
   double get _headlineSize => switch (widget.preferences.textSize) {
         TextSizeOption.small => 18.5,
@@ -98,9 +130,9 @@ class _ShortReelPageState extends State<ShortReelPage> {
     final topInset = MediaQuery.paddingOf(context).top;
     final heroHeight =
         widget.preferences.imageQuality == ImageQualityOption.textOnly
-            ? topInset + 110.0
+            ? topInset + 104.0
             : topInset +
-                (MediaQuery.sizeOf(context).height * 0.33).clamp(205.0, 265.0);
+                (MediaQuery.sizeOf(context).height * 0.29).clamp(180.0, 236.0);
 
     final visibleReactions = drop.reactions;
 
@@ -137,323 +169,440 @@ class _ShortReelPageState extends State<ShortReelPage> {
       color: palette.background,
       child: Column(
         children: [
-          // 1. FULL-BLEED EDGE-TO-EDGE PARALLAX HERO MEDIA (isolated GPU Transform, zero card rebuilds)
-          SizedBox(
-            height: heroHeight,
-            width: double.infinity,
-            child: ClipRect(
-              child: Stack(
-                fit: StackFit.expand,
+          // 1 & 2. DOUBLE-TAP AREA (Hero Media + 3-Point Editorial Body) -> Double tap = Like (👍)
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onDoubleTap: _handleDoubleTapLike,
+              child: Column(
                 children: [
-                  RepaintBoundary(
-                    child: ValueListenableBuilder<double>(
-                      valueListenable: widget.pageListenable,
-                      child: heroMedia,
-                      builder: (context, currentPage, child) {
-                        final delta =
-                            (widget.pageIndex - currentPage).clamp(-1.0, 1.0);
-                        return Transform.translate(
-                          offset: Offset(0, delta * 26),
-                          child: Transform.scale(
-                            scale: 1.04 + delta.abs() * 0.04,
-                            child: child,
+                  // 1. FULL-BLEED EDGE-TO-EDGE PARALLAX HERO MEDIA (isolated GPU Transform, zero card rebuilds)
+                  SizedBox(
+                    height: heroHeight,
+                    width: double.infinity,
+                    child: ClipRect(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          RepaintBoundary(
+                            child: ValueListenableBuilder<double>(
+                              valueListenable: widget.pageListenable,
+                              child: heroMedia,
+                              builder: (context, currentPage, child) {
+                                final delta = (widget.pageIndex - currentPage)
+                                    .clamp(-1.0, 1.0);
+                                return Transform.translate(
+                                  offset: Offset(0, delta * 26),
+                                  child: Transform.scale(
+                                    scale: 1.04 + delta.abs() * 0.04,
+                                    child: child,
+                                  ),
+                                );
+                              },
+                            ),
                           ),
-                        );
-                      },
-                    ),
-                  ),
 
-                  // Smooth top & bottom vignette for Instagram-style transparent nav legibility
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: const [0.0, 0.36, 0.62, 1.0],
-                        colors: [
-                          Colors.black.withValues(alpha: 0.56),
-                          Colors.black.withValues(alpha: 0.14),
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.62),
+                          // Smooth top & bottom vignette for Instagram-style transparent nav legibility
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                stops: const [0.0, 0.36, 0.62, 1.0],
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.56),
+                                  Colors.black.withValues(alpha: 0.14),
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.62),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          // Instagram-style Double-Tap Like (👍) Pop Burst
+                          IgnorePointer(
+                            child: AnimatedBuilder(
+                              animation: _doubleTapController,
+                              builder: (context, _) {
+                                final t = _doubleTapController.value;
+                                if (t <= 0 || t >= 1) {
+                                  return const SizedBox.shrink();
+                                }
+                                final double scale;
+                                if (t < 0.28) {
+                                  scale = 0.32 +
+                                      0.94 *
+                                          Curves.easeOutBack
+                                              .transform(t / 0.28);
+                                } else if (t < 0.68) {
+                                  scale = 1.05;
+                                } else {
+                                  scale = 1.05 + 0.28 * ((t - 0.68) / 0.32);
+                                }
+                                final opacity = t < 0.15
+                                    ? (t / 0.15)
+                                    : t > 0.68
+                                        ? (1.0 - (t - 0.68) / 0.32)
+                                        : 1.0;
+                                final rot = t < 0.35
+                                    ? -0.22 * math.sin(t / 0.35 * math.pi)
+                                    : 0.0;
+                                final ringScale =
+                                    0.55 + 1.15 * Curves.easeOutCubic.transform(t);
+                                final ringOpacity =
+                                    (1.0 - t).clamp(0.0, 1.0) * 0.85;
+
+                                return Center(
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Opacity(
+                                        opacity: ringOpacity,
+                                        child: Transform.scale(
+                                          scale: ringScale,
+                                          child: Container(
+                                            width: 86,
+                                            height: 86,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: const Color(0xFF38BDF8),
+                                                width: 3,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Opacity(
+                                        opacity: opacity.clamp(0.0, 1.0),
+                                        child: Transform.translate(
+                                          offset: Offset(
+                                            0,
+                                            t > 0.68
+                                                ? -18 * ((t - 0.68) / 0.32)
+                                                : 0,
+                                          ),
+                                          child: Transform.rotate(
+                                            angle: rot,
+                                            child: Transform.scale(
+                                              scale: scale,
+                                              child: const Text(
+                                                '👍',
+                                                style: TextStyle(
+                                                  fontSize: 66,
+                                                  shadows: [
+                                                    Shadow(
+                                                      color: Color(0xAA0EA5E9),
+                                                      blurRadius: 24,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+
+                          // Clean bottom hero bar: Source pill on left, glass actions on right
+                          Positioned(
+                            left: 16,
+                            bottom: 12,
+                            right: 16,
+                            child: Row(
+                              children: [
+                                _GlassPillBadge(
+                                  text:
+                                      '${drop.sourceLabel} · ${drop.relativeTime}',
+                                ),
+                                const Spacer(),
+                                _GlassCircleButton(
+                                  icon: LucideIcons.volume2,
+                                  onTap: () {
+                                    MotionCurves.tapTick();
+                                    widget.onOpenAudio();
+                                  },
+                                ),
+                                const SizedBox(width: 6),
+                                _GlassCircleButton(
+                                  icon: LucideIcons.bookmark,
+                                  iconColor: widget.isBookmarked
+                                      ? const Color(0xFFFBBF24)
+                                      : Colors.white,
+                                  onTap: () {
+                                    MotionCurves.impactLight();
+                                    widget.onToggleBookmark();
+                                  },
+                                ),
+                                const SizedBox(width: 6),
+                                _GlassCircleButton(
+                                  icon: LucideIcons.share2,
+                                  onTap: _shareStory,
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
 
-                  // Clean bottom hero bar: Source pill on left, glass actions on right
-                  Positioned(
-                    left: 16,
-                    bottom: 12,
-                    right: 16,
-                    child: Row(
-                      children: [
-                        _GlassPillBadge(
-                          text: '${drop.sourceLabel} · ${drop.relativeTime}',
-                        ),
-                        const Spacer(),
-                        _GlassCircleButton(
-                          icon: LucideIcons.volume2,
-                          onTap: () {
-                            MotionCurves.tapTick();
-                            widget.onOpenAudio();
-                          },
-                        ),
-                        const SizedBox(width: 6),
-                        _GlassCircleButton(
-                          icon: LucideIcons.bookmark,
-                          iconColor: widget.isBookmarked
-                              ? const Color(0xFFFBBF24)
-                              : Colors.white,
-                          onTap: () {
-                            MotionCurves.impactLight();
-                            widget.onToggleBookmark();
-                          },
-                        ),
-                        const SizedBox(width: 6),
-                        _GlassCircleButton(
-                          icon: LucideIcons.share2,
-                          onTap: _shareStory,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // 2. CRISP FULL-PAGE EDITORIAL READING BODY (zero nested scroll view so vertical PageView swipes never stall)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Hero-linked Plus Jakarta Sans Headline
-                  Hero(
-                    tag: 'drop-title-${drop.id}',
-                    child: Material(
-                      color: Colors.transparent,
-                      child: Text(
-                        drop.title,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppFonts.display(
-                          size: _headlineSize,
-                          weight: FontWeight.w700,
-                          height: 1.24,
-                          letterSpacing: -0.45,
-                          color: palette.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // 3 scannable summary bullet points (non-scrollable so vertical PageView swipes stay buttery)
-                  if (drop.cleanBullets.isNotEmpty)
-                    Flexible(
+                  // 2. CRISP FULL-PAGE EDITORIAL READING BODY (zero nested scroll view so vertical PageView swipes never stall)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
                       child: Column(
-                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: drop.cleanBullets.take(3).map((point) {
-                          return Flexible(
-                            fit: FlexFit.loose,
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    margin: const EdgeInsets.only(top: 7, right: 10),
-                                    decoration: BoxDecoration(
-                                      color: palette.accent,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Text(
-                                      point,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppFonts.body(
-                                        size: _bodySize,
-                                        height: 1.48,
-                                        color: palette.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                        children: [
+                          // Hero-linked Plus Jakarta Sans Headline
+                          Hero(
+                            tag: 'drop-title-${drop.id}',
+                            child: Material(
+                              color: Colors.transparent,
+                              child: Text(
+                                drop.title,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppFonts.display(
+                                  size: _headlineSize,
+                                  weight: FontWeight.w700,
+                                  height: 1.24,
+                                  letterSpacing: -0.45,
+                                  color: palette.textPrimary,
+                                ),
                               ),
                             ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  const SizedBox(height: 6),
-
-                  if (drop.squadNote != null &&
-                      drop.squadNote!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 13,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: palette.surface,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: palette.border),
-                      ),
-                      child: Text(
-                        '"${drop.squadNote!}"',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppFonts.body(
-                          size: 12.5,
-                          fontStyle: FontStyle.italic,
-                          color: palette.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  if (drop.tags.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: drop.tags.take(3).map((tag) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
                           ),
-                          decoration: BoxDecoration(
-                            color: palette.surface,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: palette.border),
-                          ),
-                          child: Text(
-                            '#${tag.toLowerCase()}',
-                            style: AppFonts.label(
-                              size: 10.5,
-                              weight: FontWeight.w600,
-                              color: palette.textMuted,
-                              letterSpacing: 0.1,
+
+                          const SizedBox(height: 11),
+
+                          // 3 scannable summary bullet points (non-scrollable so vertical PageView swipes stay buttery)
+                          if (drop.cleanBullets.isNotEmpty)
+                            Flexible(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children:
+                                    drop.cleanBullets.take(3).map((point) {
+                                  return Flexible(
+                                    fit: FlexFit.loose,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(bottom: 7),
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Container(
+                                            width: 6,
+                                            height: 6,
+                                            margin: const EdgeInsets.only(
+                                              top: 7,
+                                              right: 10,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: palette.accent,
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: Text(
+                                              point,
+                                              maxLines: 3,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppFonts.body(
+                                                size: _bodySize,
+                                                height: 1.46,
+                                                color: palette.textSecondary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
                             ),
-                          ),
-                        );
-                      }).toList(),
+                          const SizedBox(height: 4),
+
+                          if (drop.squadNote != null &&
+                              drop.squadNote!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.surface,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: palette.border),
+                              ),
+                              child: Text(
+                                '"${drop.squadNote!}"',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppFonts.body(
+                                  size: 12,
+                                  fontStyle: FontStyle.italic,
+                                  color: palette.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+
+                          if (drop.tags.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 5,
+                              children: drop.tags.take(3).map((tag) {
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: palette.surface,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: palette.border),
+                                  ),
+                                  child: Text(
+                                    '#${tag.toLowerCase()}',
+                                    style: AppFonts.label(
+                                      size: 10,
+                                      weight: FontWeight.w600,
+                                      color: palette.textMuted,
+                                      letterSpacing: 0.1,
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
           ),
 
-          // 3. SINGLE UNIFIED CLEAN FOOTER (Reactions + Chat + Read Full Story)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
-            child: Row(
+          // 3. INSTAGRAM-STYLE 2-ROW FOOTER (Roomy 4-slot Emoji Bar + Comment / Read Story)
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: palette.border.withValues(alpha: 0.7)),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // Compact Reactions (👍 Useful, 💡 Insightful, ⚡ Breaking, 👎 Not for me)
+                // Row 1: Spacious full-width Emoji Reaction Bar
                 Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: visibleReactions
-                      .map(
-                        (r) => Padding(
-                          padding: const EdgeInsets.only(right: 5),
-                          child: ReactionChipButton(
-                            reaction: r,
-                            onTap: () => widget.onToggleReaction(r.emoji),
-                          ),
+                  children: List.generate(visibleReactions.length, (i) {
+                    final r = visibleReactions[i];
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          right: i < visibleReactions.length - 1 ? 8 : 0,
                         ),
-                      )
-                      .toList(),
+                        child: ReactionChipButton(
+                          reaction: r,
+                          instagramStyle: true,
+                          onTap: () => widget.onToggleReaction(r.emoji),
+                        ),
+                      ),
+                    );
+                  }),
                 ),
-
-                const Spacer(),
-
-                // Squad Chat pill
-                GestureDetector(
-                  onTap: () {
-                    MotionCurves.tapTick();
-                    widget.onOpenChat();
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.surface,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: palette.border),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          LucideIcons.messageSquare,
-                          size: 13.5,
-                          color: palette.textSecondary,
+                const SizedBox(height: 8),
+                // Row 2: Squad Chat & Read Full Story
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        MotionCurves.tapTick();
+                        widget.onOpenChat();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 7,
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          '${drop.commentCount}',
-                          style: AppFonts.label(
-                            size: 11.5,
-                            weight: FontWeight.w700,
-                            color: palette.textPrimary,
-                          ),
+                        decoration: BoxDecoration(
+                          color: palette.surface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: palette.border),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(width: 8),
-
-                // Compact Read Original pill
-                GestureDetector(
-                  onTap: _openSourceUrl,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.isLight
-                          ? const Color(0xFF0F172A)
-                          : DailyDropColors.electricSky,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Read',
-                          style: AppFonts.label(
-                            size: 11.5,
-                            weight: FontWeight.w700,
-                            color: Colors.white,
-                            letterSpacing: 0.1,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.messageSquare,
+                              size: 14,
+                              color: palette.textSecondary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              drop.commentCount > 0
+                                  ? '${drop.commentCount} ${drop.commentCount == 1 ? 'Comment' : 'Comments'}'
+                                  : 'Comment',
+                              style: AppFonts.label(
+                                size: 11.5,
+                                weight: FontWeight.w700,
+                                color: palette.textPrimary,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          LucideIcons.arrowUpRight,
-                          size: 13.5,
-                          color: Colors.white,
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: _openSourceUrl,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.isLight
+                              ? const Color(0xFF0F172A)
+                              : DailyDropColors.electricSky,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Read Story',
+                              style: AppFonts.label(
+                                size: 11.5,
+                                weight: FontWeight.w700,
+                                color: Colors.white,
+                                letterSpacing: 0.1,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              LucideIcons.arrowUpRight,
+                              size: 13.5,
+                              color: Colors.white,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

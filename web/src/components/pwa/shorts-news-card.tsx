@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -92,6 +92,67 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
   const [coverFailed, setCoverFailed] = useState(false);
   const [sharedFeedback, setSharedFeedback] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
+  const [doubleTapBurstKey, setDoubleTapBurstKey] = useState(0);
+  const [showDoubleTapBurst, setShowDoubleTapBurst] = useState(false);
+  const doubleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(
+    null
+  );
+
+  useEffect(() => {
+    return () => {
+      if (doubleTapTimerRef.current) {
+        clearTimeout(doubleTapTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerDoubleTapLike = () => {
+    setDoubleTapBurstKey((k) => k + 1);
+    setShowDoubleTapBurst(true);
+    if (doubleTapTimerRef.current) {
+      clearTimeout(doubleTapTimerRef.current);
+    }
+    doubleTapTimerRef.current = setTimeout(() => {
+      setShowDoubleTapBurst(false);
+    }, 760);
+
+    // Instagram behavior: double-tap likes (👍) if not already liked, never unlikes
+    const alreadyLiked = drop.reactions.some(
+      (r) => r.emoji === "👍" && r.reactedByMe
+    );
+    if (!alreadyLiked) {
+      onToggleReaction(drop.id, "👍");
+    }
+  };
+
+  const handleTouchEndForDoubleTap = (
+    event: React.TouchEvent<HTMLDivElement>
+  ) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("button, a, [role='button']")) return;
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+
+    const now = Date.now();
+    const prev = lastTapRef.current;
+    if (
+      prev &&
+      now - prev.time < 300 &&
+      Math.hypot(touch.clientX - prev.x, touch.clientY - prev.y) < 32
+    ) {
+      lastTapRef.current = null;
+      triggerDoubleTapLike();
+    } else {
+      lastTapRef.current = { time: now, x: touch.clientX, y: touch.clientY };
+    }
+  };
+
+  const handleMouseDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("button, a, [role='button']")) return;
+    triggerDoubleTapLike();
+  };
 
   const bookmarked = isBookmarked(drop.id);
 
@@ -163,7 +224,9 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
       className="flex h-full w-full shrink-0 snap-start snap-always flex-col"
     >
       <article
-        className={`flex h-full w-full flex-col overflow-hidden transition-colors ${
+        onDoubleClick={handleMouseDoubleClick}
+        onTouchEnd={handleTouchEndForDoubleTap}
+        className={`relative flex h-full w-full flex-col overflow-hidden transition-colors select-none ${
           isLight
             ? "bg-white text-slate-900"
             : isAmoled
@@ -175,8 +238,8 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
         <div
           className={`relative w-full shrink-0 overflow-hidden ${
             preferences.imageQuality === "text-only"
-              ? "h-36"
-              : "h-[44%] min-h-[220px] max-h-[330px]"
+              ? "h-32"
+              : "h-[38%] min-h-[195px] max-h-[290px]"
           } bg-slate-950`}
         >
           {showImage && resolvedImageUrl ? (
@@ -243,6 +306,20 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
               <Bookmark className="h-3 w-3 fill-amber-300 text-amber-300" />
               <span>Saved · View</span>
             </Link>
+          )}
+
+          {/* Instagram-style Double-Tap Like Pop Burst */}
+          {showDoubleTapBurst && (
+            <div
+              key={doubleTapBurstKey}
+              aria-hidden
+              className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+            >
+              <span className="animate-dd-react-ring absolute h-24 w-24 rounded-full border-[3px] border-cyan-300/90" />
+              <span className="animate-dd-double-tap text-[72px] leading-none drop-shadow-[0_12px_28px_rgba(14,165,233,0.65)]">
+                👍
+              </span>
+            </div>
           )}
 
           {/* Bottom Hero Overlay Row: Source · Time pill on left, Audio/Save/Share crisp translucent icons on right */}
@@ -346,48 +423,57 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
             )}
           </div>
 
-          {/* Single Unified Action Footer (Reactions + Chat Count + Compact Read Pill) */}
+          {/* Instagram-Style 2-Row Action Footer: Roomy Full-Width Emoji Reactions + Utility Row */}
           <div
-            className={`mt-3 flex shrink-0 items-center justify-between gap-2 border-t pt-3 ${
+            className={`mt-2.5 flex shrink-0 flex-col gap-2.5 border-t pt-2.5 ${
               isLight ? "border-slate-100" : "border-white/[0.06]"
             }`}
           >
-            <div className="flex items-center gap-1">
+            {/* Row 1: Spacious 4-column emoji reaction rail */}
+            <div className="flex w-full items-center gap-2">
               {visibleReactions.map((reaction) => (
                 <ReactionButton
                   key={reaction.emoji}
                   reaction={reaction}
                   isLight={isLight}
+                  variant="instagram"
                   onToggle={(emoji) => onToggleReaction(drop.id, emoji)}
                 />
               ))}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            {/* Row 2: Squad Chat & Read Full Story */}
+            <div className="flex items-center justify-between gap-2">
               <Link
                 href={`/drop/${drop.id}`}
                 aria-label="Open Squad Chat"
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold tabular-nums transition ${
                   isLight
                     ? "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:text-indigo-700"
                     : "border-white/10 bg-white/[0.04] text-slate-200 hover:border-cyan-400/40"
                 }`}
               >
-                <MessageSquare className="h-3.5 w-3.5 opacity-75" />
-                <span>{drop.comment_count}</span>
+                <MessageSquare className="h-3.5 w-3.5 opacity-80" />
+                <span>
+                  {drop.comment_count > 0
+                    ? `${drop.comment_count} ${
+                        drop.comment_count === 1 ? "Comment" : "Comments"
+                      }`
+                    : "Comment"}
+                </span>
               </Link>
 
               <a
                 href={drop.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition active:scale-95 ${
+                className={`inline-flex items-center gap-1 rounded-full px-4 py-1.5 text-xs font-bold transition active:scale-95 ${
                   isLight
                     ? "bg-slate-900 text-white hover:bg-slate-800"
                     : "bg-white text-slate-950 hover:bg-slate-200"
                 }`}
               >
-                <span>Read</span>
+                <span>Read Story</span>
                 <ArrowUpRight className="h-3.5 w-3.5 stroke-[2.4]" />
               </a>
             </div>
