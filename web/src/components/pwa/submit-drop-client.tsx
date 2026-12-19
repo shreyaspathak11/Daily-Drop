@@ -17,6 +17,7 @@ import type { OgPreview } from "@/types/database";
 export function SubmitDropClient() {
   const { preferences } = usePreferences();
   const isLight = preferences.theme === "light";
+  const isAmoled = preferences.theme === "amoled";
 
   const [url, setUrl] = useState("");
   const [notifyInstantly, setNotifyInstantly] = useState(false);
@@ -204,6 +205,8 @@ export function SubmitDropClient() {
               className={`w-full rounded-xl border px-4 py-3 text-sm focus:outline-none ${
                 isLight
                   ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-blue-500"
+                  : isAmoled
+                  ? "border-white/12 bg-[#0B0E17] text-white placeholder:text-slate-500 focus:border-cyan-400/60"
                   : "border-white/10 bg-[#131C31] text-white placeholder:text-slate-500 focus:border-cyan-400/60"
               }`}
             />

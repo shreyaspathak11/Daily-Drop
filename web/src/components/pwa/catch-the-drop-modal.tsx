@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 
+import { usePreferences } from "@/components/settings/preferences-provider";
 import {
   useDailyGameQuery,
   useSubmitGameScoreMutation,
@@ -217,6 +218,10 @@ export function CatchTheDropModal({
   onClose,
   onJumpToDrop,
 }: CatchTheDropModalProps) {
+  const { preferences } = usePreferences();
+  const isLight = preferences.theme === "light";
+  const isAmoled = preferences.theme === "amoled";
+
   const { data: gameData, isPending: gamePending } = useDailyGameQuery(open);
   const { mutateAsync: submitGameScore } = useSubmitGameScoreMutation();
 
@@ -375,8 +380,11 @@ export function CatchTheDropModal({
   const handleEngineOutcomeRef = useRef(handleEngineOutcome);
   handleEngineOutcomeRef.current = handleEngineOutcome;
 
+  const themeRef = useRef(preferences.theme);
+  themeRef.current = preferences.theme;
+
   // Mount & run the persistent 60fps Canvas Physics Engine ONCE per modal open
-  // (NEVER tear down on React state/phase re-renders!)
+  // (NEVER tear down on React state/phase/theme re-renders!)
   useEffect(() => {
     if (!open) {
       if (autoAdvanceTimerRef.current !== null) {
@@ -406,6 +414,7 @@ export function CatchTheDropModal({
       },
     });
     engineRef.current = engine;
+    engine.setThemeMode(themeRef.current);
     engine.start();
 
     const onResize = () => engine.resize();
@@ -421,6 +430,10 @@ export function CatchTheDropModal({
       engineRef.current = null;
     };
   }, [open]);
+
+  useEffect(() => {
+    engineRef.current?.setThemeMode(preferences.theme);
+  }, [preferences.theme]);
 
   // Hydrate game state from TanStack Query cache on open
   useEffect(() => {
@@ -563,18 +576,51 @@ export function CatchTheDropModal({
 
   if (!open) return null;
 
+  const stageBgClass = isLight
+    ? "bg-gradient-to-b from-[#F0F9FF] via-[#E0F2FE] to-[#DBEAFE] text-slate-900"
+    : isAmoled
+    ? "bg-black text-white"
+    : "bg-gradient-to-b from-[#061021] via-[#0A172E] to-[#050C1B] text-white";
+
+  const hudSurfaceClass = isLight
+    ? "border-sky-200/90 bg-white/80 text-slate-900 shadow-sm"
+    : isAmoled
+    ? "border-white/15 bg-zinc-950/85 text-white"
+    : "border-white/15 bg-white/[0.08] text-white";
+
+  const cardSurfaceClass = isLight
+    ? "border-sky-200/80 bg-white/85 text-slate-900 shadow-[0_12px_36px_rgba(14,165,233,0.14)]"
+    : isAmoled
+    ? "border-white/15 bg-[#0A0D14]/90 text-white shadow-[0_12px_40px_rgba(0,0,0,0.6)]"
+    : "border-white/15 bg-[#0E1E3A]/80 text-white shadow-[0_12px_40px_rgba(0,0,0,0.4)]";
+
+  const pillSurfaceClass = isLight
+    ? "border-sky-300/80 bg-white/90 text-slate-900 shadow-[0_10px_28px_rgba(14,165,233,0.18)]"
+    : isAmoled
+    ? "border-cyan-400/40 bg-zinc-950/90 text-white shadow-[0_10px_28px_rgba(0,0,0,0.65)]"
+    : "border-sky-400/35 bg-[#0F1F3D]/80 text-white shadow-[0_10px_28px_rgba(0,0,0,0.45)]";
+
+  const mutedTextClass = isLight ? "text-slate-600" : "text-slate-300";
+  const subtleTextClass = isLight ? "text-slate-500" : "text-slate-400";
+
   const renderLeaderboard = () => (
     <div className="space-y-2">
       <div className="flex items-center justify-between px-1">
-        <span className="text-xs font-bold text-slate-200">
+        <span className={`text-xs font-bold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
           🏆 Top 10 Global Players
         </span>
-        <span className="font-mono text-[10px] text-slate-400">
+        <span className={`font-mono text-[10px] ${subtleTextClass}`}>
           +5 XP/day · +1 Perfect · -2 Missed
         </span>
       </div>
       {leaderboard.length === 0 ? (
-        <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 text-center text-xs text-slate-400">
+        <div
+          className={`rounded-2xl border p-6 text-center text-xs ${
+            isLight
+              ? "border-slate-200 bg-slate-50 text-slate-500"
+              : "border-white/10 bg-white/[0.04] text-slate-400"
+          }`}
+        >
           Finish today&apos;s drop while signed in to claim #1 on the leaderboard!
         </div>
       ) : (
@@ -587,29 +633,49 @@ export function CatchTheDropModal({
               key={entry.user_id}
               className={`flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 ${
                 entry.is_me
-                  ? "border-cyan-400/50 bg-cyan-500/15"
+                  ? isLight
+                    ? "border-sky-400/70 bg-sky-50"
+                    : "border-cyan-400/50 bg-cyan-500/15"
+                  : isLight
+                  ? "border-slate-200/80 bg-white/80"
                   : "border-white/10 bg-white/[0.04]"
               }`}
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="w-7 text-center font-mono text-xs font-extrabold text-cyan-200">
+                <span
+                  className={`w-7 text-center font-mono text-xs font-extrabold ${
+                    isLight ? "text-sky-700" : "text-cyan-200"
+                  }`}
+                >
                   {medal}
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-white">
+                  <p className={`truncate text-xs font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
                     {entry.display_name}
                     {entry.is_me && (
-                      <span className="ml-1.5 rounded-full bg-cyan-400/20 px-1.5 py-0.5 text-[9px] text-cyan-200">
+                      <span
+                        className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[9px] ${
+                          isLight
+                            ? "bg-sky-100 text-sky-700"
+                            : "bg-cyan-400/20 text-cyan-200"
+                        }`}
+                      >
                         You
                       </span>
                     )}
                   </p>
-                  <p className="text-[10.5px] text-slate-400">
+                  <p className={`text-[10.5px] ${subtleTextClass}`}>
                     {entryRank.emoji} {entryRank.name} · 🔥 {entry.streak}d
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-full border border-sky-400/30 bg-sky-500/15 px-2.5 py-1 font-mono text-[11px] font-bold text-sky-200">
+              <span
+                className={`shrink-0 rounded-full border px-2.5 py-1 font-mono text-[11px] font-bold ${
+                  isLight
+                    ? "border-sky-200 bg-sky-50 text-sky-700"
+                    : "border-sky-400/30 bg-sky-500/15 text-sky-200"
+                }`}
+              >
                 {entry.total_xp} XP
               </span>
             </div>
@@ -621,7 +687,7 @@ export function CatchTheDropModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex h-dvh w-screen flex-col overflow-hidden bg-gradient-to-b from-[#061021] via-[#0A172E] to-[#050C1B] text-white"
+      className={`fixed inset-0 z-50 flex h-dvh w-screen flex-col overflow-hidden transition-colors ${stageBgClass}`}
       role="dialog"
       aria-modal="true"
       aria-label="Daily Drop — Catch the Drop Fullscreen Game"
@@ -651,11 +717,21 @@ export function CatchTheDropModal({
             className="pointer-events-none absolute inset-x-4 top-0 z-20 will-change-transform"
             style={{ transform: "translate3d(0, 74px, 0)" }}
           >
-            <div className="mx-auto max-w-[350px] rounded-2xl border border-sky-400/35 bg-[#0F1F3D]/80 px-4 py-2.5 text-center shadow-[0_10px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl">
-              <p className="text-[9.5px] font-extrabold uppercase tracking-wider text-sky-300">
+            <div
+              className={`mx-auto max-w-[350px] rounded-2xl border px-4 py-2.5 text-center backdrop-blur-xl ${pillSurfaceClass}`}
+            >
+              <p
+                className={`text-[9.5px] font-extrabold uppercase tracking-wider ${
+                  isLight ? "text-sky-600" : "text-sky-300"
+                }`}
+              >
                 Drop {roundIdx + 1} / {rounds.length} · {currentRound.source_tag}
               </p>
-              <p className="mt-1 text-[13.5px] font-bold leading-snug text-white">
+              <p
+                className={`mt-1 text-[13.5px] font-bold leading-snug ${
+                  isLight ? "text-slate-900" : "text-white"
+                }`}
+              >
                 {currentRound.claim}
               </p>
             </div>
@@ -668,9 +744,15 @@ export function CatchTheDropModal({
             <p
               className={`animate-dd-game-flash text-center text-3xl font-black tracking-tight ${
                 feedbackBanner.tone === "catch"
-                  ? "text-cyan-300 drop-shadow-[0_0_22px_rgba(56,189,248,0.9)]"
+                  ? isLight
+                    ? "text-sky-600 drop-shadow-[0_4px_16px_rgba(14,165,233,0.45)]"
+                    : "text-cyan-300 drop-shadow-[0_0_22px_rgba(56,189,248,0.9)]"
                   : feedbackBanner.tone === "burst"
-                  ? "text-white drop-shadow-[0_0_22px_rgba(244,114,182,0.95)]"
+                  ? isLight
+                    ? "text-indigo-700 drop-shadow-[0_4px_16px_rgba(99,102,241,0.45)]"
+                    : "text-white drop-shadow-[0_0_22px_rgba(244,114,182,0.95)]"
+                  : isLight
+                  ? "text-rose-600 drop-shadow-[0_4px_14px_rgba(244,63,94,0.35)]"
                   : "text-rose-300 drop-shadow-[0_0_18px_rgba(251,113,133,0.8)]"
               }`}
             >
@@ -681,10 +763,20 @@ export function CatchTheDropModal({
 
         {/* 4. VIDEO-MATCHED FROSTED GLASS TOP HUD BAR */}
         <div className="pointer-events-auto relative z-30 flex items-center justify-between gap-2 px-3.5 pt-3.5">
-          <div className="flex flex-1 items-center justify-between gap-2 rounded-2xl border border-white/15 bg-white/[0.08] px-3 py-2 backdrop-blur-xl">
-            <div className="flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5">
-              <Flame className="h-3.5 w-3.5 fill-amber-400 text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.7)]" />
-              <span className="font-mono text-xs font-extrabold text-white">
+          <div
+            className={`flex flex-1 items-center justify-between gap-2 rounded-2xl border px-3 py-2 backdrop-blur-xl ${hudSurfaceClass}`}
+          >
+            <div
+              className={`flex items-center gap-1 rounded-full px-2 py-0.5 ${
+                isLight ? "bg-amber-50 border border-amber-200" : "bg-white/10"
+              }`}
+            >
+              <Flame className="h-3.5 w-3.5 fill-amber-400 text-amber-500 drop-shadow-[0_0_6px_rgba(251,191,36,0.65)]" />
+              <span
+                className={`font-mono text-xs font-extrabold ${
+                  isLight ? "text-amber-900" : "text-white"
+                }`}
+              >
                 {stats.streak}
               </span>
             </div>
@@ -703,7 +795,11 @@ export function CatchTheDropModal({
               )}
             </div>
 
-            <span className="truncate text-xs font-bold text-slate-100">
+            <span
+              className={`truncate text-xs font-bold ${
+                isLight ? "text-slate-800" : "text-slate-100"
+              }`}
+            >
               {rankInfo.current.name}
             </span>
           </div>
@@ -712,7 +808,13 @@ export function CatchTheDropModal({
             type="button"
             onClick={onClose}
             aria-label="Close Catch the Drop"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-slate-200 backdrop-blur-xl transition hover:bg-white/15 active:scale-95"
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border backdrop-blur-xl transition active:scale-95 ${
+              isLight
+                ? "border-sky-200 bg-white/85 text-slate-700 hover:bg-white"
+                : isAmoled
+                ? "border-white/15 bg-zinc-950/90 text-slate-200 hover:bg-zinc-900"
+                : "border-white/15 bg-white/[0.08] text-slate-200 hover:bg-white/15"
+            }`}
           >
             <X className="h-4 w-4" />
           </button>
@@ -721,8 +823,8 @@ export function CatchTheDropModal({
         {/* 5. OVERLAYS ABOVE THE PERMANENTLY FIXED BOTTOM CRYSTAL GLASS */}
         {loading ? (
           <div className="relative z-20 flex flex-1 flex-col items-center justify-center pb-28 text-center">
-            <Loader2 className="h-7 w-7 animate-spin text-sky-400" />
-            <p className="mt-3 text-xs font-semibold text-slate-300">
+            <Loader2 className="h-7 w-7 animate-spin text-sky-500" />
+            <p className={`mt-3 text-xs font-semibold ${mutedTextClass}`}>
               Distilling today&apos;s droplets...
             </p>
           </div>
@@ -731,7 +833,7 @@ export function CatchTheDropModal({
             <p className="text-sm font-bold">
               Today&apos;s drops aren&apos;t ready yet.
             </p>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className={`mt-1 text-xs ${subtleTextClass}`}>
               Check back right after today&apos;s stories publish!
             </p>
           </div>
@@ -743,7 +845,11 @@ export function CatchTheDropModal({
                 onClick={() => setSummaryTab("victory")}
                 className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
                   summaryTab !== "leaderboard"
-                    ? "bg-white/15 text-white"
+                    ? isLight
+                      ? "bg-sky-600 text-white shadow-sm"
+                      : "bg-white/15 text-white"
+                    : isLight
+                    ? "text-slate-600 hover:text-slate-900"
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
@@ -754,7 +860,11 @@ export function CatchTheDropModal({
                 onClick={() => setSummaryTab("leaderboard")}
                 className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-xs font-bold transition ${
                   summaryTab === "leaderboard"
-                    ? "bg-white/15 text-white"
+                    ? isLight
+                      ? "bg-sky-600 text-white shadow-sm"
+                      : "bg-white/15 text-white"
+                    : isLight
+                    ? "text-slate-600 hover:text-slate-900"
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
@@ -767,7 +877,11 @@ export function CatchTheDropModal({
                   engineRef.current?.setPaused(true);
                   setShowTutorial(true);
                 }}
-                className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold text-sky-200 transition hover:bg-white/10"
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold transition ${
+                  isLight
+                    ? "text-sky-700 hover:bg-white/60"
+                    : "text-sky-200 hover:bg-white/10"
+                }`}
               >
                 <HelpCircle className="h-3.5 w-3.5" />
                 Guide
@@ -775,59 +889,87 @@ export function CatchTheDropModal({
             </div>
 
             {summaryTab === "leaderboard" ? (
-              <div className="rounded-[24px] border border-white/15 bg-[#0E1E3A]/80 p-4 backdrop-blur-xl">
+              <div className={`rounded-[24px] border p-4 backdrop-blur-xl ${cardSurfaceClass}`}>
                 {renderLeaderboard()}
               </div>
             ) : (
               <>
-                <div className="rounded-[26px] border border-white/15 bg-[#0E1E3A]/75 p-5 text-center backdrop-blur-xl">
+                <div className={`rounded-[26px] border p-5 text-center backdrop-blur-xl ${cardSurfaceClass}`}>
                   <h2 className="text-xl font-extrabold tracking-tight">
                     Catch the Drop
                   </h2>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                  <p className={`mt-1.5 text-xs leading-relaxed ${mutedTextClass}`}>
                     <strong>Pull Down ↓</strong> into the glass for{" "}
-                    <span className="text-emerald-300">Real News</span> ·{" "}
-                    <strong>Swipe Across ↔</strong> to pop{" "}
-                    <span className="text-sky-300">Fake Drops</span>
+                    <span className={isLight ? "font-bold text-emerald-700" : "text-emerald-300"}>
+                      Real News
+                    </span>{" "}
+                    · <strong>Swipe Across ↔</strong> to pop{" "}
+                    <span className={isLight ? "font-bold text-sky-700" : "text-sky-300"}>
+                      Fake Drops
+                    </span>
                   </p>
                   <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[10.5px] font-semibold">
-                    <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-emerald-200">
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 ${
+                        isLight
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : "border-emerald-400/30 bg-emerald-500/15 text-emerald-200"
+                      }`}
+                    >
                       +5 XP Daily
                     </span>
-                    <span className="rounded-full border border-sky-400/30 bg-sky-500/15 px-2.5 py-0.5 text-sky-200">
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 ${
+                        isLight
+                          ? "border-sky-200 bg-sky-50 text-sky-700"
+                          : "border-sky-400/30 bg-sky-500/15 text-sky-200"
+                      }`}
+                    >
                       +1 XP All Correct
                     </span>
-                    <span className="rounded-full border border-rose-400/30 bg-rose-500/15 px-2.5 py-0.5 text-rose-200">
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 ${
+                        isLight
+                          ? "border-rose-200 bg-rose-50 text-rose-700"
+                          : "border-rose-400/30 bg-rose-500/15 text-rose-200"
+                      }`}
+                    >
                       -2 XP Missed Day
                     </span>
                   </div>
 
                   {/* Single-Track Rank Bar */}
                   <div className="mt-4">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-200">
+                    <div className={`flex items-center justify-between text-[11px] font-bold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
                       <span>
                         {rankInfo.current.emoji} {rankInfo.current.name} (
                         {stats.totalXp} XP)
                       </span>
-                      <span className="text-slate-400">
+                      <span className={subtleTextClass}>
                         {rankInfo.next
                           ? `${rankInfo.xpToNext} XP → ${rankInfo.next.name}`
                           : "🌀 Max Rank"}
                       </span>
                     </div>
-                    <div className="relative mt-2 h-2 w-full rounded-full bg-white/15">
+                    <div
+                      className={`relative mt-2 h-2 w-full rounded-full ${
+                        isLight ? "bg-slate-200" : "bg-white/15"
+                      }`}
+                    >
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-sky-400 via-cyan-300 to-white shadow-[0_0_12px_rgba(56,189,248,0.8)] transition-all duration-500"
+                        className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-300 shadow-[0_0_10px_rgba(56,189,248,0.65)] transition-all duration-500"
                         style={{ width: `${rankInfo.overallProgressPct}%` }}
                       />
                     </div>
-                    <div className="mt-2 flex items-center justify-between text-[9.5px] font-medium text-slate-400">
+                    <div className={`mt-2 flex items-center justify-between text-[9.5px] font-medium ${subtleTextClass}`}>
                       {DROP_RANK_TIERS.map((tier) => (
                         <span
                           key={tier.id}
                           className={
                             tier.id === rankInfo.current.id
-                              ? "font-bold text-cyan-200"
+                              ? isLight
+                                ? "font-bold text-sky-700"
+                                : "font-bold text-cyan-200"
                               : ""
                           }
                         >
@@ -841,7 +983,7 @@ export function CatchTheDropModal({
                 <button
                   type="button"
                   onClick={() => startOrResumeRun(false)}
-                  className="w-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 py-3.5 text-sm font-extrabold text-slate-950 shadow-[0_8px_28px_rgba(52,211,153,0.4)] transition hover:brightness-110 active:scale-[0.98]"
+                  className="w-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 py-3.5 text-sm font-extrabold text-slate-950 shadow-[0_8px_28px_rgba(16,185,129,0.35)] transition hover:brightness-105 active:scale-[0.98]"
                 >
                   {canResumeToday
                     ? `Resume Drop ${roundIdx + 1} / ${rounds.length}`
@@ -853,19 +995,27 @@ export function CatchTheDropModal({
         ) : phase === "summary" ? (
           <div className="pointer-events-auto relative z-20 flex flex-1 flex-col gap-3 overflow-y-auto px-4 pb-36 pt-2 no-scrollbar">
             <div className="text-center">
-              <h2 className="text-2xl font-extrabold tracking-tight text-white">
+              <h2 className="text-2xl font-extrabold tracking-tight">
                 {correctSoFar === (rounds.length || results.length)
                   ? "Victory"
                   : "Daily Complete"}
               </h2>
-              <div className="mt-2 inline-flex rounded-full border border-white/15 bg-white/[0.06] p-0.5 text-[11px] font-bold">
+              <div
+                className={`mt-2 inline-flex rounded-full border p-0.5 text-[11px] font-bold ${
+                  isLight
+                    ? "border-sky-200 bg-white/80"
+                    : "border-white/15 bg-white/[0.06]"
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => setSummaryTab("victory")}
                   className={`rounded-full px-3 py-1 transition ${
                     summaryTab === "victory"
-                      ? "bg-white/15 text-white"
-                      : "text-slate-400"
+                      ? isLight
+                        ? "bg-sky-600 text-white"
+                        : "bg-white/15 text-white"
+                      : subtleTextClass
                   }`}
                 >
                   Score
@@ -875,8 +1025,10 @@ export function CatchTheDropModal({
                   onClick={() => setSummaryTab("leaderboard")}
                   className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition ${
                     summaryTab === "leaderboard"
-                      ? "bg-white/15 text-white"
-                      : "text-slate-400"
+                      ? isLight
+                        ? "bg-sky-600 text-white"
+                        : "bg-white/15 text-white"
+                      : subtleTextClass
                   }`}
                 >
                   <Trophy className="h-3 w-3 text-amber-400" />
@@ -887,18 +1039,20 @@ export function CatchTheDropModal({
                   onClick={() => setSummaryTab("stories")}
                   className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition ${
                     summaryTab === "stories"
-                      ? "bg-white/15 text-white"
-                      : "text-slate-400"
+                      ? isLight
+                        ? "bg-sky-600 text-white"
+                        : "bg-white/15 text-white"
+                      : subtleTextClass
                   }`}
                 >
-                  <BookOpen className="h-3 w-3 text-sky-300" />
+                  <BookOpen className={`h-3 w-3 ${isLight && summaryTab !== "stories" ? "text-sky-600" : "text-sky-300"}`} />
                   Real News
                 </button>
               </div>
             </div>
 
             {summaryTab === "victory" ? (
-              <div className="rounded-[26px] border border-white/20 bg-[#0E1E3A]/80 p-5 text-center shadow-[0_12px_40px_rgba(0,0,0,0.4)] backdrop-blur-2xl">
+              <div className={`rounded-[26px] border p-5 text-center backdrop-blur-2xl ${cardSurfaceClass}`}>
                 <div className="flex items-center justify-center gap-2">
                   {results.map((ok, i) => (
                     <TeardropGlyph
@@ -909,30 +1063,38 @@ export function CatchTheDropModal({
                   ))}
                 </div>
 
-                <p className="mt-2 text-2xl font-black tracking-tight text-white">
+                <p className="mt-2 text-2xl font-black tracking-tight">
                   {correctSoFar}/{rounds.length || results.length}
                 </p>
-                <p className="mt-1 text-xs font-semibold text-cyan-200">
+                <p className={`mt-1 text-xs font-semibold ${isLight ? "text-sky-700" : "text-cyan-200"}`}>
                   +{earnedXp} XP earned{" "}
                   {earnedXp > 5 ? "(+5 daily · +1 perfect)" : "(+5 daily)"}
                 </p>
 
                 <div className="mt-4">
-                  <div className="relative h-2 w-full rounded-full bg-white/15">
+                  <div className={`relative h-2 w-full rounded-full ${isLight ? "bg-slate-200" : "bg-white/15"}`}>
                     <div
-                      className="relative h-full rounded-full bg-gradient-to-r from-sky-400 via-cyan-300 to-white shadow-[0_0_12px_rgba(56,189,248,0.85)] transition-all duration-700"
+                      className="relative h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.7)] transition-all duration-700"
                       style={{ width: `${rankInfo.overallProgressPct}%` }}
                     >
-                      <span className="absolute -right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full bg-white shadow-[0_0_10px_#fff]" />
+                      <span
+                        className={`absolute -right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full ${
+                          isLight
+                            ? "border-2 border-sky-600 bg-white shadow"
+                            : "bg-white shadow-[0_0_10px_#fff]"
+                        }`}
+                      />
                     </div>
                   </div>
-                  <div className="mt-2 flex items-center justify-between text-[9.5px] font-semibold text-slate-400">
+                  <div className={`mt-2 flex items-center justify-between text-[9.5px] font-semibold ${subtleTextClass}`}>
                     {DROP_RANK_TIERS.map((tier) => (
                       <span
                         key={tier.id}
                         className={
                           tier.id === rankInfo.current.id
-                            ? "font-extrabold text-white"
+                            ? isLight
+                              ? "font-extrabold text-slate-900"
+                              : "font-extrabold text-white"
                             : ""
                         }
                       >
@@ -940,7 +1102,7 @@ export function CatchTheDropModal({
                       </span>
                     ))}
                   </div>
-                  <p className="mt-1.5 font-mono text-[10px] text-slate-300">
+                  <p className={`mt-1.5 font-mono text-[10px] ${mutedTextClass}`}>
                     {rankInfo.current.emoji} {rankInfo.current.name} ·{" "}
                     {stats.totalXp} XP
                     {rankInfo.next
@@ -953,11 +1115,15 @@ export function CatchTheDropModal({
                   <button
                     type="button"
                     onClick={() => void handleShareScore()}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-5 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white/25 active:scale-95"
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-5 py-2.5 text-xs font-bold backdrop-blur-md transition active:scale-95 ${
+                      isLight
+                        ? "border-slate-900 bg-slate-900 text-white hover:bg-slate-800"
+                        : "border-white/25 bg-white/15 text-white hover:bg-white/25"
+                    }`}
                   >
                     {copiedShare ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-emerald-300" />
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
                         Copied!
                       </>
                     ) : (
@@ -970,7 +1136,11 @@ export function CatchTheDropModal({
                   <button
                     type="button"
                     onClick={() => startOrResumeRun(true)}
-                    className="rounded-full border border-white/15 bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-slate-300 transition hover:bg-white/10"
+                    className={`rounded-full border px-4 py-2.5 text-xs font-semibold transition ${
+                      isLight
+                        ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                        : "border-white/15 bg-white/[0.05] text-slate-300 hover:bg-white/10"
+                    }`}
                   >
                     Replay
                   </button>
@@ -980,7 +1150,11 @@ export function CatchTheDropModal({
                   <button
                     type="button"
                     onClick={() => setSummaryTab("stories")}
-                    className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-sky-400/35 bg-sky-500/15 px-4 py-2.5 text-xs font-bold text-sky-200 transition hover:bg-sky-500/25"
+                    className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border px-4 py-2.5 text-xs font-bold transition ${
+                      isLight
+                        ? "border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                        : "border-sky-400/35 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25"
+                    }`}
                   >
                     <BookOpen className="h-3.5 w-3.5" />
                     <span>Read Today&apos;s {realRounds.length} Real Stories</span>
@@ -989,24 +1163,34 @@ export function CatchTheDropModal({
                 )}
               </div>
             ) : summaryTab === "leaderboard" ? (
-              <div className="rounded-[24px] border border-white/15 bg-[#0E1E3A]/80 p-4 backdrop-blur-xl">
+              <div className={`rounded-[24px] border p-4 backdrop-blur-xl ${cardSurfaceClass}`}>
                 {renderLeaderboard()}
               </div>
             ) : (
-              <div className="space-y-2.5 rounded-[24px] border border-white/15 bg-[#0E1E3A]/80 p-4 backdrop-blur-xl">
-                <p className="text-xs font-bold text-sky-200">
+              <div className={`space-y-2.5 rounded-[24px] border p-4 backdrop-blur-xl ${cardSurfaceClass}`}>
+                <p className={`text-xs font-bold ${isLight ? "text-sky-700" : "text-sky-200"}`}>
                   📰 Today&apos;s Real Stories — Tap to Read Full Brief
                 </p>
                 {realRounds.map((r) => (
                   <div
                     key={r.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-sky-400/20 bg-white/[0.06] p-3 text-left"
+                    className={`flex items-center justify-between gap-3 rounded-2xl border p-3 text-left ${
+                      isLight
+                        ? "border-sky-200/80 bg-sky-50/50"
+                        : "border-sky-400/20 bg-white/[0.06]"
+                    }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <span className="inline-block rounded-full bg-emerald-500/20 px-2 py-0.5 text-[9.5px] font-extrabold tracking-wide text-emerald-300">
+                      <span
+                        className={`inline-block rounded-full px-2 py-0.5 text-[9.5px] font-extrabold tracking-wide ${
+                          isLight
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-emerald-500/20 text-emerald-300"
+                        }`}
+                      >
                         REAL · {r.source_tag}
                       </span>
-                      <p className="mt-1 text-xs font-bold leading-snug text-white">
+                      <p className={`mt-1 text-xs font-bold leading-snug ${isLight ? "text-slate-900" : "text-white"}`}>
                         {r.claim}
                       </p>
                     </div>
@@ -1052,36 +1236,58 @@ export function CatchTheDropModal({
 
         {/* 6. DAILY DROP INTERACTIVE GESTURE TUTORIAL OVERLAY */}
         {showTutorial && (
-          <div className="pointer-events-auto absolute inset-0 z-40 flex flex-col justify-between bg-[#050C1B]/95 p-5 backdrop-blur-xl">
+          <div
+            className={`pointer-events-auto absolute inset-0 z-40 flex flex-col justify-between p-5 backdrop-blur-xl ${
+              isLight
+                ? "bg-[#F0F9FF]/96 text-slate-900"
+                : isAmoled
+                ? "bg-black/96 text-white"
+                : "bg-[#050C1B]/95 text-white"
+            }`}
+          >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">
+              <span className={`text-[11px] font-extrabold uppercase tracking-wider ${isLight ? "text-sky-700" : "text-sky-300"}`}>
                 Daily Drop · Catch the Drop
               </span>
               <button
                 type="button"
                 onClick={dismissTutorial}
                 aria-label="Close tutorial"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-slate-200"
+                className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                  isLight ? "bg-slate-200/80 text-slate-700" : "bg-white/10 text-slate-200"
+                }`}
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-center text-xl font-black text-white">
+              <h3 className="text-center text-xl font-black">
                 Pull Real Drops In. Pop Fake Drops Away.
               </h3>
 
-              <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-3.5">
+              <div
+                className={`rounded-2xl border p-3.5 ${
+                  isLight
+                    ? "border-emerald-200 bg-emerald-50/90"
+                    : "border-emerald-400/35 bg-emerald-500/10"
+                }`}
+              >
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/20 text-emerald-300">
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      isLight
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-emerald-400/20 text-emerald-300"
+                    }`}
+                  >
                     <ArrowDown className="h-5 w-5 stroke-[2.6]" />
                   </span>
                   <div>
-                    <p className="text-xs font-extrabold text-emerald-200">
+                    <p className={`text-xs font-extrabold ${isLight ? "text-emerald-800" : "text-emerald-200"}`}>
                       Pull Down into Glass → Catch
                     </p>
-                    <p className="mt-0.5 text-[11.5px] leading-relaxed text-slate-300">
+                    <p className={`mt-0.5 text-[11.5px] leading-relaxed ${mutedTextClass}`}>
                       Real news? Pull the falling droplet straight down into the
                       fixed crystal glass!
                     </p>
@@ -1089,16 +1295,28 @@ export function CatchTheDropModal({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-sky-400/35 bg-sky-500/10 p-3.5">
+              <div
+                className={`rounded-2xl border p-3.5 ${
+                  isLight
+                    ? "border-sky-200 bg-sky-50/90"
+                    : "border-sky-400/35 bg-sky-500/10"
+                }`}
+              >
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-400/20 text-sky-300">
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      isLight
+                        ? "bg-sky-100 text-sky-700"
+                        : "bg-sky-400/20 text-sky-300"
+                    }`}
+                  >
                     <Waves className="h-5 w-5 stroke-[2.4]" />
                   </span>
                   <div>
-                    <p className="text-xs font-extrabold text-sky-200">
+                    <p className={`text-xs font-extrabold ${isLight ? "text-sky-800" : "text-sky-200"}`}>
                       Swipe Across Drop → Pop &amp; Burst
                     </p>
-                    <p className="mt-0.5 text-[11.5px] leading-relaxed text-slate-300">
+                    <p className={`mt-0.5 text-[11.5px] leading-relaxed ${mutedTextClass}`}>
                       Fake myth? Swipe cleanly across the falling drop to pop it
                       into a sparkling water-mist ripple!
                     </p>
@@ -1106,16 +1324,28 @@ export function CatchTheDropModal({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 p-3.5">
+              <div
+                className={`rounded-2xl border p-3.5 ${
+                  isLight
+                    ? "border-amber-200 bg-amber-50/90"
+                    : "border-amber-400/35 bg-amber-500/10"
+                }`}
+              >
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300">
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      isLight
+                        ? "bg-amber-100 text-amber-700"
+                        : "bg-amber-400/20 text-amber-300"
+                    }`}
+                  >
                     <Timer className="h-5 w-5 stroke-[2.4]" />
                   </span>
                   <div>
-                    <p className="text-xs font-extrabold text-amber-200">
+                    <p className={`text-xs font-extrabold ${isLight ? "text-amber-800" : "text-amber-200"}`}>
                       Beat the Drop Speed
                     </p>
-                    <p className="mt-0.5 text-[11.5px] leading-relaxed text-slate-300">
+                    <p className={`mt-0.5 text-[11.5px] leading-relaxed ${mutedTextClass}`}>
                       Each drop falls faster than the last — if it hits the
                       glass untouched, you miss it!
                     </p>
@@ -1127,7 +1357,7 @@ export function CatchTheDropModal({
             <button
               type="button"
               onClick={dismissTutorial}
-              className="w-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 py-3.5 text-sm font-extrabold text-slate-950 shadow-[0_8px_28px_rgba(52,211,153,0.4)] transition hover:brightness-110 active:scale-[0.98]"
+              className="w-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 py-3.5 text-sm font-extrabold text-slate-950 shadow-[0_8px_28px_rgba(16,185,129,0.35)] transition hover:brightness-105 active:scale-[0.98]"
             >
               Got it — Let&apos;s Play!
             </button>

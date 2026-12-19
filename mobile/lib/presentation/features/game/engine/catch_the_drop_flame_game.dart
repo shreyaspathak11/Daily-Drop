@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
+import 'package:daily_drop/domain/entities/preferences_entity.dart';
+
 enum DropActionOutcome { caught, burst, missed }
 
 class _RippleTrailPoint {
@@ -81,6 +83,7 @@ class CatchTheDropFlameGame extends FlameGame {
   final ValueNotifier<Offset?> dropPositionNotifier = ValueNotifier<Offset?>(null);
 
   // Ambient, vessel & camera impact state
+  bool _isLight = false;
   double _time = 0;
   double _targetFill = 0.28;
   double _currentFill = 0.28;
@@ -141,6 +144,10 @@ class CatchTheDropFlameGame extends FlameGame {
 
   void setFillRatio(double ratio) {
     _targetFill = ratio.clamp(0.18, 0.92);
+  }
+
+  void setThemeMode(AppThemeMode mode) {
+    _isLight = mode == AppThemeMode.light;
   }
 
   void setPaused(bool paused) {
@@ -530,13 +537,15 @@ class CatchTheDropFlameGame extends FlameGame {
 
   void _renderOceanBubbles(Canvas canvas) {
     final paint = Paint()..style = PaintingStyle.fill;
+    final bubbleBase = _isLight ? const Color(0xFF0284C7) : const Color(0xFF7DD3FC);
+    final alphaFactor = _isLight ? 0.22 : 0.30;
     for (final b in _bubbles) {
       final t = (_time * b.speed + b.phase) % 1.0;
       final y = size.y * (1.04 - t * 1.08);
       final drift = math.sin(t * math.pi * 2 + b.phase * 8) * 6.0;
       final x = size.x * b.nx + drift;
-      final alpha = math.sin(t * math.pi).clamp(0.0, 1.0) * 0.30;
-      paint.color = const Color(0xFF7DD3FC).withValues(alpha: alpha);
+      final alpha = math.sin(t * math.pi).clamp(0.0, 1.0) * alphaFactor;
+      paint.color = bubbleBase.withValues(alpha: alpha);
       canvas.drawCircle(Offset(x, y), b.radius, paint);
     }
   }
@@ -645,10 +654,15 @@ class CatchTheDropFlameGame extends FlameGame {
         ..shader = ui.Gradient.linear(
           Offset(_glassCenterX, topY),
           Offset(_glassCenterX, bottomY),
-          [
-            Colors.white.withValues(alpha: 0.08),
-            const Color(0xFF0EA5E9).withValues(alpha: 0.11),
-          ],
+          _isLight
+              ? [
+                  Colors.white.withValues(alpha: 0.65),
+                  const Color(0xFF0EA5E9).withValues(alpha: 0.16),
+                ]
+              : [
+                  Colors.white.withValues(alpha: 0.08),
+                  const Color(0xFF0EA5E9).withValues(alpha: 0.11),
+                ],
         ),
     );
 
@@ -732,25 +746,28 @@ class CatchTheDropFlameGame extends FlameGame {
         ..color = Colors.white.withValues(alpha: 0.35),
     );
 
+    final baseRimColor = _isLight
+        ? const Color(0xFF0F172A).withValues(alpha: 0.28)
+        : Colors.white.withValues(alpha: 0.45);
     final rimColor = _glassMissFlash > 0.1
         ? Color.lerp(
-            Colors.white.withValues(alpha: 0.45),
+            baseRimColor,
             const Color(0xFFFB7185),
             _glassMissFlash,
           )!
         : _glassCatchGlow > 0.05
             ? Color.lerp(
-                Colors.white.withValues(alpha: 0.45),
-                const Color(0xFF34D399),
+                baseRimColor,
+                const Color(0xFF10B981),
                 _glassCatchGlow,
               )!
             : urgency > 0.05
                 ? Color.lerp(
-                    Colors.white.withValues(alpha: 0.45),
+                    baseRimColor,
                     const Color(0xFFFB923C),
                     urgency,
                   )!
-                : Colors.white.withValues(alpha: 0.45);
+                : baseRimColor;
 
     canvas.drawPath(
       glassPath,
@@ -765,7 +782,7 @@ class CatchTheDropFlameGame extends FlameGame {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6 + _glassCatchGlow * 1.2 + urgency * 0.9
-        ..color = rimColor.withValues(alpha: 0.8),
+        ..color = rimColor.withValues(alpha: _isLight ? 0.65 : 0.8),
     );
 
     canvas.drawLine(
@@ -774,7 +791,7 @@ class CatchTheDropFlameGame extends FlameGame {
       Paint()
         ..strokeWidth = 3.2
         ..strokeCap = StrokeCap.round
-        ..color = Colors.white.withValues(alpha: 0.28),
+        ..color = Colors.white.withValues(alpha: _isLight ? 0.72 : 0.28),
     );
     canvas.drawLine(
       Offset(rightTop - w * 0.06, topY + h * 0.14),
@@ -782,7 +799,7 @@ class CatchTheDropFlameGame extends FlameGame {
       Paint()
         ..strokeWidth = 1.8
         ..strokeCap = StrokeCap.round
-        ..color = Colors.white.withValues(alpha: 0.16),
+        ..color = Colors.white.withValues(alpha: _isLight ? 0.46 : 0.16),
     );
   }
 
@@ -885,7 +902,8 @@ class CatchTheDropFlameGame extends FlameGame {
         prev.pos,
         curr.pos,
         Paint()
-          ..color = const Color(0xFF38BDF8).withValues(alpha: 0.48 * fade)
+          ..color = (_isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+              .withValues(alpha: (_isLight ? 0.56 : 0.48) * fade)
           ..strokeWidth = width * 2.0
           ..strokeCap = StrokeCap.round
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
@@ -894,7 +912,8 @@ class CatchTheDropFlameGame extends FlameGame {
         prev.pos,
         curr.pos,
         Paint()
-          ..color = const Color(0xFFE0F9FF).withValues(alpha: 0.92 * fade)
+          ..color = (_isLight ? const Color(0xFF38BDF8) : const Color(0xFFE0F9FF))
+              .withValues(alpha: 0.92 * fade)
           ..strokeWidth = width * 0.65
           ..strokeCap = StrokeCap.round,
       );
@@ -904,7 +923,10 @@ class CatchTheDropFlameGame extends FlameGame {
         canvas.drawCircle(
           curr.pos + Offset(0, (i % 2 == 0 ? 5.0 : -5.0)),
           1.8 * fade,
-          Paint()..color = const Color(0xFF67E8F9).withValues(alpha: 0.7 * fade),
+          Paint()
+            ..color =
+                (_isLight ? const Color(0xFF0EA5E9) : const Color(0xFF67E8F9))
+                    .withValues(alpha: 0.72 * fade),
         );
       }
     }

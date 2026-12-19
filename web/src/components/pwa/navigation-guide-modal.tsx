@@ -58,6 +58,7 @@ export function NavigationGuideModal({
 }: NavigationGuideModalProps) {
   const { preferences } = usePreferences();
   const isLight = preferences.theme === "light";
+  const isAmoled = preferences.theme === "amoled";
 
   if (!open) return null;
 
@@ -74,6 +75,8 @@ export function NavigationGuideModal({
         className={`w-full max-w-md overflow-hidden rounded-[26px] border shadow-2xl ${
           isLight
             ? "border-slate-200 bg-white text-slate-900"
+            : isAmoled
+            ? "border-white/15 bg-black text-slate-100"
             : "border-white/15 bg-[#0F172A] text-slate-100"
         }`}
       >

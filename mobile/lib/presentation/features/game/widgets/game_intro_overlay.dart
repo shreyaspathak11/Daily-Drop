@@ -32,6 +32,7 @@ class _GameIntroOverlayState extends State<GameIntroOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    final isLight = context.palette.isLight;
     final gameState = widget.gameState;
     final rounds = gameState.rounds;
     final canResume = gameState.canResume;
@@ -51,7 +52,7 @@ class _GameIntroOverlayState extends State<GameIntroOverlay> {
             style: AppFonts.display(
               size: SizeConfig.sp(25),
               weight: FontWeight.w800,
-              color: Colors.white,
+              color: isLight ? const Color(0xFF0F172A) : Colors.white,
             ),
           ),
           SizeConfig.verticalSpacer(0.8),
@@ -98,7 +99,9 @@ class _GameIntroOverlayState extends State<GameIntroOverlay> {
                                   fontSize: SizeConfig.sp(12.6),
                                   fontWeight: FontWeight.w600,
                                   height: 1.45,
-                                  color: Colors.white.withValues(alpha: 0.92),
+                                  color: isLight
+                                      ? const Color(0xFF334155)
+                                      : Colors.white.withValues(alpha: 0.92),
                                 ),
                               ),
                               SizeConfig.verticalSpacer(1.2),
@@ -180,7 +183,9 @@ class _GameIntroOverlayState extends State<GameIntroOverlay> {
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: SizeConfig.sp(11.5),
                                 fontWeight: FontWeight.w600,
-                                color: Colors.white.withValues(alpha: 0.65),
+                                color: isLight
+                                    ? const Color(0xFF475569)
+                                    : Colors.white.withValues(alpha: 0.65),
                               ),
                             ),
                           ),
@@ -202,22 +207,29 @@ class _RuleChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLight = context.palette.isLight;
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: SizeConfig.w(9),
         vertical: SizeConfig.h(4),
       ),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.07),
+        color: isLight
+            ? const Color(0xFFE0F2FE)
+            : Colors.white.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        border: Border.all(
+          color: isLight
+              ? const Color(0xFFBAE6FD)
+              : Colors.white.withValues(alpha: 0.12),
+        ),
       ),
       child: Text(
         text,
         style: GoogleFonts.plusJakartaSans(
           fontSize: SizeConfig.sp(10),
           fontWeight: FontWeight.w600,
-          color: const Color(0xFFBAE6FD),
+          color: isLight ? const Color(0xFF0369A1) : const Color(0xFFBAE6FD),
         ),
       ),
     );

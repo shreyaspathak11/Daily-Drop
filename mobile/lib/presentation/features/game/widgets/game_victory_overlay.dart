@@ -39,6 +39,7 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    final isLight = context.palette.isLight;
     final gameState = widget.gameState;
     final rounds = gameState.rounds;
     final score = widget.results.where((ok) => ok).length;
@@ -61,7 +62,7 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
             style: AppFonts.display(
               size: SizeConfig.sp(26),
               weight: FontWeight.w900,
-              color: Colors.white,
+              color: isLight ? const Color(0xFF0F172A) : Colors.white,
             ),
           ),
           SizeConfig.verticalSpacer(0.8),
@@ -116,7 +117,9 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                           style: AppFonts.display(
                             size: SizeConfig.sp(28),
                             weight: FontWeight.w900,
-                            color: Colors.white,
+                            color: isLight
+                                ? const Color(0xFF0F172A)
+                                : Colors.white,
                           ),
                         ),
                         SizeConfig.verticalSpacer(0.4),
@@ -126,11 +129,16 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                             vertical: SizeConfig.h(4),
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0EA5E9).withValues(alpha: 0.22),
+                            color: isLight
+                                ? const Color(0xFFE0F2FE)
+                                : const Color(0xFF0EA5E9)
+                                    .withValues(alpha: 0.22),
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
-                              color: const Color(0xFF38BDF8)
-                                  .withValues(alpha: 0.45),
+                              color: isLight
+                                  ? const Color(0xFF7DD3FC)
+                                  : const Color(0xFF38BDF8)
+                                      .withValues(alpha: 0.45),
                             ),
                           ),
                           child: Text(
@@ -142,7 +150,9 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: SizeConfig.sp(11),
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF7DD3FC),
+                              color: isLight
+                                  ? const Color(0xFF0369A1)
+                                  : const Color(0xFF7DD3FC),
                             ),
                           ),
                         ),
@@ -157,7 +167,9 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                             'Includes -${gameState.stats.missedDaysPenalty} XP from missed days (-2 XP/day)',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: SizeConfig.sp(9.8),
-                              color: const Color(0xFFFDA4AF),
+                              color: isLight
+                                  ? const Color(0xFFE11D48)
+                                  : const Color(0xFFFDA4AF),
                             ),
                           ),
                         ],
@@ -172,10 +184,15 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                     vertical: SizeConfig.h(11),
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.14),
+                                    color: isLight
+                                        ? const Color(0xFF0284C7)
+                                        : Colors.white.withValues(alpha: 0.14),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.28),
+                                      color: isLight
+                                          ? const Color(0xFF0284C7)
+                                          : Colors.white
+                                              .withValues(alpha: 0.28),
                                     ),
                                   ),
                                   alignment: Alignment.center,
@@ -199,10 +216,14 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                   vertical: SizeConfig.h(11),
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.06),
+                                  color: isLight
+                                      ? const Color(0xFFF1F5F9)
+                                      : Colors.white.withValues(alpha: 0.06),
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.14),
+                                    color: isLight
+                                        ? const Color(0xFFCBD5E1)
+                                        : Colors.white.withValues(alpha: 0.14),
                                   ),
                                 ),
                                 child: Text(
@@ -210,7 +231,9 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: SizeConfig.sp(12.5),
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFFBAE6FD),
+                                    color: isLight
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFBAE6FD),
                                   ),
                                 ),
                               ),
@@ -228,13 +251,17 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                 vertical: SizeConfig.h(10),
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF0EA5E9)
-                                    .withValues(alpha: 0.18),
+                                color: isLight
+                                    ? const Color(0xFFE0F2FE)
+                                    : const Color(0xFF0EA5E9)
+                                        .withValues(alpha: 0.18),
                                 borderRadius:
                                     BorderRadius.circular(SizeConfig.r(14)),
                                 border: Border.all(
-                                  color: const Color(0xFF38BDF8)
-                                      .withValues(alpha: 0.45),
+                                  color: isLight
+                                      ? const Color(0xFF7DD3FC)
+                                      : const Color(0xFF38BDF8)
+                                          .withValues(alpha: 0.45),
                                 ),
                               ),
                               alignment: Alignment.center,
@@ -243,7 +270,9 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: SizeConfig.sp(12),
                                   fontWeight: FontWeight.w800,
-                                  color: const Color(0xFFBAE6FD),
+                                  color: isLight
+                                      ? const Color(0xFF0369A1)
+                                      : const Color(0xFFBAE6FD),
                                 ),
                               ),
                             ),
@@ -262,7 +291,9 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: SizeConfig.sp(12),
                             fontWeight: FontWeight.w800,
-                            color: const Color(0xFFBAE6FD),
+                            color: isLight
+                                ? const Color(0xFF0369A1)
+                                : const Color(0xFFBAE6FD),
                           ),
                         ),
                         SizeConfig.verticalSpacer(1.0),
@@ -271,12 +302,16 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                             margin: EdgeInsets.only(bottom: SizeConfig.h(8)),
                             padding: EdgeInsets.all(SizeConfig.r(11)),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.06),
+                              color: isLight
+                                  ? const Color(0xFFF8FAFC)
+                                  : Colors.white.withValues(alpha: 0.06),
                               borderRadius:
                                   BorderRadius.circular(SizeConfig.r(16)),
                               border: Border.all(
-                                color: const Color(0xFF38BDF8)
-                                    .withValues(alpha: 0.25),
+                                color: isLight
+                                    ? const Color(0xFFCBD5E1)
+                                    : const Color(0xFF38BDF8)
+                                        .withValues(alpha: 0.25),
                               ),
                             ),
                             child: Row(
@@ -293,7 +328,8 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: const Color(0xFF10B981)
-                                              .withValues(alpha: 0.2),
+                                              .withValues(
+                                                  alpha: isLight ? 0.14 : 0.2),
                                           borderRadius:
                                               BorderRadius.circular(999),
                                         ),
@@ -302,7 +338,9 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                           style: GoogleFonts.plusJakartaSans(
                                             fontSize: SizeConfig.sp(9.2),
                                             fontWeight: FontWeight.w800,
-                                            color: const Color(0xFF6EE7B7),
+                                            color: isLight
+                                                ? const Color(0xFF047857)
+                                                : const Color(0xFF6EE7B7),
                                           ),
                                         ),
                                       ),
@@ -313,7 +351,9 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                                           fontSize: SizeConfig.sp(12),
                                           fontWeight: FontWeight.w700,
                                           height: 1.35,
-                                          color: Colors.white,
+                                          color: isLight
+                                              ? const Color(0xFF0F172A)
+                                              : Colors.white,
                                         ),
                                       ),
                                     ],

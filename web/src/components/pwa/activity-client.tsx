@@ -17,6 +17,7 @@ export function ActivityClient({ initialEvents = [] }: ActivityClientProps) {
   const { preferences } = usePreferences();
   const { data: activity, isPending } = useActivityFeedQuery();
   const isLight = preferences.theme === "light";
+  const isAmoled = preferences.theme === "amoled";
 
   const events = activity?.events ?? initialEvents;
   const showInlineSkeleton = isPending && events.length === 0;
@@ -89,6 +90,8 @@ export function ActivityClient({ initialEvents = [] }: ActivityClientProps) {
               className={`flex items-start gap-3 rounded-xl p-3.5 transition ${
                 isLight
                   ? "border border-slate-200 bg-white shadow-sm hover:border-blue-300"
+                  : isAmoled
+                  ? "border border-white/10 bg-[#0B0E17] hover:border-cyan-400/35"
                   : "card-surface hover:border-cyan-400/35"
               }`}
             >
@@ -96,6 +99,8 @@ export function ActivityClient({ initialEvents = [] }: ActivityClientProps) {
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm ${
                   isLight
                     ? "border-slate-200 bg-slate-100"
+                    : isAmoled
+                    ? "border-white/10 bg-zinc-900"
                     : "border-white/10 bg-[#1B2845]"
                 }`}
               >

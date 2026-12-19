@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/domain/entities/game_entity.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_arcade_painters.dart';
@@ -32,6 +33,10 @@ class GameHudBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+    final isLight = palette.isLight;
+    final isAmoled = palette.background == DailyDropColors.amoledBg;
+
     return Padding(
       padding: EdgeInsets.fromLTRB(
         SizeConfig.w(12),
@@ -49,10 +54,16 @@ class GameHudBar extends StatelessWidget {
               vertical: SizeConfig.h(8),
             ),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: isLight
+                  ? Colors.white.withValues(alpha: 0.84)
+                  : isAmoled
+                      ? DailyDropColors.amoledSurface.withValues(alpha: 0.88)
+                      : Colors.white.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.14),
+                color: isLight
+                    ? const Color(0xFFCBD5E1).withValues(alpha: 0.85)
+                    : Colors.white.withValues(alpha: 0.14),
               ),
             ),
             child: Row(
@@ -64,14 +75,20 @@ class GameHudBar extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [
-                        const Color(0xFFF97316).withValues(alpha: 0.28),
-                        const Color(0xFFFB7185).withValues(alpha: 0.16),
-                      ],
+                      colors: isLight
+                          ? [
+                              const Color(0xFFFFEDD5),
+                              const Color(0xFFFEE2E2),
+                            ]
+                          : [
+                              const Color(0xFFF97316).withValues(alpha: 0.28),
+                              const Color(0xFFFB7185).withValues(alpha: 0.16),
+                            ],
                     ),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
-                      color: const Color(0xFFFB923C).withValues(alpha: 0.45),
+                      color: const Color(0xFFFB923C)
+                          .withValues(alpha: isLight ? 0.55 : 0.45),
                     ),
                   ),
                   child: Row(
@@ -84,7 +101,9 @@ class GameHudBar extends StatelessWidget {
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: SizeConfig.sp(12),
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFFFED7AA),
+                          color: isLight
+                              ? const Color(0xFFC2410C)
+                              : const Color(0xFFFED7AA),
                         ),
                       ),
                     ],
@@ -119,7 +138,9 @@ class GameHudBar extends StatelessWidget {
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: SizeConfig.sp(11.5),
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFFBAE6FD),
+                    color: isLight
+                        ? const Color(0xFF0369A1)
+                        : const Color(0xFFBAE6FD),
                   ),
                 ),
                 SizedBox(width: SizeConfig.w(6)),
@@ -129,13 +150,17 @@ class GameHudBar extends StatelessWidget {
                     width: SizeConfig.r(26),
                     height: SizeConfig.r(26),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.10),
+                      color: isLight
+                          ? const Color(0xFFE2E8F0).withValues(alpha: 0.85)
+                          : Colors.white.withValues(alpha: 0.10),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       LucideIcons.x,
                       size: SizeConfig.r(14),
-                      color: Colors.white.withValues(alpha: 0.85),
+                      color: isLight
+                          ? const Color(0xFF334155)
+                          : Colors.white.withValues(alpha: 0.85),
                     ),
                   ),
                 ),
@@ -161,6 +186,10 @@ class GameFrostedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+    final isLight = palette.isLight;
+    final isAmoled = palette.background == DailyDropColors.amoledBg;
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(SizeConfig.r(24)),
       child: BackdropFilter(
@@ -169,10 +198,16 @@ class GameFrostedCard extends StatelessWidget {
           width: double.infinity,
           padding: padding ?? EdgeInsets.all(SizeConfig.r(16)),
           decoration: BoxDecoration(
-            color: const Color(0xFF0E1E3A).withValues(alpha: 0.72),
+            color: isLight
+                ? Colors.white.withValues(alpha: 0.86)
+                : isAmoled
+                    ? DailyDropColors.amoledSurface.withValues(alpha: 0.90)
+                    : const Color(0xFF0E1E3A).withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(SizeConfig.r(24)),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.15),
+              color: isLight
+                  ? const Color(0xFFCBD5E1).withValues(alpha: 0.85)
+                  : Colors.white.withValues(alpha: 0.15),
             ),
           ),
           child: child,
@@ -196,6 +231,7 @@ class GamePillTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLight = context.palette.isLight;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -206,13 +242,21 @@ class GamePillTab extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: active
-              ? const Color(0xFF0EA5E9).withValues(alpha: 0.30)
-              : Colors.white.withValues(alpha: 0.06),
+              ? (isLight
+                  ? const Color(0xFF0284C7)
+                  : const Color(0xFF0EA5E9).withValues(alpha: 0.30))
+              : (isLight
+                  ? Colors.white.withValues(alpha: 0.78)
+                  : Colors.white.withValues(alpha: 0.06)),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: active
-                ? const Color(0xFF38BDF8).withValues(alpha: 0.65)
-                : Colors.white.withValues(alpha: 0.12),
+                ? (isLight
+                    ? const Color(0xFF0284C7)
+                    : const Color(0xFF38BDF8).withValues(alpha: 0.65))
+                : (isLight
+                    ? const Color(0xFFCBD5E1)
+                    : Colors.white.withValues(alpha: 0.12)),
           ),
         ),
         child: Text(
@@ -220,7 +264,11 @@ class GamePillTab extends StatelessWidget {
           style: GoogleFonts.plusJakartaSans(
             fontSize: SizeConfig.sp(11.5),
             fontWeight: FontWeight.w700,
-            color: active ? Colors.white : Colors.white.withValues(alpha: 0.68),
+            color: active
+                ? Colors.white
+                : (isLight
+                    ? const Color(0xFF334155)
+                    : Colors.white.withValues(alpha: 0.68)),
           ),
         ),
       ),
@@ -239,6 +287,8 @@ class GameLeaderboardList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLight = context.palette.isLight;
+
     if (leaderboard.isEmpty) {
       return Padding(
         padding: EdgeInsets.symmetric(vertical: SizeConfig.h(20)),
@@ -247,7 +297,9 @@ class GameLeaderboardList extends StatelessWidget {
           textAlign: TextAlign.center,
           style: GoogleFonts.plusJakartaSans(
             fontSize: SizeConfig.sp(12),
-            color: Colors.white.withValues(alpha: 0.72),
+            color: isLight
+                ? const Color(0xFF475569)
+                : Colors.white.withValues(alpha: 0.72),
           ),
         ),
       );
@@ -264,14 +316,16 @@ class GameLeaderboardList extends StatelessWidget {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: SizeConfig.sp(13),
                 fontWeight: FontWeight.w800,
-                color: Colors.white,
+                color: isLight ? const Color(0xFF0F172A) : Colors.white,
               ),
             ),
             Text(
               'Net XP · Privacy-safe',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: SizeConfig.sp(10),
-                color: const Color(0xFF7DD3FC),
+                color: isLight
+                    ? const Color(0xFF0284C7)
+                    : const Color(0xFF7DD3FC),
               ),
             ),
           ],
@@ -295,13 +349,19 @@ class GameLeaderboardList extends StatelessWidget {
             ),
             decoration: BoxDecoration(
               color: entry.isMe
-                  ? const Color(0xFF0EA5E9).withValues(alpha: 0.22)
-                  : Colors.white.withValues(alpha: 0.05),
+                  ? const Color(0xFF0EA5E9)
+                      .withValues(alpha: isLight ? 0.14 : 0.22)
+                  : (isLight
+                      ? const Color(0xFFF1F5F9)
+                      : Colors.white.withValues(alpha: 0.05)),
               borderRadius: BorderRadius.circular(SizeConfig.r(14)),
               border: Border.all(
                 color: entry.isMe
-                    ? const Color(0xFF38BDF8).withValues(alpha: 0.55)
-                    : Colors.white.withValues(alpha: 0.08),
+                    ? const Color(0xFF0284C7)
+                        .withValues(alpha: isLight ? 0.45 : 0.55)
+                    : (isLight
+                        ? const Color(0xFFE2E8F0)
+                        : Colors.white.withValues(alpha: 0.08)),
               ),
             ),
             child: Row(
@@ -314,7 +374,9 @@ class GameLeaderboardList extends StatelessWidget {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: SizeConfig.sp(i < 3 ? 15 : 11.5),
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFFBAE6FD),
+                      color: isLight
+                          ? const Color(0xFF0369A1)
+                          : const Color(0xFFBAE6FD),
                     ),
                   ),
                 ),
@@ -332,14 +394,18 @@ class GameLeaderboardList extends StatelessWidget {
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: SizeConfig.sp(12.2),
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: isLight
+                              ? const Color(0xFF0F172A)
+                              : Colors.white,
                         ),
                       ),
                       Text(
                         '${entryRank.emoji} ${entryRank.name} · 🔥 ${entry.streak}d',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: SizeConfig.sp(10),
-                          color: const Color(0xFF93C5FD),
+                          color: isLight
+                              ? const Color(0xFF475569)
+                              : const Color(0xFF93C5FD),
                         ),
                       ),
                     ],
@@ -351,7 +417,9 @@ class GameLeaderboardList extends StatelessWidget {
                     vertical: SizeConfig.h(4),
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
+                    color: isLight
+                        ? const Color(0xFFE0F2FE)
+                        : Colors.white.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -359,7 +427,9 @@ class GameLeaderboardList extends StatelessWidget {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: SizeConfig.sp(11.5),
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF67E8F9),
+                      color: isLight
+                          ? const Color(0xFF0369A1)
+                          : const Color(0xFF67E8F9),
                     ),
                   ),
                 ),

@@ -1,4 +1,5 @@
 export type DropActionOutcome = "caught" | "burst" | "missed";
+export type GameThemeMode = "light" | "dark" | "amoled";
 
 interface RippleTrailPoint {
   x: number;
@@ -86,6 +87,7 @@ export class CatchTheDropCanvasEngine {
   private time = 0;
 
   // Fixed crystal glass & screen impact physics
+  private themeMode: GameThemeMode = "dark";
   private targetFill = 0.28;
   private currentFill = 0.28;
   private waveImpulse = 0;
@@ -191,6 +193,10 @@ export class CatchTheDropCanvasEngine {
 
   public setFillRatio(ratio: number): void {
     this.targetFill = Math.max(0.18, Math.min(0.92, ratio));
+  }
+
+  public setThemeMode(mode: GameThemeMode): void {
+    this.themeMode = mode;
   }
 
   public setPaused(paused: boolean): void {
@@ -539,13 +545,16 @@ export class CatchTheDropCanvasEngine {
     }
 
     // 1. Ambient rising bokeh ocean bubbles
+    const isLight = this.themeMode === "light";
     for (const b of BUBBLE_SEEDS) {
       const t = (this.time * b.speed + b.phase) % 1;
       const y = this.height * (1.04 - t * 1.08);
       const drift = Math.sin(t * Math.PI * 2 + b.phase * 8) * 6;
       const x = this.width * b.nx + drift;
-      const alpha = Math.max(0, Math.sin(t * Math.PI)) * 0.3;
-      ctx.fillStyle = `rgba(125, 211, 252, ${alpha.toFixed(3)})`;
+      const alpha = Math.max(0, Math.sin(t * Math.PI)) * (isLight ? 0.34 : 0.3);
+      ctx.fillStyle = isLight
+        ? `rgba(14, 165, 233, ${alpha.toFixed(3)})`
+        : `rgba(125, 211, 252, ${alpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(x, y, b.r, 0, Math.PI * 2);
       ctx.fill();
@@ -633,9 +642,13 @@ export class CatchTheDropCanvasEngine {
         if (w <= 0.4) continue;
 
         ctx.save();
-        ctx.shadowColor = "rgba(56, 189, 248, 0.85)";
+        ctx.shadowColor = isLight
+          ? "rgba(2, 132, 199, 0.7)"
+          : "rgba(56, 189, 248, 0.85)";
         ctx.shadowBlur = 12;
-        ctx.strokeStyle = `rgba(56, 189, 248, ${(0.48 * fade).toFixed(3)})`;
+        ctx.strokeStyle = isLight
+          ? `rgba(2, 132, 199, ${(0.55 * fade).toFixed(3)})`
+          : `rgba(56, 189, 248, ${(0.48 * fade).toFixed(3)})`;
         ctx.lineWidth = w * 2.0;
         ctx.beginPath();
         ctx.moveTo(prev.x, prev.y);
@@ -643,7 +656,9 @@ export class CatchTheDropCanvasEngine {
         ctx.stroke();
 
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = `rgba(224, 249, 255, ${(0.92 * fade).toFixed(3)})`;
+        ctx.strokeStyle = isLight
+          ? `rgba(14, 165, 233, ${(0.95 * fade).toFixed(3)})`
+          : `rgba(224, 249, 255, ${(0.92 * fade).toFixed(3)})`;
         ctx.lineWidth = w * 0.65;
         ctx.beginPath();
         ctx.moveTo(prev.x, prev.y);
@@ -651,7 +666,9 @@ export class CatchTheDropCanvasEngine {
         ctx.stroke();
 
         if (i % 3 === 0 && fade > 0.35) {
-          ctx.fillStyle = `rgba(103, 232, 249, ${(0.7 * fade).toFixed(3)})`;
+          ctx.fillStyle = isLight
+            ? `rgba(2, 132, 199, ${(0.75 * fade).toFixed(3)})`
+            : `rgba(103, 232, 249, ${(0.7 * fade).toFixed(3)})`;
           ctx.beginPath();
           ctx.arc(curr.x, curr.y + (i % 2 === 0 ? 5 : -5), 1.8 * fade, 0, Math.PI * 2);
           ctx.fill();
@@ -724,9 +741,10 @@ export class CatchTheDropCanvasEngine {
     traceGlass();
     ctx.clip();
 
+    const isLight = this.themeMode === "light";
     const backing = ctx.createLinearGradient(this.glassCenterX, topY, this.glassCenterX, bottomY);
-    backing.addColorStop(0, "rgba(255,255,255,0.08)");
-    backing.addColorStop(1, "rgba(14,165,233,0.12)");
+    backing.addColorStop(0, isLight ? "rgba(255,255,255,0.52)" : "rgba(255,255,255,0.08)");
+    backing.addColorStop(1, isLight ? "rgba(186,230,253,0.38)" : "rgba(14,165,233,0.12)");
     ctx.fillStyle = backing;
     ctx.fillRect(left, topY, w, h);
 
@@ -788,11 +806,13 @@ export class CatchTheDropCanvasEngine {
 
     const rimStroke =
       this.glassMissFlash > 0.1
-        ? `rgba(251, 113, 133, ${(0.55 + this.glassMissFlash * 0.4).toFixed(3)})`
+        ? `rgba(244, 63, 94, ${(0.6 + this.glassMissFlash * 0.4).toFixed(3)})`
         : this.glassCatchGlow > 0.05
-        ? `rgba(52, 211, 153, ${(0.55 + this.glassCatchGlow * 0.45).toFixed(3)})`
+        ? `rgba(16, 185, 129, ${(0.6 + this.glassCatchGlow * 0.4).toFixed(3)})`
         : urgency > 0.05
-        ? `rgba(251, 146, 60, ${(0.5 + urgency * 0.45).toFixed(3)})`
+        ? `rgba(249, 115, 22, ${(0.55 + urgency * 0.45).toFixed(3)})`
+        : isLight
+        ? "rgba(15, 23, 42, 0.28)"
         : "rgba(255, 255, 255, 0.45)";
 
     traceGlass();
@@ -806,7 +826,7 @@ export class CatchTheDropCanvasEngine {
     ctx.lineWidth = 1.5 + this.glassCatchGlow * 1.1 + urgency * 0.9;
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.strokeStyle = isLight ? "rgba(255,255,255,0.72)" : "rgba(255,255,255,0.28)";
     ctx.lineWidth = 3.0;
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -814,7 +834,7 @@ export class CatchTheDropCanvasEngine {
     ctx.lineTo(leftBottom + w * 0.05, bottomY - h * 0.16);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(255,255,255,0.16)";
+    ctx.strokeStyle = isLight ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.16)";
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.moveTo(rightTop - w * 0.06, topY + h * 0.14);

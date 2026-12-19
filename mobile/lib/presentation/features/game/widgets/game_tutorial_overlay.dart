@@ -19,8 +19,16 @@ class GameTutorialOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+    final isLight = palette.isLight;
+    final isAmoled = palette.background == DailyDropColors.amoledBg;
+
     return Container(
-      color: const Color(0xFF050C1B).withValues(alpha: 0.96),
+      color: isLight
+          ? const Color(0xFFF0F9FF).withValues(alpha: 0.97)
+          : isAmoled
+              ? DailyDropColors.amoledBg.withValues(alpha: 0.97)
+              : const Color(0xFF050C1B).withValues(alpha: 0.96),
       padding: EdgeInsets.all(SizeConfig.r(20)),
       child: Column(
         children: [
@@ -33,7 +41,9 @@ class GameTutorialOverlay extends StatelessWidget {
                   fontSize: SizeConfig.sp(11),
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.0,
-                  color: const Color(0xFF7DD3FC),
+                  color: isLight
+                      ? const Color(0xFF0284C7)
+                      : const Color(0xFF7DD3FC),
                 ),
               ),
               GestureDetector(
@@ -42,13 +52,15 @@ class GameTutorialOverlay extends StatelessWidget {
                   width: SizeConfig.r(30),
                   height: SizeConfig.r(30),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.10),
+                    color: isLight
+                        ? const Color(0xFFE2E8F0)
+                        : Colors.white.withValues(alpha: 0.10),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     LucideIcons.x,
                     size: SizeConfig.r(15),
-                    color: Colors.white,
+                    color: isLight ? const Color(0xFF334155) : Colors.white,
                   ),
                 ),
               ),
@@ -61,7 +73,7 @@ class GameTutorialOverlay extends StatelessWidget {
             style: AppFonts.display(
               size: SizeConfig.sp(24),
               weight: FontWeight.w900,
-              color: Colors.white,
+              color: isLight ? const Color(0xFF0F172A) : Colors.white,
             ),
           ),
           SizeConfig.verticalSpacer(2.2),
@@ -95,7 +107,9 @@ class GameTutorialOverlay extends StatelessWidget {
             style: GoogleFonts.plusJakartaSans(
               fontSize: SizeConfig.sp(10.8),
               fontWeight: FontWeight.w600,
-              color: const Color(0xFF93C5FD),
+              color: isLight
+                  ? const Color(0xFF0369A1)
+                  : const Color(0xFF93C5FD),
             ),
           ),
           const Spacer(),
@@ -151,12 +165,17 @@ class _GestureStepCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLight = context.palette.isLight;
     return Container(
       padding: EdgeInsets.all(SizeConfig.r(13)),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.11),
+        color: isLight
+            ? Colors.white.withValues(alpha: 0.90)
+            : accent.withValues(alpha: 0.11),
         borderRadius: BorderRadius.circular(SizeConfig.r(18)),
-        border: Border.all(color: accent.withValues(alpha: 0.42)),
+        border: Border.all(
+          color: accent.withValues(alpha: isLight ? 0.38 : 0.42),
+        ),
       ),
       child: Row(
         children: [
@@ -164,7 +183,7 @@ class _GestureStepCard extends StatelessWidget {
             width: SizeConfig.r(42),
             height: SizeConfig.r(42),
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.20),
+              color: accent.withValues(alpha: isLight ? 0.16 : 0.20),
               borderRadius: BorderRadius.circular(SizeConfig.r(13)),
             ),
             child: Icon(icon, size: SizeConfig.r(21), color: accent),
@@ -179,7 +198,7 @@ class _GestureStepCard extends StatelessWidget {
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: SizeConfig.sp(13),
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    color: isLight ? const Color(0xFF0F172A) : Colors.white,
                   ),
                 ),
                 SizedBox(height: SizeConfig.h(2.5)),
@@ -188,7 +207,9 @@ class _GestureStepCard extends StatelessWidget {
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: SizeConfig.sp(11.2),
                     height: 1.38,
-                    color: Colors.white.withValues(alpha: 0.8),
+                    color: isLight
+                        ? const Color(0xFF475569)
+                        : Colors.white.withValues(alpha: 0.8),
                   ),
                 ),
               ],

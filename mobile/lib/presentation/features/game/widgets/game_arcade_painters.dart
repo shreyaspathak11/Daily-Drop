@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/domain/entities/game_entity.dart';
 
@@ -131,6 +132,7 @@ class VideoRankTrackBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLight = context.palette.isLight;
     final pct = rankInfo.overallProgress.clamp(0.04, 1.0);
 
     return Column(
@@ -144,7 +146,7 @@ class VideoRankTrackBar extends StatelessWidget {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: SizeConfig.sp(11.5),
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: isLight ? const Color(0xFF0F172A) : Colors.white,
               ),
             ),
             Text(
@@ -154,7 +156,9 @@ class VideoRankTrackBar extends StatelessWidget {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: SizeConfig.sp(10.5),
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF7DD3FC),
+                color: isLight
+                    ? const Color(0xFF0284C7)
+                    : const Color(0xFF7DD3FC),
               ),
             ),
           ],
@@ -172,7 +176,9 @@ class VideoRankTrackBar extends StatelessWidget {
                   Container(
                     height: SizeConfig.h(6),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
+                      color: isLight
+                          ? const Color(0xFFCBD5E1)
+                          : Colors.white.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -204,6 +210,12 @@ class VideoRankTrackBar extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         shape: BoxShape.circle,
+                        border: isLight
+                            ? Border.all(
+                                color: const Color(0xFF0284C7),
+                                width: 2,
+                              )
+                            : null,
                         boxShadow: [
                           BoxShadow(
                             color: const Color(0xFF67E8F9).withValues(alpha: 0.9),
@@ -236,17 +248,25 @@ class VideoRankTrackBar extends StatelessWidget {
                       fontSize: SizeConfig.sp(9.2),
                       fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
                       color: isCurrent
-                          ? const Color(0xFF67E8F9)
+                          ? (isLight
+                              ? const Color(0xFF0284C7)
+                              : const Color(0xFF67E8F9))
                           : reached
-                              ? Colors.white.withValues(alpha: 0.82)
-                              : Colors.white.withValues(alpha: 0.40),
+                              ? (isLight
+                                  ? const Color(0xFF334155)
+                                  : Colors.white.withValues(alpha: 0.82))
+                              : (isLight
+                                  ? const Color(0xFF94A3B8)
+                                  : Colors.white.withValues(alpha: 0.40)),
                     ),
                   ),
                   Text(
                     '${tier.minXp}',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: SizeConfig.sp(8.2),
-                      color: Colors.white.withValues(alpha: 0.36),
+                      color: isLight
+                          ? const Color(0xFF94A3B8)
+                          : Colors.white.withValues(alpha: 0.36),
                     ),
                   ),
                 ],

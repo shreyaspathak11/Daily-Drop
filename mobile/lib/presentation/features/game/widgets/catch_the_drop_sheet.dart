@@ -16,6 +16,7 @@ import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 import 'package:daily_drop/data/providers/app_providers.dart';
 import 'package:daily_drop/domain/entities/game_entity.dart';
+import 'package:daily_drop/domain/entities/preferences_entity.dart';
 import 'package:daily_drop/presentation/features/game/controller/game_controller.dart';
 import 'package:daily_drop/presentation/features/game/engine/catch_the_drop_flame_game.dart';
 import 'package:daily_drop/presentation/features/game/widgets/game_arcade_painters.dart';
@@ -208,20 +209,28 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     }
 
     // Minimal punchy arcade text — NO explanation wall during gameplay!
+    final isLightTheme =
+        ref.read(preferencesProvider).theme == AppThemeMode.light;
     final String label;
     final Color color;
     if (correct && outcome == DropActionOutcome.caught) {
       label = 'CAUGHT!';
-      color = const Color(0xFF67E8F9);
+      color = isLightTheme
+          ? const Color(0xFF0284C7)
+          : const Color(0xFF67E8F9);
     } else if (correct && outcome == DropActionOutcome.burst) {
       label = 'BUSTED!';
-      color = Colors.white;
+      color = isLightTheme ? const Color(0xFF0F172A) : Colors.white;
     } else if (round.isReal) {
       label = 'THAT WAS REAL';
-      color = const Color(0xFFFDA4AF);
+      color = isLightTheme
+          ? const Color(0xFFE11D48)
+          : const Color(0xFFFDA4AF);
     } else {
       label = 'THAT WAS A MYTH';
-      color = const Color(0xFFFDA4AF);
+      color = isLightTheme
+          ? const Color(0xFFE11D48)
+          : const Color(0xFFFDA4AF);
     }
 
     setState(() {
@@ -289,6 +298,11 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
   @override
   Widget build(BuildContext context) {
     final gameState = ref.watch(dailyGameProvider);
+    final themeMode = ref.watch(preferencesProvider.select((p) => p.theme));
+    final isLight = themeMode == AppThemeMode.light;
+    final isAmoled = themeMode == AppThemeMode.amoled;
+    _flameGame.setThemeMode(themeMode);
+
     final rounds = gameState.rounds;
     final totalRounds = rounds.isEmpty ? 6 : rounds.length;
     final currentRound =
@@ -296,43 +310,61 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
     final screenH = MediaQuery.sizeOf(context).height;
     final topPad = MediaQuery.paddingOf(context).top;
 
+    final scaffoldBg = isLight
+        ? const Color(0xFFF0F9FF)
+        : isAmoled
+            ? DailyDropColors.amoledBg
+            : const Color(0xFF050C1B);
+
+    final stageDecoration = isAmoled
+        ? const BoxDecoration(color: DailyDropColors.amoledBg)
+        : BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: isLight
+                  ? const [
+                      Color(0xFFF0F9FF),
+                      Color(0xFFE0F2FE),
+                      Color(0xFFDBEAFE),
+                    ]
+                  : const [
+                      Color(0xFF061021),
+                      Color(0xFF0A172E),
+                      Color(0xFF050C1B),
+                    ],
+            ),
+          );
+
     return Scaffold(
-      backgroundColor: const Color(0xFF050C1B),
+      backgroundColor: scaffoldBg,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF061021),
-              Color(0xFF0A172E),
-              Color(0xFF050C1B),
-            ],
-          ),
-        ),
+        decoration: stageDecoration,
         child: Stack(
           children: [
-            // Soft cyan atmospheric top glow
-            Positioned(
-              top: -SizeConfig.h(60),
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                child: Container(
-                  height: SizeConfig.h(220),
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      colors: [
-                        const Color(0xFF0EA5E9).withValues(alpha: 0.24),
-                        Colors.transparent,
-                      ],
+            // Soft cyan atmospheric top glow (omitted on AMOLED for true pitch-black)
+            if (!isAmoled)
+              Positioned(
+                top: -SizeConfig.h(60),
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: Container(
+                    height: SizeConfig.h(220),
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        colors: [
+                          const Color(0xFF0EA5E9)
+                              .withValues(alpha: isLight ? 0.16 : 0.24),
+                          Colors.transparent,
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
 
             // 1. PERSISTENT FULL-SCREEN 60FPS FLAME ENGINE CANVAS (Fixed Crystal Glass + Falling Drop + Hydro Ripple)
             Positioned.fill(
@@ -372,13 +404,21 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                               vertical: SizeConfig.h(10),
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0F1F3D)
-                                  .withValues(alpha: 0.78),
+                              color: isLight
+                                  ? Colors.white.withValues(alpha: 0.90)
+                                  : isAmoled
+                                      ? DailyDropColors.amoledSurface
+                                          .withValues(alpha: 0.92)
+                                      : const Color(0xFF0F1F3D)
+                                          .withValues(alpha: 0.78),
                               borderRadius:
                                   BorderRadius.circular(SizeConfig.r(20)),
                               border: Border.all(
-                                color: const Color(0xFF38BDF8)
-                                    .withValues(alpha: 0.36),
+                                color: isLight
+                                    ? const Color(0xFF0284C7)
+                                        .withValues(alpha: 0.25)
+                                    : const Color(0xFF38BDF8)
+                                        .withValues(alpha: 0.36),
                               ),
                             ),
                             child: Column(
@@ -390,7 +430,9 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                                     fontSize: SizeConfig.sp(9.5),
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 0.85,
-                                    color: const Color(0xFF7DD3FC),
+                                    color: isLight
+                                        ? const Color(0xFF0284C7)
+                                        : const Color(0xFF7DD3FC),
                                   ),
                                 ),
                                 SizedBox(height: SizeConfig.h(4)),
@@ -401,7 +443,9 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                                     fontSize: SizeConfig.sp(13.8),
                                     fontWeight: FontWeight.w700,
                                     height: 1.3,
-                                    color: Colors.white,
+                                    color: isLight
+                                        ? const Color(0xFF0F172A)
+                                        : Colors.white,
                                   ),
                                 ),
                               ],
@@ -475,7 +519,9 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: SizeConfig.sp(13),
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFFBAE6FD),
+                                    color: isLight
+                                        ? const Color(0xFF0369A1)
+                                        : const Color(0xFFBAE6FD),
                                   ),
                                 ),
                               ],
@@ -490,7 +536,9 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.plusJakartaSans(
                                       fontSize: SizeConfig.sp(13.5),
-                                      color: Colors.white.withValues(alpha: 0.8),
+                                      color: isLight
+                                          ? const Color(0xFF334155)
+                                          : Colors.white.withValues(alpha: 0.8),
                                     ),
                                   ),
                                 ),

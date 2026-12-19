@@ -364,9 +364,19 @@ export function FeedClient({ demoMode = false }: FeedClientProps) {
           <button
             type="button"
             onClick={handleApplyPendingNewDrops}
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-sky-300/45 bg-slate-950/90 px-3.5 py-1.5 text-xs font-bold text-sky-200 shadow-[0_8px_24px_rgba(14,165,233,0.35)] backdrop-blur-md transition hover:bg-slate-900 active:scale-95"
+            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold backdrop-blur-md transition active:scale-95 ${
+              isLight
+                ? "border-indigo-200 bg-white/95 text-indigo-700 shadow-[0_8px_24px_rgba(79,70,229,0.2)] hover:bg-white"
+                : isAmoled
+                ? "border-cyan-400/45 bg-black/95 text-cyan-200 shadow-[0_8px_24px_rgba(14,165,233,0.35)] hover:bg-zinc-950"
+                : "border-sky-300/45 bg-slate-950/90 text-sky-200 shadow-[0_8px_24px_rgba(14,165,233,0.35)] hover:bg-slate-900"
+            }`}
           >
-            <ArrowUp className="h-3.5 w-3.5 stroke-[2.6] text-cyan-300" />
+            <ArrowUp
+              className={`h-3.5 w-3.5 stroke-[2.6] ${
+                isLight ? "text-indigo-600" : "text-cyan-300"
+              }`}
+            />
             <span>
               {pendingNewDrops.length} New{" "}
               {pendingNewDrops.length === 1 ? "Drop" : "Drops"}

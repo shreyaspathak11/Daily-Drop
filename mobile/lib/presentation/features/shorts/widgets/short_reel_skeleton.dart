@@ -11,12 +11,17 @@ class ShortReelSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final isAmoled = palette.background == DailyDropColors.amoledBg;
     final baseColor = palette.isLight
         ? const Color(0xFFE2E8F0)
-        : const Color(0xFF1E293B);
+        : isAmoled
+            ? const Color(0xFF0E1117)
+            : const Color(0xFF1E293B);
     final highlightColor = palette.isLight
         ? const Color(0xFFF8FAFC)
-        : const Color(0xFF334155);
+        : isAmoled
+            ? const Color(0xFF1C212C)
+            : const Color(0xFF334155);
 
     return Container(
       color: palette.background,

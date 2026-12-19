@@ -321,14 +321,28 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                             vertical: SizeConfig.h(7),
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0B1426).withValues(alpha: 0.92),
+                            color: palette.isLight
+                                ? Colors.white.withValues(alpha: 0.96)
+                                : palette.background == DailyDropColors.amoledBg
+                                    ? DailyDropColors.amoledBg
+                                        .withValues(alpha: 0.95)
+                                    : const Color(0xFF0B1426)
+                                        .withValues(alpha: 0.92),
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
-                              color: const Color(0xFF38BDF8).withValues(alpha: 0.55),
+                              color: palette.isLight
+                                  ? const Color(0xFF0284C7)
+                                      .withValues(alpha: 0.35)
+                                  : const Color(0xFF38BDF8)
+                                      .withValues(alpha: 0.55),
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF0EA5E9).withValues(alpha: 0.32),
+                                color: palette.isLight
+                                    ? const Color(0xFF0F172A)
+                                        .withValues(alpha: 0.14)
+                                    : const Color(0xFF0EA5E9)
+                                        .withValues(alpha: 0.32),
                                 blurRadius: 16,
                                 offset: const Offset(0, 6),
                               ),
@@ -340,7 +354,9 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                               Icon(
                                 Icons.arrow_upward_rounded,
                                 size: SizeConfig.r(14),
-                                color: const Color(0xFF67E8F9),
+                                color: palette.isLight
+                                    ? const Color(0xFF0284C7)
+                                    : const Color(0xFF67E8F9),
                               ),
                               SizedBox(width: SizeConfig.w(5)),
                               Text(
@@ -348,7 +364,9 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen>
                                 style: TextStyle(
                                   fontSize: SizeConfig.sp(12),
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFFE0F2FE),
+                                  color: palette.isLight
+                                      ? const Color(0xFF0F172A)
+                                      : const Color(0xFFE0F2FE),
                                 ),
                               ),
                             ],
