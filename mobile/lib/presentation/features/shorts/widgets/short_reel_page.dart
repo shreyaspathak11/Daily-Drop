@@ -81,22 +81,25 @@ class _ShortReelPageState extends State<ShortReelPage>
   double get _headlineSize => switch (widget.preferences.textSize) {
         TextSizeOption.small => 19.5,
         TextSizeOption.medium => 21.0,
-        TextSizeOption.large => 22.5,
+        TextSizeOption.large => 22.0,
       };
 
-  int get _headlineMaxLines =>
-      widget.preferences.textSize == TextSizeOption.large ? 2 : 3;
-
   double get _bodySize => switch (widget.preferences.textSize) {
-        TextSizeOption.small => 14.2,
-        TextSizeOption.medium => 15.2,
-        TextSizeOption.large => 16.2,
+        TextSizeOption.small => 14.5,
+        TextSizeOption.medium => 15.5,
+        TextSizeOption.large => 16.5,
       };
 
   double get _bodyLineHeight => switch (widget.preferences.textSize) {
         TextSizeOption.small => 1.54,
-        TextSizeOption.medium => 1.50,
+        TextSizeOption.medium => 1.52,
         TextSizeOption.large => 1.44,
+      };
+
+  double get _bulletBottomGap => switch (widget.preferences.textSize) {
+        TextSizeOption.small => 12.0,
+        TextSizeOption.medium => 11.0,
+        TextSizeOption.large => 8.0,
       };
 
   Future<void> _openSourceUrl() async {
@@ -141,7 +144,7 @@ class _ShortReelPageState extends State<ShortReelPage>
         widget.preferences.imageQuality == ImageQualityOption.textOnly
             ? topInset + 104.0
             : topInset +
-                (MediaQuery.sizeOf(context).height * 0.32).clamp(192.0, 250.0);
+                (MediaQuery.sizeOf(context).height * 0.36).clamp(210.0, 285.0);
 
     final visibleReactions = drop.reactions;
 
@@ -368,15 +371,13 @@ class _ShortReelPageState extends State<ShortReelPage>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Hero-linked Plus Jakarta Sans Headline
+                          // Hero-linked Plus Jakarta Sans Headline (always full, never truncated)
                           Hero(
                             tag: 'drop-title-${drop.id}',
                             child: Material(
                               color: Colors.transparent,
                               child: Text(
                                 drop.title,
-                                maxLines: _headlineMaxLines,
-                                overflow: TextOverflow.ellipsis,
                                 style: AppFonts.display(
                                   size: _headlineSize,
                                   weight: FontWeight.w700,
@@ -388,39 +389,29 @@ class _ShortReelPageState extends State<ShortReelPage>
                             ),
                           ),
 
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 14),
 
-                          // 3 scannable summary bullet points evenly distributed across available height
+                          // 3 crisp top-aligned bullet points with natural editorial spacing (no awkward gaps or premature truncation)
                           if (drop.cleanBullets.isNotEmpty)
-                            Expanded(
+                            Flexible(
                               child: Column(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceEvenly,
+                                mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children:
                                     drop.cleanBullets.take(3).map((point) {
-                                  final hasExtras = (drop.squadNote != null &&
-                                          drop.squadNote!.trim().isNotEmpty) ||
-                                      drop.tags.isNotEmpty;
-                                  final maxLines =
-                                      widget.preferences.textSize ==
-                                                  TextSizeOption.large &&
-                                              hasExtras
-                                          ? 2
-                                          : 3;
                                   return Flexible(
                                     fit: FlexFit.loose,
                                     child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 3,
+                                      padding: EdgeInsets.only(
+                                        bottom: _bulletBottomGap,
                                       ),
                                       child: Row(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
                                           Container(
-                                            width: 7,
-                                            height: 7,
+                                            width: 6,
+                                            height: 6,
                                             margin: const EdgeInsets.only(
                                               top: 8,
                                               right: 11,
@@ -433,7 +424,7 @@ class _ShortReelPageState extends State<ShortReelPage>
                                           Expanded(
                                             child: Text(
                                               point,
-                                              maxLines: maxLines,
+                                              maxLines: 5,
                                               overflow: TextOverflow.ellipsis,
                                               style: AppFonts.body(
                                                 size: _bodySize,
@@ -546,7 +537,7 @@ class _ShortReelPageState extends State<ShortReelPage>
                   }),
                 ),
                 const SizedBox(height: 8),
-                // Row 2: Squad Chat & Read Full Story
+                // Row 2: Open Comment action & Read Story pill
                 Row(
                   children: [
                     GestureDetector(
@@ -554,33 +545,28 @@ class _ShortReelPageState extends State<ShortReelPage>
                         MotionCurves.tapTick();
                         widget.onOpenChat();
                       },
-                      child: Container(
+                      child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 13,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.surface,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: palette.border),
+                          horizontal: 4,
+                          vertical: 5,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               LucideIcons.messageSquare,
-                              size: 14,
+                              size: 16,
                               color: palette.textSecondary,
                             ),
                             const SizedBox(width: 6),
                             Text(
                               drop.commentCount > 0
                                   ? '${drop.commentCount} ${drop.commentCount == 1 ? 'Comment' : 'Comments'}'
-                                  : 'Comment',
+                                  : 'Add comment',
                               style: AppFonts.label(
-                                size: 11.5,
-                                weight: FontWeight.w700,
-                                color: palette.textPrimary,
+                                size: 12,
+                                weight: FontWeight.w600,
+                                color: palette.textSecondary,
                               ),
                             ),
                           ],

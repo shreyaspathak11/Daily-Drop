@@ -161,27 +161,14 @@ class _ReactionChipButtonState extends State<ReactionChipButton>
                     width: double.infinity,
                     padding: EdgeInsets.symmetric(
                       horizontal: SizeConfig.w(4),
-                      vertical: SizeConfig.h(8),
+                      vertical: SizeConfig.h(6),
                     ),
                     decoration: BoxDecoration(
-                      color: active
-                          ? activeBg
-                          : palette.isLight
-                              ? const Color(0xFFF1F5F9)
-                              : palette.surface,
-                      borderRadius: BorderRadius.circular(SizeConfig.r(16)),
+                      color: active ? activeBg : Colors.transparent,
+                      borderRadius: BorderRadius.circular(SizeConfig.r(14)),
                       border: Border.all(
                         color: active ? accent : Colors.transparent,
                       ),
-                      boxShadow: active && !negative
-                          ? [
-                              BoxShadow(
-                                color: accent.withValues(alpha: 0.22),
-                                blurRadius: 10,
-                                spreadRadius: 0,
-                              ),
-                            ]
-                          : null,
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -196,7 +183,7 @@ class _ReactionChipButtonState extends State<ReactionChipButton>
                               child: Text(
                                 widget.reaction.emoji,
                                 style: TextStyle(
-                                  fontSize: SizeConfig.sp(19),
+                                  fontSize: SizeConfig.sp(21),
                                 ),
                               ),
                             ),
@@ -220,7 +207,7 @@ class _ReactionChipButtonState extends State<ReactionChipButton>
                                   '${widget.reaction.count}',
                                   key: ValueKey<int>(widget.reaction.count),
                                   style: AppFonts.label(
-                                    size: SizeConfig.sp(12),
+                                    size: SizeConfig.sp(12.5),
                                     weight: FontWeight.w800,
                                     color: active ? accent : palette.textPrimary,
                                     letterSpacing: 0,
@@ -237,7 +224,7 @@ class _ReactionChipButtonState extends State<ReactionChipButton>
                           overflow: TextOverflow.ellipsis,
                           style: AppFonts.label(
                             size: SizeConfig.sp(9.8),
-                            weight: FontWeight.w600,
+                            weight: active ? FontWeight.w700 : FontWeight.w500,
                             color: active ? accent : palette.textMuted,
                             letterSpacing: 0,
                           ),

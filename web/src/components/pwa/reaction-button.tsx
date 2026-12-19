@@ -126,12 +126,12 @@ export function ReactionButton({
         aria-label={meta?.tooltip ?? reaction.emoji}
         aria-pressed={reaction.reactedByMe}
         onClick={handleClick}
-        className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 overflow-visible rounded-2xl border py-2 font-semibold tabular-nums transition-all duration-200 active:scale-90 ${
+        className={`relative flex flex-1 flex-col items-center justify-center gap-1 overflow-visible rounded-xl border py-1.5 font-semibold tabular-nums transition-all duration-200 active:scale-90 ${
           reaction.reactedByMe
             ? style.active
             : isLight
-            ? "border-transparent bg-slate-100/75 text-slate-700 hover:bg-slate-100"
-            : "border-transparent bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]"
+            ? "border-transparent bg-transparent text-slate-700 hover:bg-slate-100/80"
+            : "border-transparent bg-transparent text-slate-200 hover:bg-white/[0.06]"
         }`}
       >
         {isBursting && !negative && (
@@ -141,7 +141,7 @@ export function ReactionButton({
             className="pointer-events-none absolute inset-0 overflow-visible"
           >
             <span
-              className={`animate-dd-react-ring absolute inset-0 rounded-2xl border-2 ${style.ring}`}
+              className={`animate-dd-react-ring absolute inset-0 rounded-xl border-2 ${style.ring}`}
             />
             {SPARK_VECTORS.map((spark, index) => (
               <span
@@ -158,7 +158,7 @@ export function ReactionButton({
                 }
               />
             ))}
-            <span className="animate-dd-react-float absolute left-1/2 top-0 text-lg leading-none">
+            <span className="animate-dd-react-float absolute left-1/2 top-0 text-xl leading-none">
               {reaction.emoji}
             </span>
           </span>
@@ -167,7 +167,7 @@ export function ReactionButton({
         <div className="flex items-center justify-center gap-1.5">
           <span
             key={isBursting ? `emoji-${burstId}` : "emoji-idle"}
-            className={`inline-block text-[20px] leading-none ${
+            className={`inline-block text-[22px] leading-none ${
               isBursting ? style.emojiAnim : ""
             }`}
           >
@@ -176,7 +176,7 @@ export function ReactionButton({
           {meta?.showPublicCount && reaction.count > 0 && (
             <span
               key={`count-${reaction.count}`}
-              className="animate-dd-react-count text-[12.5px] font-bold leading-none"
+              className="animate-dd-react-count text-[13px] font-bold leading-none"
             >
               {reaction.count}
             </span>
@@ -184,12 +184,12 @@ export function ReactionButton({
         </div>
 
         <span
-          className={`text-[10px] font-semibold leading-none tracking-tight ${
+          className={`text-[10px] font-medium leading-none tracking-tight ${
             reaction.reactedByMe
-              ? "opacity-95"
+              ? "font-semibold opacity-100"
               : isLight
-              ? "text-slate-500"
-              : "text-slate-400"
+              ? "text-slate-400"
+              : "text-slate-500"
           }`}
         >
           {getCompactLabel(reaction.emoji)}

@@ -170,29 +170,24 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
 
   const headlineSizeClass =
     preferences.textSize === "small"
-      ? "text-[19.5px] leading-[1.28] line-clamp-3"
+      ? "text-[19.5px] leading-[1.28]"
       : preferences.textSize === "large"
-      ? "text-[22.5px] leading-[1.22] line-clamp-2"
-      : "text-[21px] leading-[1.26] line-clamp-3";
+      ? "text-[22px] leading-[1.24]"
+      : "text-[21px] leading-[1.26]";
 
   const bodySizeClass =
     preferences.textSize === "small"
       ? "text-[14.5px] leading-[1.58]"
       : preferences.textSize === "large"
-      ? "text-[16.5px] leading-[1.46]"
-      : "text-[15.5px] leading-[1.54]";
+      ? "text-[16.5px] leading-[1.48]"
+      : "text-[15.5px] leading-[1.55]";
 
-  const bulletGapClass =
+  const bulletSpacingClass =
     preferences.textSize === "large"
-      ? "mt-2.5 gap-1.5"
+      ? "mt-3 space-y-2.5"
       : preferences.textSize === "small"
-      ? "mt-3.5 gap-3"
-      : "mt-3 gap-2.5";
-
-  const bulletClampClass =
-    preferences.textSize === "large" && drop.squad_note
-      ? "line-clamp-2"
-      : "line-clamp-3";
+      ? "mt-4 space-y-3.5"
+      : "mt-3.5 space-y-3";
 
   const summaryBullets = cleanSummaryBullets(drop.summary_bullets);
   const relativeTime = formatRelativeTime(drop.published_at ?? drop.created_at);
@@ -251,7 +246,7 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
           className={`relative w-full shrink-0 overflow-hidden ${
             preferences.imageQuality === "text-only"
               ? "h-32"
-              : "h-[40%] min-h-[205px] max-h-[305px]"
+              : "h-[43%] min-h-[215px] max-h-[330px]"
           } bg-slate-950`}
         >
           {showImage && resolvedImageUrl ? (
@@ -389,7 +384,7 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
           </div>
         </div>
 
-        {/* 2. BALANCED 3-POINT EDITORIAL BODY & INSTAGRAM-STYLE FOOTER (zero nested vertical scroll) */}
+        {/* 2. NATURAL 3-POINT EDITORIAL BODY & SLEEK INSTAGRAM FOOTER */}
         <div className="flex min-h-0 flex-1 flex-col justify-between px-4 pb-3 pt-4">
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden pr-0.5">
             <h2
@@ -401,19 +396,17 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
             </h2>
 
             {summaryBullets.length > 0 && (
-              <ul
-                className={`flex min-h-0 flex-1 flex-col justify-evenly ${bulletGapClass}`}
-              >
+              <ul className={`${bulletSpacingClass}`}>
                 {summaryBullets.map((point, idx) => (
                   <li key={idx} className="flex items-start gap-2.5">
                     <span
                       aria-hidden
-                      className={`mt-[0.54em] h-2 w-2 shrink-0 rounded-full ${
+                      className={`mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full ${
                         isLight ? "bg-indigo-500" : "bg-sky-400"
                       }`}
                     />
                     <span
-                      className={`${bulletClampClass} font-normal ${bodySizeClass} ${
+                      className={`font-normal ${bodySizeClass} ${
                         isLight ? "text-slate-600" : "text-slate-300"
                       }`}
                     >
@@ -426,7 +419,7 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
 
             {drop.squad_note && (
               <p
-                className={`mt-2 shrink-0 line-clamp-2 rounded-xl border-l-2 border-indigo-400 px-3 py-1.5 text-[12.5px] italic leading-snug ${
+                className={`mt-3 shrink-0 line-clamp-2 rounded-xl border-l-2 border-indigo-400 px-3 py-1.5 text-[12.5px] italic leading-snug ${
                   isLight
                     ? "bg-indigo-50/70 text-indigo-950"
                     : "bg-indigo-500/10 text-indigo-100"
@@ -437,14 +430,14 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
             )}
           </div>
 
-          {/* Instagram-Style 2-Row Action Footer: Roomy Full-Width Emoji Reactions + Utility Row */}
+          {/* Instagram-Style Open 2-Row Footer (Borderless Emoji Row + Clean Comment / Read Story) */}
           <div
-            className={`mt-2.5 flex shrink-0 flex-col gap-2.5 border-t pt-2.5 ${
+            className={`mt-2 flex shrink-0 flex-col gap-2 border-t pt-2 ${
               isLight ? "border-slate-100" : "border-white/[0.06]"
             }`}
           >
-            {/* Row 1: Spacious 4-column emoji reaction rail */}
-            <div className="flex w-full items-center gap-2">
+            {/* Row 1: Open borderless Instagram-style 4-emoji bar */}
+            <div className="flex w-full items-center gap-1">
               {visibleReactions.map((reaction) => (
                 <ReactionButton
                   key={reaction.emoji}
@@ -456,24 +449,24 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
               ))}
             </div>
 
-            {/* Row 2: Squad Chat & Read Full Story */}
-            <div className="flex items-center justify-between gap-2">
+            {/* Row 2: Open Comment action & Read Story pill */}
+            <div className="flex items-center justify-between gap-2 px-1">
               <Link
                 href={`/drop/${drop.id}`}
                 aria-label="Open Squad Chat"
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold tabular-nums transition ${
+                className={`inline-flex items-center gap-1.5 rounded-lg py-1 text-xs font-semibold tabular-nums transition ${
                   isLight
-                    ? "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:text-indigo-700"
-                    : "border-white/10 bg-white/[0.04] text-slate-200 hover:border-cyan-400/40"
+                    ? "text-slate-600 hover:text-indigo-700"
+                    : "text-slate-300 hover:text-cyan-300"
                 }`}
               >
-                <MessageSquare className="h-3.5 w-3.5 opacity-80" />
+                <MessageSquare className="h-4 w-4 stroke-[2]" />
                 <span>
                   {drop.comment_count > 0
                     ? `${drop.comment_count} ${
                         drop.comment_count === 1 ? "Comment" : "Comments"
                       }`
-                    : "Comment"}
+                    : "Add comment"}
                 </span>
               </Link>
 
