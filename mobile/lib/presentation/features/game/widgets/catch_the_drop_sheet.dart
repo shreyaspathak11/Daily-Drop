@@ -26,27 +26,43 @@ Future<void> showCatchTheDropSheet(
   BuildContext context, {
   ValueChanged<String>? onJumpToDrop,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    enableDrag: false, // Prevents bottom-sheet drag from conflicting with Drag-Down-to-Catch!
-    backgroundColor: Colors.transparent,
-    builder: (_) => _CatchTheDropSheet(onJumpToDrop: onJumpToDrop),
+  return Navigator.of(context, rootNavigator: true).push<void>(
+    PageRouteBuilder<void>(
+      opaque: true,
+      transitionDuration: const Duration(milliseconds: 260),
+      reverseTransitionDuration: const Duration(milliseconds: 200),
+      pageBuilder: (_, __, ___) => _CatchTheDropScreen(
+        onJumpToDrop: onJumpToDrop,
+      ),
+      transitionsBuilder: (_, animation, __, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    ),
   );
 }
 
 enum _GamePhase { intro, playing, feedback, summary }
 
-class _CatchTheDropSheet extends ConsumerStatefulWidget {
-  const _CatchTheDropSheet({this.onJumpToDrop});
+class _CatchTheDropScreen extends ConsumerStatefulWidget {
+  const _CatchTheDropScreen({this.onJumpToDrop});
 
   final ValueChanged<String>? onJumpToDrop;
 
   @override
-  ConsumerState<_CatchTheDropSheet> createState() => _CatchTheDropSheetState();
+  ConsumerState<_CatchTheDropScreen> createState() => _CatchTheDropScreenState();
 }
 
-class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet> {
+class _CatchTheDropScreenState extends ConsumerState<_CatchTheDropScreen> {
   late final CatchTheDropFlameGame _flameGame;
 
   _GamePhase _phase = _GamePhase.intro;
@@ -144,8 +160,10 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet> {
     final correctSoFar = _results.where((ok) => ok).length;
     _flameGame.setFillRatio(0.20 + (correctSoFar / total) * 0.68);
     _flameGame.setPaused(!tutorialSeen);
-    _flameGame.spawnDrop();
+    _flameGame.spawnDrop(durationSeconds: _durationForRound(_roundIdx));
   }
+
+  double _durationForRound(int index) => (6.0 - index * 0.24).clamp(4.7, 6.0);
 
   void _dismissTutorial() {
     MotionCurves.tapTick();
@@ -245,7 +263,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet> {
         _phase = _GamePhase.playing;
       });
       _flameGame.setPaused(false);
-      _flameGame.spawnDrop();
+      _flameGame.spawnDrop(durationSeconds: _durationForRound(nextIdx));
     }
   }
 
@@ -274,14 +292,15 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet> {
     final currentRound =
         (_roundIdx >= 0 && _roundIdx < rounds.length) ? rounds[_roundIdx] : null;
     final screenH = MediaQuery.sizeOf(context).height;
+    final topPad = MediaQuery.paddingOf(context).top;
 
-    return SafeArea(
-      child: Container(
-        margin: EdgeInsets.all(SizeConfig.r(10)),
-        height: screenH * 0.88,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
+    return Scaffold(
+      backgroundColor: const Color(0xFF050C1B),
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
@@ -290,17 +309,6 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet> {
               Color(0xFF050C1B),
             ],
           ),
-          borderRadius: BorderRadius.circular(SizeConfig.r(30)),
-          border: Border.all(
-            color: const Color(0xFF38BDF8).withValues(alpha: 0.28),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0EA5E9).withValues(alpha: 0.24),
-              blurRadius: 32,
-              offset: const Offset(0, 12),
-            ),
-          ],
         ),
         child: Stack(
           children: [
@@ -311,11 +319,11 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet> {
               right: 0,
               child: IgnorePointer(
                 child: Container(
-                  height: SizeConfig.h(200),
+                  height: SizeConfig.h(220),
                   decoration: BoxDecoration(
                     gradient: RadialGradient(
                       colors: [
-                        const Color(0xFF0EA5E9).withValues(alpha: 0.22),
+                        const Color(0xFF0EA5E9).withValues(alpha: 0.24),
                         Colors.transparent,
                       ],
                     ),
@@ -324,7 +332,7 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet> {
               ),
             ),
 
-            // 1. PERSISTENT 60FPS FLAME ENGINE CANVAS (Fixed Crystal Glass + Falling Drop + Blade Trail)
+            // 1. PERSISTENT FULL-SCREEN 60FPS FLAME ENGINE CANVAS (Fixed Crystal Glass + Falling Drop + Hydro Ripple)
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -345,8 +353,8 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet> {
                 valueListenable: _flameGame.dropPositionNotifier,
                 builder: (context, pos, _) {
                   if (pos == null) return const SizedBox.shrink();
-                  final pillTop = (pos.dy - SizeConfig.h(118))
-                      .clamp(SizeConfig.h(70), screenH * 0.56);
+                  final pillTop = (pos.dy - SizeConfig.h(120))
+                      .clamp(topPad + SizeConfig.h(68), screenH * 0.58);
                   return Positioned(
                     top: pillTop,
                     left: SizeConfig.w(18),
@@ -430,85 +438,89 @@ class _CatchTheDropSheetState extends ConsumerState<_CatchTheDropSheet> {
                 ),
               ),
 
-            // 4. TOP HUD BAR + OVERLAYS (Loading / Intro / Victory)
-            Column(
-              children: [
-                GameHudBar(
-                  streak: gameState.stats.streak,
-                  totalRounds: totalRounds,
-                  results: _results,
-                  activeRoundIdx: _roundIdx,
-                  isPlaying: _phase == _GamePhase.playing,
-                  rankName: gameState.rankInfo.current.name,
-                  onClose: () => Navigator.of(context).pop(),
-                ),
-                Expanded(
-                  child: gameState.isLoading && rounds.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              GlossyTeardropIcon(
-                                size: SizeConfig.r(38),
-                                state: TeardropVisualState.active,
-                              ),
-                              SizeConfig.verticalSpacer(1.8),
-                              Text(
-                                'Distilling today\'s news droplets...',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: SizeConfig.sp(13),
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFFBAE6FD),
+            // 4. TOP HUD BAR + OVERLAYS (SafeArea protects notch & gesture bar while canvas stays edge-to-edge)
+            SafeArea(
+              child: Column(
+                children: [
+                  GameHudBar(
+                    streak: gameState.stats.streak,
+                    totalRounds: totalRounds,
+                    results: _results,
+                    activeRoundIdx: _roundIdx,
+                    isPlaying: _phase == _GamePhase.playing,
+                    rankName: gameState.rankInfo.current.name,
+                    onClose: () => Navigator.of(context).pop(),
+                  ),
+                  Expanded(
+                    child: gameState.isLoading && rounds.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                GlossyTeardropIcon(
+                                  size: SizeConfig.r(38),
+                                  state: TeardropVisualState.active,
                                 ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : rounds.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(SizeConfig.r(24)),
-                                child: Text(
-                                  'Today\'s droplets aren\'t ready yet. Check back once stories publish!',
-                                  textAlign: TextAlign.center,
+                                SizeConfig.verticalSpacer(1.8),
+                                Text(
+                                  'Distilling today\'s news droplets...',
                                   style: GoogleFonts.plusJakartaSans(
-                                    fontSize: SizeConfig.sp(13.5),
-                                    color: Colors.white.withValues(alpha: 0.8),
+                                    fontSize: SizeConfig.sp(13),
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFFBAE6FD),
                                   ),
                                 ),
-                              ),
-                            )
-                          : switch (_phase) {
-                              _GamePhase.intro => GameIntroOverlay(
-                                  gameState: gameState,
-                                  onPlay: () => _startOrResumeRun(),
-                                  onRestart: () =>
-                                      _startOrResumeRun(forceFresh: true),
-                                  onOpenTutorial: () {
-                                    _flameGame.setPaused(true);
-                                    setState(() => _showTutorial = true);
-                                  },
+                              ],
+                            ),
+                          )
+                        : rounds.isEmpty
+                            ? Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(SizeConfig.r(24)),
+                                  child: Text(
+                                    'Today\'s droplets aren\'t ready yet. Check back once stories publish!',
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: SizeConfig.sp(13.5),
+                                      color: Colors.white.withValues(alpha: 0.8),
+                                    ),
+                                  ),
                                 ),
-                              _GamePhase.playing || _GamePhase.feedback =>
-                                const SizedBox.shrink(),
-                              _GamePhase.summary => GameVictoryOverlay(
-                                  gameState: gameState,
-                                  results: _results,
-                                  isPracticeReplay: _isPracticeReplay,
-                                  onShareScore: _shareScorecard,
-                                  onReplay: () =>
-                                      _startOrResumeRun(forceFresh: true),
-                                  onReadDrop: widget.onJumpToDrop,
-                                ),
-                            },
-                ),
-              ],
+                              )
+                            : switch (_phase) {
+                                _GamePhase.intro => GameIntroOverlay(
+                                    gameState: gameState,
+                                    onPlay: () => _startOrResumeRun(),
+                                    onRestart: () =>
+                                        _startOrResumeRun(forceFresh: true),
+                                    onOpenTutorial: () {
+                                      _flameGame.setPaused(true);
+                                      setState(() => _showTutorial = true);
+                                    },
+                                  ),
+                                _GamePhase.playing || _GamePhase.feedback =>
+                                  const SizedBox.shrink(),
+                                _GamePhase.summary => GameVictoryOverlay(
+                                    gameState: gameState,
+                                    results: _results,
+                                    isPracticeReplay: _isPracticeReplay,
+                                    onShareScore: _shareScorecard,
+                                    onReplay: () =>
+                                        _startOrResumeRun(forceFresh: true),
+                                    onReadDrop: widget.onJumpToDrop,
+                                  ),
+                              },
+                  ),
+                ],
+              ),
             ),
 
             // 5. INTERACTIVE GESTURE TUTORIAL OVERLAY
             if (_showTutorial)
               Positioned.fill(
-                child: GameTutorialOverlay(onDismiss: _dismissTutorial),
+                child: SafeArea(
+                  child: GameTutorialOverlay(onDismiss: _dismissTutorial),
+                ),
               ),
           ],
         ),

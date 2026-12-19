@@ -10,10 +10,10 @@ import {
   Flame,
   HelpCircle,
   Loader2,
-  Scissors,
   Share2,
   Timer,
   Trophy,
+  Waves,
   X,
 } from "lucide-react";
 
@@ -48,6 +48,10 @@ const LOCAL_HISTORY_KEY = "dd_catch_drop_history_v2";
 const LOCAL_PROGRESS_KEY = "dd_catch_drop_progress_v2";
 const TUTORIAL_SEEN_KEY = "dd_game_tutorial_seen_v1";
 const FEEDBACK_AUTO_ADVANCE_MS = 900;
+
+function durationForRound(index: number): number {
+  return Math.max(4.7, Math.min(6.0, 6.0 - index * 0.24));
+}
 
 interface LocalScoreEntry {
   editionDate: string;
@@ -361,7 +365,7 @@ export function CatchTheDropModal({
           setFeedbackBanner(null);
           setPhase("playing");
           engineRef.current?.setPaused(false);
-          engineRef.current?.spawnDrop();
+          engineRef.current?.spawnDrop(durationForRound(nextIdx));
         }
       }, FEEDBACK_AUTO_ADVANCE_MS);
     },
@@ -494,7 +498,7 @@ export function CatchTheDropModal({
     const correctSoFar = nextResults.filter(Boolean).length;
     engineRef.current?.setFillRatio(0.2 + (correctSoFar / total) * 0.68);
     engineRef.current?.setPaused(!tutorialAlreadySeen);
-    engineRef.current?.spawnDrop();
+    engineRef.current?.spawnDrop(durationForRound(nextIdx));
   };
 
   const dismissTutorial = () => {
@@ -617,26 +621,29 @@ export function CatchTheDropModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-2 backdrop-blur-md"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex h-dvh w-screen flex-col overflow-hidden bg-gradient-to-b from-[#061021] via-[#0A172E] to-[#050C1B] text-white"
       role="dialog"
       aria-modal="true"
-      aria-label="Catch the Drop Daily Game"
+      aria-label="Daily Drop — Catch the Drop Fullscreen Game"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="relative flex h-[min(92dvh,740px)] w-full max-w-[420px] flex-col overflow-hidden rounded-[32px] border border-white/15 bg-gradient-to-b from-[#061021] via-[#0A172E] to-[#050C1B] text-white shadow-[0_24px_80px_rgba(0,0,0,0.75)]"
-      >
-        {/* 1. PERSISTENT 60FPS CANVAS PHYSICS LAYER (Fixed Bottom Crystal Glass + Falling Drop + Fruit-Ninja Blade) */}
-        <canvas
-          ref={canvasRef}
-          onPointerDown={handleCanvasPointerDown}
-          onPointerMove={handleCanvasPointerMove}
-          onPointerUp={handleCanvasPointerUp}
-          onPointerCancel={handleCanvasPointerUp}
-          className="absolute inset-0 z-10 h-full w-full touch-none select-none"
-        />
+      {/* 1. FULL-SCREEN PERSISTENT 60FPS CANVAS PHYSICS LAYER (Fixed Bottom Crystal Glass + Falling Drop + Hydro Ripple) */}
+      <canvas
+        ref={canvasRef}
+        onPointerDown={handleCanvasPointerDown}
+        onPointerMove={handleCanvasPointerMove}
+        onPointerUp={handleCanvasPointerUp}
+        onPointerCancel={handleCanvasPointerUp}
+        className="absolute inset-0 z-10 h-full w-full touch-none select-none"
+      />
 
+      {/* Centered responsive play column — pointer-events-none so swipes hit the full-screen canvas! */}
+      <div
+        className="pointer-events-none relative z-20 mx-auto flex h-full w-full max-w-[460px] flex-col"
+        style={{
+          paddingTop: "env(safe-area-inset-top, 0px)",
+          paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        }}
+      >
         {/* 2. FLOATING HEADLINE PILL SYNCED TO FALLING DROPLET (Zero bottom buttons during play!) */}
         {phase === "playing" && currentRound && (
           <div
@@ -644,7 +651,7 @@ export function CatchTheDropModal({
             className="pointer-events-none absolute inset-x-4 top-0 z-20 will-change-transform"
             style={{ transform: "translate3d(0, 74px, 0)" }}
           >
-            <div className="mx-auto max-w-[340px] rounded-2xl border border-sky-400/35 bg-[#0F1F3D]/80 px-4 py-2.5 text-center shadow-[0_10px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl">
+            <div className="mx-auto max-w-[350px] rounded-2xl border border-sky-400/35 bg-[#0F1F3D]/80 px-4 py-2.5 text-center shadow-[0_10px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl">
               <p className="text-[9.5px] font-extrabold uppercase tracking-wider text-sky-300">
                 Drop {roundIdx + 1} / {rounds.length} · {currentRound.source_tag}
               </p>
@@ -673,7 +680,7 @@ export function CatchTheDropModal({
         )}
 
         {/* 4. VIDEO-MATCHED FROSTED GLASS TOP HUD BAR */}
-        <div className="relative z-30 flex items-center justify-between gap-2 px-3.5 pt-3.5">
+        <div className="pointer-events-auto relative z-30 flex items-center justify-between gap-2 px-3.5 pt-3.5">
           <div className="flex flex-1 items-center justify-between gap-2 rounded-2xl border border-white/15 bg-white/[0.08] px-3 py-2 backdrop-blur-xl">
             <div className="flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5">
               <Flame className="h-3.5 w-3.5 fill-amber-400 text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.7)]" />
@@ -729,7 +736,7 @@ export function CatchTheDropModal({
             </p>
           </div>
         ) : phase === "intro" ? (
-          <div className="relative z-20 flex flex-1 flex-col gap-3 overflow-y-auto px-4 pb-36 pt-3 no-scrollbar">
+          <div className="pointer-events-auto relative z-20 flex flex-1 flex-col gap-3 overflow-y-auto px-4 pb-36 pt-3 no-scrollbar">
             <div className="flex items-center justify-center gap-1.5">
               <button
                 type="button"
@@ -778,10 +785,10 @@ export function CatchTheDropModal({
                     Catch the Drop
                   </h2>
                   <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                    <strong>Drag Down ↓</strong> into the glass for{" "}
+                    <strong>Pull Down ↓</strong> into the glass for{" "}
                     <span className="text-emerald-300">Real News</span> ·{" "}
-                    <strong>Fruit-Ninja Slice ↔</strong> to burst{" "}
-                    <span className="text-rose-300">Fake Myths</span>
+                    <strong>Swipe Across ↔</strong> to pop{" "}
+                    <span className="text-sky-300">Fake Drops</span>
                   </p>
                   <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[10.5px] font-semibold">
                     <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-emerald-200">
@@ -844,7 +851,7 @@ export function CatchTheDropModal({
             )}
           </div>
         ) : phase === "summary" ? (
-          <div className="relative z-20 flex flex-1 flex-col gap-3 overflow-y-auto px-4 pb-36 pt-2 no-scrollbar">
+          <div className="pointer-events-auto relative z-20 flex flex-1 flex-col gap-3 overflow-y-auto px-4 pb-36 pt-2 no-scrollbar">
             <div className="text-center">
               <h2 className="text-2xl font-extrabold tracking-tight text-white">
                 {correctSoFar === (rounds.length || results.length)
@@ -1043,12 +1050,12 @@ export function CatchTheDropModal({
           </div>
         ) : null}
 
-        {/* 6. INTERACTIVE FRUIT-NINJA + DRAG-TO-GLASS TUTORIAL OVERLAY */}
+        {/* 6. DAILY DROP INTERACTIVE GESTURE TUTORIAL OVERLAY */}
         {showTutorial && (
-          <div className="absolute inset-0 z-40 flex flex-col justify-between bg-[#050C1B]/95 p-5 backdrop-blur-xl">
+          <div className="pointer-events-auto absolute inset-0 z-40 flex flex-col justify-between bg-[#050C1B]/95 p-5 backdrop-blur-xl">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-sky-300">
-                How to Play
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">
+                Daily Drop · Catch the Drop
               </span>
               <button
                 type="button"
@@ -1062,7 +1069,7 @@ export function CatchTheDropModal({
 
             <div className="space-y-3">
               <h3 className="text-center text-xl font-black text-white">
-                Slice Myths. Drag Real Drops In.
+                Pull Real Drops In. Pop Fake Drops Away.
               </h3>
 
               <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-3.5">
@@ -1072,28 +1079,28 @@ export function CatchTheDropModal({
                   </span>
                   <div>
                     <p className="text-xs font-extrabold text-emerald-200">
-                      Drag Down into Glass → Catch
+                      Pull Down into Glass → Catch
                     </p>
                     <p className="mt-0.5 text-[11.5px] leading-relaxed text-slate-300">
-                      Real news? Grab the falling droplet and drag it down into
-                      the fixed crystal glass!
+                      Real news? Pull the falling droplet straight down into the
+                      fixed crystal glass!
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-rose-400/35 bg-rose-500/10 p-3.5">
+              <div className="rounded-2xl border border-sky-400/35 bg-sky-500/10 p-3.5">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-400/20 text-rose-300">
-                    <Scissors className="h-5 w-5 stroke-[2.5]" />
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-400/20 text-sky-300">
+                    <Waves className="h-5 w-5 stroke-[2.4]" />
                   </span>
                   <div>
-                    <p className="text-xs font-extrabold text-rose-200">
-                      Fruit-Ninja Slice ↔ Burst
+                    <p className="text-xs font-extrabold text-sky-200">
+                      Swipe Across Drop → Pop &amp; Burst
                     </p>
                     <p className="mt-0.5 text-[11.5px] leading-relaxed text-slate-300">
-                      Fake myth? Slash right across the falling drop sideways to
-                      slice &amp; burst it in mid-air!
+                      Fake myth? Swipe cleanly across the falling drop to pop it
+                      into a sparkling water-mist ripple!
                     </p>
                   </div>
                 </div>
@@ -1106,11 +1113,11 @@ export function CatchTheDropModal({
                   </span>
                   <div>
                     <p className="text-xs font-extrabold text-amber-200">
-                      Act Before It Reaches Glass
+                      Beat the Drop Speed
                     </p>
                     <p className="mt-0.5 text-[11.5px] leading-relaxed text-slate-300">
-                      Drops fall automatically — if it reaches the glass
-                      untouched, you miss it!
+                      Each drop falls faster than the last — if it hits the
+                      glass untouched, you miss it!
                     </p>
                   </div>
                 </div>

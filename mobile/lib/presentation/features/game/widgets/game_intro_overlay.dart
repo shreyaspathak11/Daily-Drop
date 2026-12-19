@@ -92,7 +92,7 @@ class _GameIntroOverlayState extends State<GameIntroOverlay> {
                           child: Column(
                             children: [
                               Text(
-                                'Drag real drops down into the glass.\nSlice fake myths Fruit-Ninja style!',
+                                'Pull real news drops down into the glass.\nSwipe across fake drops to pop & burst them!',
                                 textAlign: TextAlign.center,
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: SizeConfig.sp(12.6),

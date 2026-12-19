@@ -5,10 +5,10 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:daily_drop/core/theme/app_theme.dart';
 import 'package:daily_drop/core/utils/size_config.dart';
 
-/// Interactive first-time gesture tutorial explaining:
-/// 1) Drag the falling drop down into the crystal glass to CATCH Real News.
-/// 2) Slice across the drop (Fruit Ninja style) to BURST Fake Myths.
-/// 3) Don't let the drop reach the glass untouched — that counts as a miss!
+/// Daily Drop's Catch the Drop interactive first-time tutorial:
+/// 1) Pull real news drops down into the Crystal Glass to CATCH.
+/// 2) Swipe across fake drops sideways to POP & BURST them into water mist.
+/// 3) Act before the falling drop hits the glass untouched!
 class GameTutorialOverlay extends StatelessWidget {
   const GameTutorialOverlay({
     super.key,
@@ -28,9 +28,9 @@ class GameTutorialOverlay extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'HOW TO PLAY',
+                'DAILY DROP · CATCH THE DROP',
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: SizeConfig.sp(11.5),
+                  fontSize: SizeConfig.sp(11),
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.0,
                   color: const Color(0xFF7DD3FC),
@@ -56,7 +56,7 @@ class GameTutorialOverlay extends StatelessWidget {
           ),
           const Spacer(),
           Text(
-            'Slice Myths.\nDrag Real Drops In.',
+            'Pull Real Drops In.\nPop Fake Drops Away.',
             textAlign: TextAlign.center,
             style: AppFonts.display(
               size: SizeConfig.sp(24),
@@ -65,28 +65,28 @@ class GameTutorialOverlay extends StatelessWidget {
             ),
           ),
           SizeConfig.verticalSpacer(2.2),
-          _GestureStepCard(
-            accent: const Color(0xFF34D399),
+          const _GestureStepCard(
+            accent: Color(0xFF34D399),
             icon: Icons.south_rounded,
-            title: 'Drag Down into Glass → Catch',
+            title: 'Pull Down into Glass → Catch',
             description:
-                'Real headline? Grab the falling drop and pull it straight down into the crystal glass before it hits!',
+                'Real news? Pull the falling drop straight down into the crystal glass before it reaches the rim!',
           ),
           SizeConfig.verticalSpacer(1.3),
-          _GestureStepCard(
-            accent: const Color(0xFFF472B6),
-            icon: Icons.content_cut_rounded,
-            title: 'Fruit-Ninja Slice ↔ Burst',
+          const _GestureStepCard(
+            accent: Color(0xFF38BDF8),
+            icon: Icons.waves_rounded,
+            title: 'Swipe Across Drop → Pop & Burst',
             description:
-                'Fake myth? Slash right across the falling droplet sideways to slice & burst it in mid-air!',
+                'Fake myth? Swipe cleanly across the falling droplet to pop it into a sparkling water-mist ripple!',
           ),
           SizeConfig.verticalSpacer(1.3),
-          _GestureStepCard(
-            accent: const Color(0xFFFB923C),
+          const _GestureStepCard(
+            accent: Color(0xFFFB923C),
             icon: Icons.timer_outlined,
-            title: 'Act Before It Reaches Glass',
+            title: 'Beat the Drop Speed',
             description:
-                'Drops fall automatically — if a drop hits the glass untouched, you miss it!',
+                'Each drop falls faster than the last — if it hits the glass untouched, you miss it!',
           ),
           SizeConfig.verticalSpacer(1.4),
           Text(

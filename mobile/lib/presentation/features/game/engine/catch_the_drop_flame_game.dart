@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 
 enum DropActionOutcome { caught, burst, missed }
 
-class _BladePoint {
-  _BladePoint(this.pos, this.age);
+class _RippleTrailPoint {
+  _RippleTrailPoint(this.pos, this.age);
 
   final Offset pos;
   double age;
@@ -22,8 +22,8 @@ class _BubbleSeed {
   final double speed;
 }
 
-class _Particle {
-  _Particle({
+class _HydroParticle {
+  _HydroParticle({
     required this.x,
     required this.y,
     required this.vx,
@@ -46,35 +46,30 @@ class _Particle {
   double gravity;
 }
 
-class _DropHalf {
-  _DropHalf({
+class _ShockwaveRing {
+  _ShockwaveRing({
     required this.x,
     required this.y,
-    required this.vx,
-    required this.vy,
-    required this.angle,
-    required this.vAngle,
-    required this.isLeft,
-  });
+    required this.maxRadius,
+    required this.color,
+    required this.maxLife,
+  }) : life = maxLife;
 
-  double x;
-  double y;
-  double vx;
-  double vy;
-  double angle;
-  double vAngle;
-  double life = 0.72;
-  final bool isLeft;
+  final double x;
+  final double y;
+  final double maxRadius;
+  final Color color;
+  final double maxLife;
+  double life;
 }
 
-/// Real-time 60fps Flutter Flame physics engine for Catch the Drop:
-/// - Fixed crystal tumbler glass locked permanently at the bottom center.
-/// - Automatic gravity-falling 3D water droplet with live ValueNotifier position
-///   so the frosted headline pill glides smoothly above it.
-/// - Fruit-Ninja glowing neon blade trail with segment-circle slice collision
-///   that physically splits the droplet into two flying halves + sparkle burst.
-/// - Tactile drag-down-to-glass catch physics with liquid crown splash particles.
-/// - If the falling droplet reaches the glass rim untouched -> MISSED.
+/// Daily Drop's signature 60fps Flutter Flame arcade physics engine:
+/// - Permanently fixed Crystal Drop Vessel anchored at bottom center.
+/// - Progressive-speed gravity-falling glossy 3D news droplet with hydro wake.
+/// - Aqua-Mist swipe arc with segment-circle hit detection that pops fake drops
+///   into concentric hydro-shockwave rings + radial water-mist droplets.
+/// - Emerald hydro-stream pull-down catch into the fixed crystal glass + crown splash.
+/// - Subtle camera impact shake & danger-zone rim pulse for authentic arcade feel.
 class CatchTheDropFlameGame extends FlameGame {
   CatchTheDropFlameGame({
     required this.onRoundResolved,
@@ -82,65 +77,64 @@ class CatchTheDropFlameGame extends FlameGame {
 
   final void Function(DropActionOutcome outcome) onRoundResolved;
 
-  /// Exposed position of the active droplet so the Flutter headline pill can
-  /// float right above it with crisp typography and zero layout jank.
+  /// Exposed position of the active droplet so the frosted headline pill glides smoothly above it.
   final ValueNotifier<Offset?> dropPositionNotifier = ValueNotifier<Offset?>(null);
 
-  /// Live gesture intent ('none', 'catch', 'burst') for subtle visual feedback.
-  final ValueNotifier<String> intentNotifier = ValueNotifier<String>('none');
-
-  // Ambient & glass animation state
+  // Ambient, vessel & camera impact state
   double _time = 0;
   double _targetFill = 0.28;
   double _currentFill = 0.28;
   double _waveImpulse = 0;
   double _glassCatchGlow = 0;
   double _glassMissFlash = 0;
+  double _shakeIntensity = 0;
 
-  // Active drop physics
+  // Active drop physics (base velocity + subtle gravity acceleration)
   bool _isPlaying = false;
   bool _isPaused = false;
   bool _pendingSpawn = false;
-  double _pendingSpawnDuration = 8.5;
+  double _pendingSpawnDuration = 5.6;
   double _dropX = 0;
   double _dropY = 0;
-  double _fallSpeed = 48;
-  final double _dropRadius = 32;
+  double _dropVy = 72;
+  double _dropGravity = 16;
+  final double _dropRadius = 33;
 
-  // Pointer / gesture state
+  // Pointer & Daily Drop hydro-ripple swipe state
   bool _pointerDown = false;
-  bool _isDraggingToCatch = false;
+  bool _isPullingToGlass = false;
   Offset _pointerStart = Offset.zero;
   Offset _lastPointer = Offset.zero;
-  final List<_BladePoint> _bladeTrail = [];
+  final List<_RippleTrailPoint> _rippleTrail = [];
 
-  // Particle & slice half pools
-  final List<_Particle> _particles = [];
-  final List<_DropHalf> _dropHalves = [];
+  // Particle & expanding hydro-shockwave pools
+  final List<_HydroParticle> _particles = [];
+  final List<_ShockwaveRing> _rings = [];
   final math.Random _rng = math.Random();
 
   static final List<_BubbleSeed> _bubbles = [
-    _BubbleSeed(0.08, 3.0, 0.05, 0.11),
-    _BubbleSeed(0.18, 4.4, 0.38, 0.09),
-    _BubbleSeed(0.28, 2.2, 0.72, 0.13),
-    _BubbleSeed(0.41, 3.6, 0.19, 0.10),
-    _BubbleSeed(0.55, 2.5, 0.61, 0.12),
-    _BubbleSeed(0.68, 4.8, 0.84, 0.08),
-    _BubbleSeed(0.79, 3.1, 0.27, 0.11),
-    _BubbleSeed(0.89, 2.4, 0.51, 0.13),
-    _BubbleSeed(0.14, 2.0, 0.91, 0.10),
-    _BubbleSeed(0.62, 2.8, 0.12, 0.12),
-    _BubbleSeed(0.84, 4.0, 0.66, 0.09),
-    _BubbleSeed(0.34, 3.2, 0.44, 0.10),
+    _BubbleSeed(0.06, 3.0, 0.05, 0.12),
+    _BubbleSeed(0.16, 4.4, 0.38, 0.09),
+    _BubbleSeed(0.26, 2.2, 0.72, 0.14),
+    _BubbleSeed(0.39, 3.8, 0.19, 0.10),
+    _BubbleSeed(0.53, 2.6, 0.61, 0.13),
+    _BubbleSeed(0.66, 4.8, 0.84, 0.08),
+    _BubbleSeed(0.77, 3.2, 0.27, 0.11),
+    _BubbleSeed(0.88, 2.4, 0.51, 0.14),
+    _BubbleSeed(0.12, 2.0, 0.91, 0.10),
+    _BubbleSeed(0.60, 2.9, 0.12, 0.12),
+    _BubbleSeed(0.83, 4.1, 0.66, 0.09),
+    _BubbleSeed(0.32, 3.3, 0.44, 0.11),
+    _BubbleSeed(0.93, 2.8, 0.21, 0.12),
   ];
 
-  // Fixed crystal glass geometry anchored permanently at the bottom center
-  double get _glassWidth => (size.x * 0.48).clamp(152.0, 196.0);
-  double get _glassHeight => (size.y * 0.21).clamp(102.0, 130.0);
-  double get _glassBottomY => size.y - 18.0;
+  // Fixed crystal glass geometry anchored permanently at bottom center
+  double get _glassWidth => (size.x * 0.48).clamp(160.0, 210.0);
+  double get _glassHeight => (size.y * 0.19).clamp(108.0, 138.0);
+  double get _glassBottomY => size.y - 28.0;
   double get _glassTopY => _glassBottomY - _glassHeight;
   double get _glassCenterX => size.x * 0.5;
-  double get _spawnY => (size.y * 0.24).clamp(124.0, 168.0);
+  double get _spawnY => (size.y * 0.23).clamp(138.0, 185.0);
 
   @override
   Color backgroundColor() => const Color(0x00000000);
@@ -162,8 +156,8 @@ class CatchTheDropFlameGame extends FlameGame {
     }
   }
 
-  /// Spawns a fresh falling droplet at the top center for a new round.
-  void spawnDrop({double durationSeconds = 8.5}) {
+  /// Spawns a fresh falling droplet with brisk, authentic arcade gravity momentum.
+  void spawnDrop({double durationSeconds = 5.6}) {
     if (size.x <= 0 || size.y <= 0) {
       _pendingSpawn = true;
       _pendingSpawnDuration = durationSeconds;
@@ -172,39 +166,39 @@ class CatchTheDropFlameGame extends FlameGame {
     _pendingSpawn = false;
     _isPlaying = true;
     _pointerDown = false;
-    _isDraggingToCatch = false;
-    _bladeTrail.clear();
-    _dropHalves.clear();
+    _isPullingToGlass = false;
+    _rippleTrail.clear();
     _dropX = size.x * 0.5;
     _dropY = _spawnY;
-    final travelDist = math.max(120.0, (_glassTopY - 8) - _spawnY);
-    _fallSpeed = travelDist / durationSeconds;
+
+    // Solve y(T) = v0*T + 0.5*g*T^2 = travelDist for natural arcade acceleration
+    final travelDist = math.max(150.0, (_glassTopY - 6) - _spawnY);
+    final t = durationSeconds.clamp(4.2, 7.0);
+    _dropGravity = (travelDist * 0.34) / (0.5 * t * t);
+    _dropVy = (travelDist * 0.66) / t;
     dropPositionNotifier.value = Offset(_dropX, _dropY);
-    intentNotifier.value = 'none';
   }
 
-  /// Stops active drop without spawning (used for Intro & Victory backdrop).
   void setIdleMode({double? fillRatio}) {
     _isPlaying = false;
     _pointerDown = false;
-    _isDraggingToCatch = false;
-    _bladeTrail.clear();
+    _isPullingToGlass = false;
+    _rippleTrail.clear();
     dropPositionNotifier.value = null;
-    intentNotifier.value = 'none';
     if (fillRatio != null) {
       _targetFill = fillRatio.clamp(0.18, 0.92);
     }
   }
 
-  // ==================== GESTURE HANDLERS (FRUIT NINJA SLICE & DRAG TO GLASS) ====================
+  // ==================== DAILY DROP GESTURE HANDLERS ====================
 
   void handlePointerDown(Offset localPos) {
     if (!_isPlaying || _isPaused) return;
     _pointerDown = true;
     _pointerStart = localPos;
     _lastPointer = localPos;
-    _isDraggingToCatch = false;
-    _bladeTrail.add(_BladePoint(localPos, 0));
+    _isPullingToGlass = false;
+    _rippleTrail.add(_RippleTrailPoint(localPos, 0));
   }
 
   void handlePointerMove(Offset localPos) {
@@ -215,89 +209,74 @@ class CatchTheDropFlameGame extends FlameGame {
     final stepDelta = localPos - prev;
     _lastPointer = localPos;
 
-    // Determine gesture intent dynamically:
-    // 1) Pulling downward -> lock droplet to finger and drag smoothly into the fixed glass
-    // 2) Swiping sideways/diagonally -> glowing Fruit-Ninja blade trail & slice collision!
-    if (!_isDraggingToCatch &&
-        totalDelta.dy > 20 &&
-        totalDelta.dy > totalDelta.dx.abs() * 1.15) {
-      final nearDropOrDownDrag =
-          (Offset(_dropX, _dropY) - _pointerStart).distance < 135 ||
-              totalDelta.dy > 34;
-      if (nearDropOrDownDrag) {
-        _isDraggingToCatch = true;
-        _bladeTrail.clear();
-        intentNotifier.value = 'catch';
+    // 1) Pull downward -> grab drop onto glowing emerald hydro-stream into the fixed glass
+    if (!_isPullingToGlass &&
+        totalDelta.dy > 18 &&
+        totalDelta.dy > totalDelta.dx.abs() * 1.12) {
+      final nearDropOrDownPull =
+          (Offset(_dropX, _dropY) - _pointerStart).distance < 145 ||
+              totalDelta.dy > 32;
+      if (nearDropOrDownPull) {
+        _isPullingToGlass = true;
+        _rippleTrail.clear();
       }
     }
 
-    if (_isDraggingToCatch) {
-      // Smoothly pull the droplet toward the fixed glass rim
+    if (_isPullingToGlass) {
       _dropX = (_dropX + stepDelta.dx * 0.35).clamp(
-        size.x * 0.24,
-        size.x * 0.76,
+        size.x * 0.22,
+        size.x * 0.78,
       );
-      _dropY = (_dropY + math.max(0, stepDelta.dy * 1.15)).clamp(
+      _dropY = (_dropY + math.max(0, stepDelta.dy * 1.2)).clamp(
         _spawnY * 0.8,
         _glassTopY + 12,
       );
       dropPositionNotifier.value = Offset(_dropX, _dropY);
 
-      // Entering the fixed crystal glass rim -> instant CATCH!
-      if (_dropY >= _glassTopY - 10) {
+      if (_dropY >= _glassTopY - 12) {
         _triggerCatch();
       }
       return;
     }
 
-    // Fruit-Ninja katana blade trail
-    _bladeTrail.add(_BladePoint(localPos, 0));
-    if (_bladeTrail.length > 26) {
-      _bladeTrail.removeAt(0);
+    // 2) Swipe across drop -> Aqua-Mist ripple ribbon & pop burst on collision
+    _rippleTrail.add(_RippleTrailPoint(localPos, 0));
+    if (_rippleTrail.length > 22) {
+      _rippleTrail.removeAt(0);
     }
 
-    final isHorizontalSlice =
-        totalDelta.dx.abs() > 26 && totalDelta.dx.abs() > totalDelta.dy.abs() * 0.75;
-    if (isHorizontalSlice) {
-      intentNotifier.value = 'burst';
-    }
-
-    // True segment-vs-circle intersection against the falling droplet (generous hitbox)
     final hitDrop = _segmentIntersectsCircle(
       prev,
       localPos,
       Offset(_dropX, _dropY),
       _dropRadius + 24,
     );
-    final fastEnough = stepDelta.distance > 7 || totalDelta.dx.abs() > 38;
+    final fastEnough = stepDelta.distance > 6.5 || totalDelta.dx.abs() > 36;
     if (hitDrop && fastEnough && totalDelta.dx.abs() >= totalDelta.dy.abs() * 0.55) {
-      _triggerSliceBurst(stepDelta.dx >= 0 ? 1.0 : -1.0);
+      _triggerPopBurst();
     }
   }
 
   void handlePointerUp(Offset velocity) {
     if (!_isPlaying || _isPaused) {
       _pointerDown = false;
-      _isDraggingToCatch = false;
+      _isPullingToGlass = false;
       return;
     }
     final totalDelta = _lastPointer - _pointerStart;
-    final wasDragging = _isDraggingToCatch;
+    final wasPulling = _isPullingToGlass;
     _pointerDown = false;
-    _isDraggingToCatch = false;
-    intentNotifier.value = 'none';
+    _isPullingToGlass = false;
 
-    // Decisive downward drag or downward flick -> CATCH into fixed glass!
-    if ((wasDragging && totalDelta.dy >= 58) ||
-        (velocity.dy > 440 && velocity.dy > velocity.dx.abs() * 1.1)) {
+    if ((wasPulling && totalDelta.dy >= 56) ||
+        (velocity.dy > 420 && velocity.dy > velocity.dx.abs() * 1.1)) {
       _triggerCatch();
       return;
     }
 
-    // Decisive fast horizontal swipe across playfield (even slightly above/below droplet) -> BURST!
-    if (totalDelta.dx.abs() >= 76 &&
+    if (totalDelta.dx.abs() >= 72 &&
         totalDelta.dx.abs() > totalDelta.dy.abs() * 1.15) {
-      _triggerSliceBurst(totalDelta.dx >= 0 ? 1.0 : -1.0);
+      _triggerPopBurst();
     }
   }
 
@@ -305,50 +284,52 @@ class CatchTheDropFlameGame extends FlameGame {
     if (!_isPlaying) return;
     _isPlaying = false;
     _pointerDown = false;
-    _isDraggingToCatch = false;
+    _isPullingToGlass = false;
     dropPositionNotifier.value = null;
-    intentNotifier.value = 'none';
 
     _waveImpulse = 1.0;
-    _spawnWaterSplash(_glassCenterX, _glassTopY + 14);
+    _shakeIntensity = 3.2;
+    _rings.add(
+      _ShockwaveRing(
+        x: _glassCenterX,
+        y: _glassTopY + 6,
+        maxRadius: _glassWidth * 0.52,
+        color: const Color(0xFF34D399),
+        maxLife: 0.48,
+      ),
+    );
+    _spawnWaterSplash(_glassCenterX, _glassTopY + 12);
     onRoundResolved(DropActionOutcome.caught);
   }
 
-  void _triggerSliceBurst(double dirX) {
+  void _triggerPopBurst() {
     if (!_isPlaying) return;
     _isPlaying = false;
     _pointerDown = false;
-    _isDraggingToCatch = false;
+    _isPullingToGlass = false;
     final cx = _dropX;
     final cy = _dropY;
     dropPositionNotifier.value = null;
-    intentNotifier.value = 'none';
 
-    // Physically split the droplet into 2 halves flying apart with spin & gravity!
-    _dropHalves
-      ..clear()
-      ..addAll([
-        _DropHalf(
-          x: cx - 10,
-          y: cy,
-          vx: -140 - dirX * 35,
-          vy: -130,
-          angle: -0.25,
-          vAngle: -4.2,
-          isLeft: true,
-        ),
-        _DropHalf(
-          x: cx + 10,
-          y: cy,
-          vx: 140 + dirX * 35,
-          vy: -115,
-          angle: 0.25,
-          vAngle: 4.2,
-          isLeft: false,
-        ),
-      ]);
-
-    _spawnSliceStarburst(cx, cy);
+    _shakeIntensity = 4.6;
+    // Signature Daily Drop concentric hydro-shockwave rings + aqua-coral water mist
+    _rings.addAll([
+      _ShockwaveRing(
+        x: cx,
+        y: cy,
+        maxRadius: 96,
+        color: const Color(0xFF67E8F9),
+        maxLife: 0.44,
+      ),
+      _ShockwaveRing(
+        x: cx,
+        y: cy,
+        maxRadius: 132,
+        color: const Color(0xFFF472B6),
+        maxLife: 0.56,
+      ),
+    ]);
+    _spawnPopMistBurst(cx, cy);
     onRoundResolved(DropActionOutcome.burst);
   }
 
@@ -356,12 +337,21 @@ class CatchTheDropFlameGame extends FlameGame {
     if (!_isPlaying) return;
     _isPlaying = false;
     _pointerDown = false;
-    _isDraggingToCatch = false;
+    _isPullingToGlass = false;
     dropPositionNotifier.value = null;
-    intentNotifier.value = 'none';
 
     _glassMissFlash = 1.0;
-    _waveImpulse = 0.55;
+    _waveImpulse = 0.6;
+    _shakeIntensity = 5.2;
+    _rings.add(
+      _ShockwaveRing(
+        x: _glassCenterX,
+        y: _glassTopY + 4,
+        maxRadius: _glassWidth * 0.56,
+        color: const Color(0xFFFB7185),
+        maxLife: 0.45,
+      ),
+    );
     _spawnMissSplash(_glassCenterX, _glassTopY + 10);
     onRoundResolved(DropActionOutcome.missed);
   }
@@ -373,47 +363,47 @@ class CatchTheDropFlameGame extends FlameGame {
       Color(0xFF38BDF8),
       Color(0xFF34D399),
     ];
-    for (var i = 0; i < 24; i++) {
+    for (var i = 0; i < 28; i++) {
       final spread = (_rng.nextDouble() - 0.5) * 2.1;
-      final speed = 150 + _rng.nextDouble() * 210;
+      final speed = 165 + _rng.nextDouble() * 220;
       _particles.add(
-        _Particle(
-          x: x + (_rng.nextDouble() - 0.5) * 32,
+        _HydroParticle(
+          x: x + (_rng.nextDouble() - 0.5) * 34,
           y: y,
           vx: math.sin(spread) * speed,
-          vy: -math.cos(spread * 0.6).abs() * speed - 60,
+          vy: -math.cos(spread * 0.6).abs() * speed - 68,
           radius: 2.6 + _rng.nextDouble() * 3.8,
           color: colors[i % colors.length],
-          life: 0.72 + _rng.nextDouble() * 0.25,
+          life: 0.70 + _rng.nextDouble() * 0.25,
           maxLife: 0.95,
-          gravity: 560,
+          gravity: 580,
         ),
       );
     }
   }
 
-  void _spawnSliceStarburst(double x, double y) {
+  void _spawnPopMistBurst(double x, double y) {
     const colors = [
+      Color(0xFFE0F9FF),
+      Color(0xFF67E8F9),
+      Color(0xFF38BDF8),
       Color(0xFFF472B6),
       Color(0xFFC084FC),
-      Color(0xFFFDE68A),
-      Color(0xFF67E8F9),
-      Colors.white,
     ];
-    for (var i = 0; i < 30; i++) {
-      final angle = (i / 30) * math.pi * 2 + _rng.nextDouble() * 0.2;
-      final speed = 120 + _rng.nextDouble() * 260;
+    for (var i = 0; i < 36; i++) {
+      final angle = (i / 36) * math.pi * 2 + _rng.nextDouble() * 0.18;
+      final speed = 110 + _rng.nextDouble() * 270;
       _particles.add(
-        _Particle(
+        _HydroParticle(
           x: x,
           y: y,
           vx: math.cos(angle) * speed,
           vy: math.sin(angle) * speed,
-          radius: 2.2 + _rng.nextDouble() * 3.8,
+          radius: 2.2 + _rng.nextDouble() * 4.2,
           color: colors[i % colors.length],
-          life: 0.55 + _rng.nextDouble() * 0.3,
-          maxLife: 0.85,
-          gravity: 160,
+          life: 0.52 + _rng.nextDouble() * 0.30,
+          maxLife: 0.82,
+          gravity: 210,
         ),
       );
     }
@@ -421,15 +411,15 @@ class CatchTheDropFlameGame extends FlameGame {
 
   void _spawnMissSplash(double x, double y) {
     const colors = [Color(0xFFFB7185), Color(0xFFFDA4AF), Color(0xFFF97316)];
-    for (var i = 0; i < 14; i++) {
+    for (var i = 0; i < 16; i++) {
       final spread = (_rng.nextDouble() - 0.5) * 2.0;
-      final speed = 90 + _rng.nextDouble() * 140;
+      final speed = 95 + _rng.nextDouble() * 145;
       _particles.add(
-        _Particle(
-          x: x + (_rng.nextDouble() - 0.5) * 26,
+        _HydroParticle(
+          x: x + (_rng.nextDouble() - 0.5) * 28,
           y: y,
           vx: math.sin(spread) * speed,
-          vy: -math.cos(spread * 0.5).abs() * speed - 30,
+          vy: -math.cos(spread * 0.5).abs() * speed - 35,
           radius: 2.4 + _rng.nextDouble() * 2.6,
           color: colors[i % colors.length],
           life: 0.55,
@@ -458,7 +448,7 @@ class CatchTheDropFlameGame extends FlameGame {
     return (closest - center).distance <= radius;
   }
 
-  // ==================== 60FPS PHYSICS UPDATE LOOP ====================
+  // ==================== 60FPS PHYSICS LOOP ====================
 
   @override
   void update(double dt) {
@@ -466,78 +456,76 @@ class CatchTheDropFlameGame extends FlameGame {
     final safeDt = dt.clamp(0.0, 0.05);
     _time += safeDt;
 
-    // Smooth water fill & glow springs
     _currentFill += (_targetFill - _currentFill) * math.min(1.0, safeDt * 4.5);
     _waveImpulse = math.max(0.0, _waveImpulse - safeDt * 1.45);
     _glassMissFlash = math.max(0.0, _glassMissFlash - safeDt * 1.8);
-    final targetGlow = _isDraggingToCatch ? 1.0 : 0.0;
+    _shakeIntensity = math.max(0.0, _shakeIntensity - safeDt * 26.0);
+    final targetGlow = _isPullingToGlass ? 1.0 : 0.0;
     _glassCatchGlow += (targetGlow - _glassCatchGlow) * math.min(1.0, safeDt * 8.0);
 
-    // Fade Fruit-Ninja blade trail points
-    for (var i = _bladeTrail.length - 1; i >= 0; i--) {
-      _bladeTrail[i].age += safeDt;
-      if (_bladeTrail[i].age > 0.19) {
-        _bladeTrail.removeAt(i);
+    for (var i = _rippleTrail.length - 1; i >= 0; i--) {
+      _rippleTrail[i].age += safeDt;
+      if (_rippleTrail[i].age > 0.22) {
+        _rippleTrail.removeAt(i);
       }
     }
 
-    // Automatic gravity fall of active droplet
-    if (_isPlaying && !_isPaused && !_isDraggingToCatch) {
-      _dropY += _fallSpeed * safeDt;
+    // Automatic gravity-accelerated drop fall
+    if (_isPlaying && !_isPaused && !_isPullingToGlass) {
+      _dropVy += _dropGravity * safeDt;
+      _dropY += _dropVy * safeDt;
       dropPositionNotifier.value = Offset(_dropX, _dropY);
 
-      // Reached the fixed crystal glass untouched -> MISSED!
       if (_dropY >= _glassTopY - 4) {
         _triggerMissedAtGlass();
       }
     }
 
-    // Update split droplet halves physics
-    for (var i = _dropHalves.length - 1; i >= 0; i--) {
-      final h = _dropHalves[i];
-      h.x += h.vx * safeDt;
-      h.y += h.vy * safeDt;
-      h.vy += 640 * safeDt;
-      h.angle += h.vAngle * safeDt;
-      h.life -= safeDt;
-      if (h.life <= 0) {
-        _dropHalves.removeAt(i);
-      }
+    for (var i = _rings.length - 1; i >= 0; i--) {
+      _rings[i].life -= safeDt;
+      if (_rings[i].life <= 0) _rings.removeAt(i);
     }
 
-    // Update burst / splash particles
     for (var i = _particles.length - 1; i >= 0; i--) {
       final p = _particles[i];
       p.x += p.vx * safeDt;
       p.y += p.vy * safeDt;
       p.vy += p.gravity * safeDt;
       p.life -= safeDt;
-      if (p.life <= 0) {
-        _particles.removeAt(i);
-      }
+      if (p.life <= 0) _particles.removeAt(i);
     }
   }
 
-  // ==================== 60FPS CANVAS RENDERING ====================
+  // ==================== 60FPS RENDERING ====================
 
   @override
   void render(Canvas canvas) {
     super.render(canvas);
     if (size.x <= 0 || size.y <= 0) return;
 
+    canvas.save();
+    if (_shakeIntensity > 0.1) {
+      final sx = (_rng.nextDouble() - 0.5) * 2 * _shakeIntensity;
+      final sy = (_rng.nextDouble() - 0.5) * 2 * _shakeIntensity;
+      canvas.translate(sx, sy);
+    }
+
     _renderOceanBubbles(canvas);
     _renderFixedCrystalGlass(canvas);
 
     if (_isPlaying) {
-      if (_isDraggingToCatch) {
-        _renderCatchGuideBeam(canvas);
+      if (_isPullingToGlass) {
+        _renderHydroPullStream(canvas);
+      } else {
+        _renderDropSlipstream(canvas);
       }
       _renderFallingDroplet(canvas, _dropX, _dropY, _dropRadius);
     }
 
-    _renderDropHalves(canvas);
+    _renderShockwaveRings(canvas);
     _renderParticles(canvas);
-    _renderBladeTrail(canvas);
+    _renderHydroWaveTrail(canvas);
+    canvas.restore();
   }
 
   void _renderOceanBubbles(Canvas canvas) {
@@ -553,22 +541,47 @@ class CatchTheDropFlameGame extends FlameGame {
     }
   }
 
-  void _renderCatchGuideBeam(Canvas canvas) {
-    final beamPaint = Paint()
+  void _renderDropSlipstream(Canvas canvas) {
+    final wakePaint = Paint()
+      ..shader = ui.Gradient.linear(
+        Offset(_dropX, _dropY - _dropRadius * 2.4),
+        Offset(_dropX, _dropY - _dropRadius * 0.9),
+        [
+          const Color(0xFF38BDF8).withValues(alpha: 0.0),
+          const Color(0xFF67E8F9).withValues(alpha: 0.32),
+        ],
+      )
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawLine(
+      Offset(_dropX - 11, _dropY - _dropRadius * 2.1),
+      Offset(_dropX - 9, _dropY - _dropRadius * 1.05),
+      wakePaint,
+    );
+    canvas.drawLine(
+      Offset(_dropX + 11, _dropY - _dropRadius * 2.1),
+      Offset(_dropX + 9, _dropY - _dropRadius * 1.05),
+      wakePaint,
+    );
+  }
+
+  void _renderHydroPullStream(Canvas canvas) {
+    final streamPaint = Paint()
       ..shader = ui.Gradient.linear(
         Offset(_dropX, _dropY),
         Offset(_glassCenterX, _glassTopY),
         [
-          const Color(0xFF34D399).withValues(alpha: 0.45),
-          const Color(0xFF10B981).withValues(alpha: 0.05),
+          const Color(0xFF34D399).withValues(alpha: 0.55),
+          const Color(0xFF10B981).withValues(alpha: 0.08),
         ],
       )
-      ..strokeWidth = 2.6
+      ..strokeWidth = 3.2
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
       Offset(_dropX, _dropY + _dropRadius * 0.6),
       Offset(_glassCenterX, _glassTopY + 4),
-      beamPaint,
+      streamPaint,
     );
   }
 
@@ -584,12 +597,25 @@ class CatchTheDropFlameGame extends FlameGame {
     final leftBottom = left + w * 0.17;
     final rightBottom = left + w * 0.83;
 
-    // Ambient turquoise glow beneath fixed glass
+    // Danger-zone pulse when untouched falling drop approaches the glass rim
+    double urgency = 0.0;
+    if (_isPlaying && !_isPullingToGlass) {
+      final totalSpan = math.max(1.0, _glassTopY - _spawnY);
+      final progress = ((_dropY - _spawnY) / totalSpan).clamp(0.0, 1.0);
+      if (progress > 0.72) {
+        urgency = ((progress - 0.72) / 0.28) *
+            (0.65 + 0.35 * math.sin(_time * 16).abs());
+      }
+    }
+
     final glowColor = _glassMissFlash > 0.1
-        ? const Color(0xFFFB7185).withValues(alpha: 0.38 * _glassMissFlash)
+        ? const Color(0xFFFB7185).withValues(alpha: 0.42 * _glassMissFlash)
         : _glassCatchGlow > 0.1
-            ? const Color(0xFF34D399).withValues(alpha: 0.36)
-            : const Color(0xFF22D3EE).withValues(alpha: 0.24);
+            ? const Color(0xFF34D399).withValues(alpha: 0.38)
+            : urgency > 0.05
+                ? const Color(0xFFFB923C).withValues(alpha: 0.36 * urgency)
+                : const Color(0xFF22D3EE).withValues(alpha: 0.25);
+
     canvas.drawOval(
       Rect.fromCenter(
         center: Offset(_glassCenterX, bottomY - h * 0.1),
@@ -610,7 +636,6 @@ class CatchTheDropFlameGame extends FlameGame {
       ..lineTo(rightTop, topY)
       ..close();
 
-    // Inner clipped sloshing liquid
     canvas.save();
     canvas.clipPath(glassPath);
 
@@ -637,8 +662,8 @@ class CatchTheDropFlameGame extends FlameGame {
       final t = i / steps;
       final px = left + w * t;
       final py = surfaceY +
-          math.sin(t * math.pi * 2.2 + _time * 3.2) * waveAmp +
-          math.cos(t * math.pi * 3.4 - _time * 2.6) * (waveAmp * 0.35);
+          math.sin(t * math.pi * 2.2 + _time * 3.4) * waveAmp +
+          math.cos(t * math.pi * 3.4 - _time * 2.8) * (waveAmp * 0.35);
       liquidPath.lineTo(px, py);
     }
     liquidPath
@@ -659,12 +684,11 @@ class CatchTheDropFlameGame extends FlameGame {
         ),
     );
 
-    // Bright surface meniscus line
     final meniscus = Path();
     for (var i = 0; i <= steps; i++) {
       final t = i / steps;
       final px = left + w * t;
-      final py = surfaceY + math.sin(t * math.pi * 2.2 + _time * 3.2) * waveAmp;
+      final py = surfaceY + math.sin(t * math.pi * 2.2 + _time * 3.4) * waveAmp;
       if (i == 0) {
         meniscus.moveTo(px, py);
       } else {
@@ -679,7 +703,6 @@ class CatchTheDropFlameGame extends FlameGame {
         ..color = const Color(0xFFE0F9FF).withValues(alpha: 0.92),
     );
 
-    // Micro bubbles inside liquid
     final bPaint = Paint()..color = Colors.white.withValues(alpha: 0.42);
     for (var i = 0; i < 6; i++) {
       final bt = (_time * 0.25 + i * 0.17) % 1.0;
@@ -692,7 +715,6 @@ class CatchTheDropFlameGame extends FlameGame {
 
     canvas.restore();
 
-    // Thick crystal base reflection
     canvas.drawArc(
       Rect.fromLTRB(
         leftBottom + w * 0.03,
@@ -710,7 +732,6 @@ class CatchTheDropFlameGame extends FlameGame {
         ..color = Colors.white.withValues(alpha: 0.35),
     );
 
-    // Glass outer contour
     final rimColor = _glassMissFlash > 0.1
         ? Color.lerp(
             Colors.white.withValues(alpha: 0.45),
@@ -723,26 +744,30 @@ class CatchTheDropFlameGame extends FlameGame {
                 const Color(0xFF34D399),
                 _glassCatchGlow,
               )!
-            : Colors.white.withValues(alpha: 0.45);
+            : urgency > 0.05
+                ? Color.lerp(
+                    Colors.white.withValues(alpha: 0.45),
+                    const Color(0xFFFB923C),
+                    urgency,
+                  )!
+                : Colors.white.withValues(alpha: 0.45);
 
     canvas.drawPath(
       glassPath,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.7 + _glassCatchGlow * 1.1
+        ..strokeWidth = 1.7 + _glassCatchGlow * 1.1 + urgency * 0.9
         ..color = rimColor,
     );
 
-    // Top oval opening rim
     canvas.drawOval(
       Rect.fromLTRB(leftTop, topY - 5, rightTop, topY + 7),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6 + _glassCatchGlow * 1.2
-        ..color = rimColor.withValues(alpha: 0.78),
+        ..strokeWidth = 1.6 + _glassCatchGlow * 1.2 + urgency * 0.9
+        ..color = rimColor.withValues(alpha: 0.8),
     );
 
-    // Left & right glass highlights
     canvas.drawLine(
       Offset(leftTop + w * 0.07, topY + h * 0.11),
       Offset(leftBottom + w * 0.05, bottomY - h * 0.16),
@@ -775,42 +800,38 @@ class CatchTheDropFlameGame extends FlameGame {
 
   void _renderFallingDroplet(Canvas canvas, double cx, double cy, double r) {
     final path = _buildTeardropPath(cx, cy, r);
-    final haloColor = _isDraggingToCatch
+    final haloColor = _isPullingToGlass
         ? const Color(0xFF34D399)
         : const Color(0xFF38BDF8);
 
-    // Soft outer glow
     canvas.drawPath(
       path,
       Paint()
-        ..color = haloColor.withValues(alpha: _isDraggingToCatch ? 0.55 : 0.36)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+        ..color = haloColor.withValues(alpha: _isPullingToGlass ? 0.58 : 0.38)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 15),
     );
 
-    // Translucent 3D water fill
     canvas.drawPath(
       path,
       Paint()
         ..shader = ui.Gradient.radial(
           Offset(cx - r * 0.28, cy - r * 0.2),
           r * 1.4,
-          _isDraggingToCatch
+          _isPullingToGlass
               ? const [Color(0xFFECFDF5), Color(0xFF34D399), Color(0xFF0284C7)]
               : const [Color(0xFFF0FDFF), Color(0xFF38BDF8), Color(0xFF0369A1)],
           const [0.0, 0.55, 1.0],
         ),
     );
 
-    // Glossy rim
     canvas.drawPath(
       path,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6
-        ..color = Colors.white.withValues(alpha: 0.68),
+        ..color = Colors.white.withValues(alpha: 0.7),
     );
 
-    // Specular highlight oval
     canvas.save();
     canvas.translate(cx - r * 0.28, cy + r * 0.12);
     canvas.rotate(-0.30);
@@ -821,31 +842,21 @@ class CatchTheDropFlameGame extends FlameGame {
     canvas.restore();
   }
 
-  void _renderDropHalves(Canvas canvas) {
-    for (final h in _dropHalves) {
-      final alpha = (h.life / 0.72).clamp(0.0, 1.0);
-      canvas.save();
-      canvas.translate(h.x, h.y);
-      canvas.rotate(h.angle);
-      final r = _dropRadius * 0.85;
-      canvas.clipRect(
-        h.isLeft
-            ? Rect.fromLTWH(-r * 1.3, -r * 1.5, r * 1.3, r * 3.0)
-            : Rect.fromLTWH(0, -r * 1.5, r * 1.3, r * 3.0),
-      );
-      final path = _buildTeardropPath(0, 0, r);
-      canvas.drawPath(
-        path,
-        Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.85 * alpha),
-      );
-      canvas.drawPath(
-        path,
+  void _renderShockwaveRings(Canvas canvas) {
+    for (final ring in _rings) {
+      final t = (1.0 - ring.life / ring.maxLife).clamp(0.0, 1.0);
+      final eased = 1.0 - math.pow(1.0 - t, 2.5);
+      final radius = 14.0 + ring.maxRadius * eased;
+      final alpha = (1.0 - t).clamp(0.0, 1.0);
+
+      canvas.drawCircle(
+        Offset(ring.x, ring.y),
+        radius,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.8
-          ..color = const Color(0xFFF472B6).withValues(alpha: 0.9 * alpha),
+          ..strokeWidth = (3.4 * alpha).clamp(0.6, 3.4)
+          ..color = ring.color.withValues(alpha: 0.85 * alpha),
       );
-      canvas.restore();
     }
   }
 
@@ -858,37 +869,44 @@ class CatchTheDropFlameGame extends FlameGame {
     }
   }
 
-  /// Fruit-Ninja tapered glowing katana blade trail!
-  void _renderBladeTrail(Canvas canvas) {
-    if (_bladeTrail.length < 2) return;
+  /// Daily Drop's signature Aqua-Mist hydro-ripple swipe arc (luminous cyan & mist droplets).
+  void _renderHydroWaveTrail(Canvas canvas) {
+    if (_rippleTrail.length < 2) return;
 
-    for (var i = 1; i < _bladeTrail.length; i++) {
-      final prev = _bladeTrail[i - 1];
-      final curr = _bladeTrail[i];
-      final progress = i / _bladeTrail.length;
-      final fade = (1.0 - curr.age / 0.19).clamp(0.0, 1.0);
-      final width = (progress * 10.0) * fade;
+    for (var i = 1; i < _rippleTrail.length; i++) {
+      final prev = _rippleTrail[i - 1];
+      final curr = _rippleTrail[i];
+      final progress = i / _rippleTrail.length;
+      final fade = (1.0 - curr.age / 0.22).clamp(0.0, 1.0);
+      final width = (progress * 8.5) * fade;
       if (width <= 0.4) continue;
 
-      // Outer neon pink/violet blade glow
       canvas.drawLine(
         prev.pos,
         curr.pos,
         Paint()
-          ..color = const Color(0xFFF472B6).withValues(alpha: 0.55 * fade)
-          ..strokeWidth = width * 2.1
+          ..color = const Color(0xFF38BDF8).withValues(alpha: 0.48 * fade)
+          ..strokeWidth = width * 2.0
           ..strokeCap = StrokeCap.round
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
       );
-      // Inner razor-white core
       canvas.drawLine(
         prev.pos,
         curr.pos,
         Paint()
-          ..color = Colors.white.withValues(alpha: 0.95 * fade)
-          ..strokeWidth = width * 0.72
+          ..color = const Color(0xFFE0F9FF).withValues(alpha: 0.92 * fade)
+          ..strokeWidth = width * 0.65
           ..strokeCap = StrokeCap.round,
       );
+
+      // Trailing water-mist droplets along the arc
+      if (i % 3 == 0 && fade > 0.35) {
+        canvas.drawCircle(
+          curr.pos + Offset(0, (i % 2 == 0 ? 5.0 : -5.0)),
+          1.8 * fade,
+          Paint()..color = const Color(0xFF67E8F9).withValues(alpha: 0.7 * fade),
+        );
+      }
     }
   }
 }

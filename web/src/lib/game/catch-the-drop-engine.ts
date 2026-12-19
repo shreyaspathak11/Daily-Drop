@@ -1,12 +1,12 @@
 export type DropActionOutcome = "caught" | "burst" | "missed";
 
-interface BladePoint {
+interface RippleTrailPoint {
   x: number;
   y: number;
   age: number;
 }
 
-interface Particle {
+interface HydroParticle {
   x: number;
   y: number;
   vx: number;
@@ -18,30 +18,29 @@ interface Particle {
   gravity: number;
 }
 
-interface DropHalf {
+interface ShockwaveRing {
   x: number;
   y: number;
-  vx: number;
-  vy: number;
-  angle: number;
-  vAngle: number;
+  maxRadius: number;
+  color: string;
   life: number;
-  isLeft: boolean;
+  maxLife: number;
 }
 
 const BUBBLE_SEEDS = [
-  { nx: 0.08, r: 3.0, phase: 0.05, speed: 0.11 },
-  { nx: 0.18, r: 4.4, phase: 0.38, speed: 0.09 },
-  { nx: 0.28, r: 2.2, phase: 0.72, speed: 0.13 },
-  { nx: 0.41, r: 3.6, phase: 0.19, speed: 0.10 },
-  { nx: 0.55, r: 2.5, phase: 0.61, speed: 0.12 },
-  { nx: 0.68, r: 4.8, phase: 0.84, speed: 0.08 },
-  { nx: 0.79, r: 3.1, phase: 0.27, speed: 0.11 },
-  { nx: 0.89, r: 2.4, phase: 0.51, speed: 0.13 },
-  { nx: 0.14, r: 2.0, phase: 0.91, speed: 0.10 },
-  { nx: 0.62, r: 2.8, phase: 0.12, speed: 0.12 },
-  { nx: 0.84, r: 4.0, phase: 0.66, speed: 0.09 },
-  { nx: 0.34, r: 3.2, phase: 0.44, speed: 0.10 },
+  { nx: 0.06, r: 3.0, phase: 0.05, speed: 0.12 },
+  { nx: 0.16, r: 4.4, phase: 0.38, speed: 0.09 },
+  { nx: 0.26, r: 2.2, phase: 0.72, speed: 0.14 },
+  { nx: 0.39, r: 3.8, phase: 0.19, speed: 0.10 },
+  { nx: 0.53, r: 2.6, phase: 0.61, speed: 0.13 },
+  { nx: 0.66, r: 4.8, phase: 0.84, speed: 0.08 },
+  { nx: 0.77, r: 3.2, phase: 0.27, speed: 0.11 },
+  { nx: 0.88, r: 2.4, phase: 0.51, speed: 0.14 },
+  { nx: 0.12, r: 2.0, phase: 0.91, speed: 0.10 },
+  { nx: 0.60, r: 2.9, phase: 0.12, speed: 0.12 },
+  { nx: 0.83, r: 4.1, phase: 0.66, speed: 0.09 },
+  { nx: 0.32, r: 3.3, phase: 0.44, speed: 0.11 },
+  { nx: 0.93, r: 2.8, phase: 0.21, speed: 0.12 },
 ];
 
 function segmentIntersectsCircle(
@@ -66,13 +65,13 @@ function segmentIntersectsCircle(
 }
 
 /**
- * 60fps HTML5 Canvas2D Physics Engine matching CatchTheDropFlameGame 1:1:
- * - Permanently fixed bottom Crystal Tumbler Glass (never moves).
- * - Automatic gravity-falling glossy 3D droplet.
- * - Real Fruit-Ninja glowing katana blade trail + segment-circle slice collision
- *   splitting the droplet into 2 spinning halves + starburst particles.
- * - Tactile drag-down-to-glass catch physics + liquid crown splash particles.
- * - Reaching the fixed glass untouched -> MISSED.
+ * Daily Drop's signature 60fps HTML5 Canvas2D arcade physics engine:
+ * - Permanently fixed bottom Crystal Drop Vessel (never moves).
+ * - Progressive-speed gravity-falling glossy 3D news droplet with hydro slipstream.
+ * - Aqua-Mist swipe arc with segment-circle hit detection that pops fake drops
+ *   into concentric hydro-shockwave rings + radial water-mist droplets.
+ * - Emerald hydro-stream pull-down catch into the fixed crystal glass + crown splash.
+ * - Subtle screen impact shake & danger-zone glass rim pulse for real arcade tension.
  */
 export class CatchTheDropCanvasEngine {
   private canvas: HTMLCanvasElement;
@@ -82,28 +81,30 @@ export class CatchTheDropCanvasEngine {
 
   private rafId: number | null = null;
   private lastTs = 0;
-  private width = 380;
-  private height = 660;
+  private width = 390;
+  private height = 780;
   private time = 0;
 
-  // Fixed crystal glass fill & glow physics
+  // Fixed crystal glass & screen impact physics
   private targetFill = 0.28;
   private currentFill = 0.28;
   private waveImpulse = 0;
   private glassCatchGlow = 0;
   private glassMissFlash = 0;
+  private shakeIntensity = 0;
 
-  // Active drop physics
+  // Active drop physics (base velocity + natural gravity acceleration)
   private isPlaying = false;
   private isPaused = false;
-  private dropX = 190;
-  private dropY = 150;
-  private fallSpeed = 48;
-  private readonly dropRadius = 31;
+  private dropX = 195;
+  private dropY = 160;
+  private dropVy = 72;
+  private dropGravity = 16;
+  private readonly dropRadius = 33;
 
-  // Pointer & Fruit-Ninja blade state
+  // Pointer & Daily Drop hydro-ripple swipe state
   private pointerDown = false;
-  private isDraggingToCatch = false;
+  private isPullingToGlass = false;
   private startX = 0;
   private startY = 0;
   private lastX = 0;
@@ -111,11 +112,11 @@ export class CatchTheDropCanvasEngine {
   private lastMoveTs = 0;
   private velX = 0;
   private velY = 0;
-  private bladeTrail: BladePoint[] = [];
+  private rippleTrail: RippleTrailPoint[] = [];
 
-  // Particle & sliced half pools
-  private particles: Particle[] = [];
-  private dropHalves: DropHalf[] = [];
+  // Particle & concentric shockwave pools
+  private particles: HydroParticle[] = [];
+  private rings: ShockwaveRing[] = [];
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -134,15 +135,15 @@ export class CatchTheDropCanvasEngine {
   }
 
   private get glassWidth(): number {
-    return Math.max(152, Math.min(196, this.width * 0.48));
+    return Math.max(160, Math.min(210, this.width * 0.48));
   }
 
   private get glassHeight(): number {
-    return Math.max(102, Math.min(128, this.height * 0.20));
+    return Math.max(108, Math.min(138, this.height * 0.19));
   }
 
   private get glassBottomY(): number {
-    return this.height - 18;
+    return this.height - 28;
   }
 
   private get glassTopY(): number {
@@ -154,7 +155,7 @@ export class CatchTheDropCanvasEngine {
   }
 
   private get spawnY(): number {
-    return Math.max(132, Math.min(170, this.height * 0.24));
+    return Math.max(140, Math.min(188, this.height * 0.23));
   }
 
   public resize(): void {
@@ -196,25 +197,27 @@ export class CatchTheDropCanvasEngine {
     this.isPaused = paused;
   }
 
-  public spawnDrop(durationSeconds = 8.5): void {
+  public spawnDrop(durationSeconds = 5.6): void {
     this.resize();
     this.isPlaying = true;
     this.pointerDown = false;
-    this.isDraggingToCatch = false;
-    this.bladeTrail = [];
-    this.dropHalves = [];
+    this.isPullingToGlass = false;
+    this.rippleTrail = [];
     this.dropX = this.width * 0.5;
     this.dropY = this.spawnY;
-    const travel = Math.max(120, this.glassTopY - 8 - this.spawnY);
-    this.fallSpeed = travel / durationSeconds;
+
+    const travel = Math.max(150, this.glassTopY - 6 - this.spawnY);
+    const t = Math.max(4.2, Math.min(7.0, durationSeconds));
+    this.dropGravity = (travel * 0.34) / (0.5 * t * t);
+    this.dropVy = (travel * 0.66) / t;
     this.onDropMove({ x: this.dropX, y: this.dropY });
   }
 
   public setIdleMode(fillRatio?: number): void {
     this.isPlaying = false;
     this.pointerDown = false;
-    this.isDraggingToCatch = false;
-    this.bladeTrail = [];
+    this.isPullingToGlass = false;
+    this.rippleTrail = [];
     this.onDropMove(null);
     if (typeof fillRatio === "number") {
       this.setFillRatio(fillRatio);
@@ -224,7 +227,7 @@ export class CatchTheDropCanvasEngine {
   public handlePointerDown(x: number, y: number): void {
     if (!this.isPlaying || this.isPaused) return;
     this.pointerDown = true;
-    this.isDraggingToCatch = false;
+    this.isPullingToGlass = false;
     this.startX = x;
     this.startY = y;
     this.lastX = x;
@@ -232,7 +235,7 @@ export class CatchTheDropCanvasEngine {
     this.velX = 0;
     this.velY = 0;
     this.lastMoveTs = performance.now();
-    this.bladeTrail.push({ x, y, age: 0 });
+    this.rippleTrail.push({ x, y, age: 0 });
   }
 
   public handlePointerMove(x: number, y: number): void {
@@ -251,40 +254,43 @@ export class CatchTheDropCanvasEngine {
     this.lastY = y;
     this.lastMoveTs = now;
 
-    // 1) Drag downward toward fixed crystal glass -> lock droplet and pull into glass
+    // 1) Pull downward toward fixed crystal glass -> hydro-stream catch
     if (
-      !this.isDraggingToCatch &&
-      totalY > 20 &&
-      totalY > Math.abs(totalX) * 1.15
+      !this.isPullingToGlass &&
+      totalY > 18 &&
+      totalY > Math.abs(totalX) * 1.12
     ) {
-      const distFromDrop = Math.hypot(this.startX - this.dropX, this.startY - this.dropY);
-      if (distFromDrop < 135 || totalY > 34) {
-        this.isDraggingToCatch = true;
-        this.bladeTrail = [];
+      const distFromDrop = Math.hypot(
+        this.startX - this.dropX,
+        this.startY - this.dropY
+      );
+      if (distFromDrop < 145 || totalY > 32) {
+        this.isPullingToGlass = true;
+        this.rippleTrail = [];
       }
     }
 
-    if (this.isDraggingToCatch) {
+    if (this.isPullingToGlass) {
       this.dropX = Math.max(
-        this.width * 0.24,
-        Math.min(this.width * 0.76, this.dropX + stepX * 0.35)
+        this.width * 0.22,
+        Math.min(this.width * 0.78, this.dropX + stepX * 0.35)
       );
       this.dropY = Math.max(
         this.spawnY * 0.8,
-        Math.min(this.glassTopY + 12, this.dropY + Math.max(0, stepY * 1.15))
+        Math.min(this.glassTopY + 12, this.dropY + Math.max(0, stepY * 1.2))
       );
       this.onDropMove({ x: this.dropX, y: this.dropY });
 
-      if (this.dropY >= this.glassTopY - 10) {
+      if (this.dropY >= this.glassTopY - 12) {
         this.triggerCatch();
       }
       return;
     }
 
-    // 2) Fruit-Ninja glowing blade trail & segment-circle collision!
-    this.bladeTrail.push({ x, y, age: 0 });
-    if (this.bladeTrail.length > 26) {
-      this.bladeTrail.shift();
+    // 2) Swipe across drop -> Aqua-Mist hydro-ripple arc & pop burst on collision
+    this.rippleTrail.push({ x, y, age: 0 });
+    if (this.rippleTrail.length > 22) {
+      this.rippleTrail.shift();
     }
 
     const hitDrop = segmentIntersectsCircle(
@@ -299,35 +305,35 @@ export class CatchTheDropCanvasEngine {
     const stepDist = Math.hypot(stepX, stepY);
     if (
       hitDrop &&
-      (stepDist > 7 || Math.abs(totalX) > 38) &&
+      (stepDist > 6.5 || Math.abs(totalX) > 36) &&
       Math.abs(totalX) >= Math.abs(totalY) * 0.55
     ) {
-      this.triggerSliceBurst(stepX >= 0 ? 1 : -1);
+      this.triggerPopBurst();
     }
   }
 
   public handlePointerUp(): void {
     if (!this.isPlaying || this.isPaused) {
       this.pointerDown = false;
-      this.isDraggingToCatch = false;
+      this.isPullingToGlass = false;
       return;
     }
     const totalX = this.lastX - this.startX;
     const totalY = this.lastY - this.startY;
-    const wasDragging = this.isDraggingToCatch;
+    const wasPulling = this.isPullingToGlass;
     this.pointerDown = false;
-    this.isDraggingToCatch = false;
+    this.isPullingToGlass = false;
 
     if (
-      (wasDragging && totalY >= 58) ||
-      (this.velY > 440 && this.velY > Math.abs(this.velX) * 1.1)
+      (wasPulling && totalY >= 56) ||
+      (this.velY > 420 && this.velY > Math.abs(this.velX) * 1.1)
     ) {
       this.triggerCatch();
       return;
     }
 
-    if (Math.abs(totalX) >= 76 && Math.abs(totalX) > Math.abs(totalY) * 1.15) {
-      this.triggerSliceBurst(totalX >= 0 ? 1 : -1);
+    if (Math.abs(totalX) >= 72 && Math.abs(totalX) > Math.abs(totalY) * 1.15) {
+      this.triggerPopBurst();
     }
   }
 
@@ -335,45 +341,52 @@ export class CatchTheDropCanvasEngine {
     if (!this.isPlaying) return;
     this.isPlaying = false;
     this.pointerDown = false;
-    this.isDraggingToCatch = false;
+    this.isPullingToGlass = false;
     this.onDropMove(null);
+
     this.waveImpulse = 1.0;
-    this.spawnWaterSplash(this.glassCenterX, this.glassTopY + 14);
+    this.shakeIntensity = 3.2;
+    this.rings.push({
+      x: this.glassCenterX,
+      y: this.glassTopY + 6,
+      maxRadius: this.glassWidth * 0.52,
+      color: "#34D399",
+      life: 0.48,
+      maxLife: 0.48,
+    });
+    this.spawnWaterSplash(this.glassCenterX, this.glassTopY + 12);
     this.onRoundResolved("caught");
   }
 
-  private triggerSliceBurst(dirX: number): void {
+  private triggerPopBurst(): void {
     if (!this.isPlaying) return;
     this.isPlaying = false;
     this.pointerDown = false;
-    this.isDraggingToCatch = false;
+    this.isPullingToGlass = false;
     const cx = this.dropX;
     const cy = this.dropY;
     this.onDropMove(null);
 
-    this.dropHalves = [
+    this.shakeIntensity = 4.6;
+    this.rings.push(
       {
-        x: cx - 10,
+        x: cx,
         y: cy,
-        vx: -140 - dirX * 35,
-        vy: -130,
-        angle: -0.25,
-        vAngle: -4.2,
-        life: 0.72,
-        isLeft: true,
+        maxRadius: 96,
+        color: "#67E8F9",
+        life: 0.44,
+        maxLife: 0.44,
       },
       {
-        x: cx + 10,
+        x: cx,
         y: cy,
-        vx: 140 + dirX * 35,
-        vy: -115,
-        angle: 0.25,
-        vAngle: 4.2,
-        life: 0.72,
-        isLeft: false,
-      },
-    ];
-    this.spawnSliceStarburst(cx, cy);
+        maxRadius: 132,
+        color: "#F472B6",
+        life: 0.56,
+        maxLife: 0.56,
+      }
+    );
+    this.spawnPopMistBurst(cx, cy);
     this.onRoundResolved("burst");
   }
 
@@ -381,62 +394,72 @@ export class CatchTheDropCanvasEngine {
     if (!this.isPlaying) return;
     this.isPlaying = false;
     this.pointerDown = false;
-    this.isDraggingToCatch = false;
+    this.isPullingToGlass = false;
     this.onDropMove(null);
+
     this.glassMissFlash = 1.0;
-    this.waveImpulse = 0.55;
+    this.waveImpulse = 0.6;
+    this.shakeIntensity = 5.2;
+    this.rings.push({
+      x: this.glassCenterX,
+      y: this.glassTopY + 4,
+      maxRadius: this.glassWidth * 0.56,
+      color: "#FB7185",
+      life: 0.45,
+      maxLife: 0.45,
+    });
     this.spawnMissSplash(this.glassCenterX, this.glassTopY + 10);
     this.onRoundResolved("missed");
   }
 
   private spawnWaterSplash(x: number, y: number): void {
     const colors = ["#E0F9FF", "#67E8F9", "#38BDF8", "#34D399"];
-    for (let i = 0; i < 24; i += 1) {
+    for (let i = 0; i < 28; i += 1) {
       const spread = (Math.random() - 0.5) * 2.1;
-      const speed = 150 + Math.random() * 210;
+      const speed = 165 + Math.random() * 220;
       this.particles.push({
-        x: x + (Math.random() - 0.5) * 32,
+        x: x + (Math.random() - 0.5) * 34,
         y,
         vx: Math.sin(spread) * speed,
-        vy: -Math.abs(Math.cos(spread * 0.6)) * speed - 60,
+        vy: -Math.abs(Math.cos(spread * 0.6)) * speed - 68,
         radius: 2.6 + Math.random() * 3.8,
         color: colors[i % colors.length],
-        life: 0.72 + Math.random() * 0.25,
+        life: 0.7 + Math.random() * 0.25,
         maxLife: 0.95,
-        gravity: 560,
+        gravity: 580,
       });
     }
   }
 
-  private spawnSliceStarburst(x: number, y: number): void {
-    const colors = ["#F472B6", "#C084FC", "#FDE68A", "#67E8F9", "#FFFFFF"];
-    for (let i = 0; i < 30; i += 1) {
-      const angle = (i / 30) * Math.PI * 2 + Math.random() * 0.2;
-      const speed = 120 + Math.random() * 260;
+  private spawnPopMistBurst(x: number, y: number): void {
+    const colors = ["#E0F9FF", "#67E8F9", "#38BDF8", "#F472B6", "#C084FC"];
+    for (let i = 0; i < 36; i += 1) {
+      const angle = (i / 36) * Math.PI * 2 + Math.random() * 0.18;
+      const speed = 110 + Math.random() * 270;
       this.particles.push({
         x,
         y,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        radius: 2.2 + Math.random() * 3.8,
+        radius: 2.2 + Math.random() * 4.2,
         color: colors[i % colors.length],
-        life: 0.55 + Math.random() * 0.3,
-        maxLife: 0.85,
-        gravity: 160,
+        life: 0.52 + Math.random() * 0.3,
+        maxLife: 0.82,
+        gravity: 210,
       });
     }
   }
 
   private spawnMissSplash(x: number, y: number): void {
     const colors = ["#FB7185", "#FDA4AF", "#F97316"];
-    for (let i = 0; i < 14; i += 1) {
+    for (let i = 0; i < 16; i += 1) {
       const spread = (Math.random() - 0.5) * 2.0;
-      const speed = 90 + Math.random() * 140;
+      const speed = 95 + Math.random() * 145;
       this.particles.push({
-        x: x + (Math.random() - 0.5) * 26,
+        x: x + (Math.random() - 0.5) * 28,
         y,
         vx: Math.sin(spread) * speed,
-        vy: -Math.abs(Math.cos(spread * 0.5)) * speed - 30,
+        vy: -Math.abs(Math.cos(spread * 0.5)) * speed - 35,
         radius: 2.4 + Math.random() * 2.6,
         color: colors[i % colors.length],
         life: 0.55,
@@ -451,18 +474,20 @@ export class CatchTheDropCanvasEngine {
     this.currentFill += (this.targetFill - this.currentFill) * Math.min(1, dt * 4.5);
     this.waveImpulse = Math.max(0, this.waveImpulse - dt * 1.45);
     this.glassMissFlash = Math.max(0, this.glassMissFlash - dt * 1.8);
-    const targetGlow = this.isDraggingToCatch ? 1 : 0;
+    this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 26);
+    const targetGlow = this.isPullingToGlass ? 1 : 0;
     this.glassCatchGlow += (targetGlow - this.glassCatchGlow) * Math.min(1, dt * 8);
 
-    for (let i = this.bladeTrail.length - 1; i >= 0; i -= 1) {
-      this.bladeTrail[i].age += dt;
-      if (this.bladeTrail[i].age > 0.19) {
-        this.bladeTrail.splice(i, 1);
+    for (let i = this.rippleTrail.length - 1; i >= 0; i -= 1) {
+      this.rippleTrail[i].age += dt;
+      if (this.rippleTrail[i].age > 0.22) {
+        this.rippleTrail.splice(i, 1);
       }
     }
 
-    if (this.isPlaying && !this.isPaused && !this.isDraggingToCatch) {
-      this.dropY += this.fallSpeed * dt;
+    if (this.isPlaying && !this.isPaused && !this.isPullingToGlass) {
+      this.dropVy += this.dropGravity * dt;
+      this.dropY += this.dropVy * dt;
       this.onDropMove({ x: this.dropX, y: this.dropY });
 
       if (this.dropY >= this.glassTopY - 4) {
@@ -470,14 +495,9 @@ export class CatchTheDropCanvasEngine {
       }
     }
 
-    for (let i = this.dropHalves.length - 1; i >= 0; i -= 1) {
-      const h = this.dropHalves[i];
-      h.x += h.vx * dt;
-      h.y += h.vy * dt;
-      h.vy += 640 * dt;
-      h.angle += h.vAngle * dt;
-      h.life -= dt;
-      if (h.life <= 0) this.dropHalves.splice(i, 1);
+    for (let i = this.rings.length - 1; i >= 0; i -= 1) {
+      this.rings[i].life -= dt;
+      if (this.rings[i].life <= 0) this.rings.splice(i, 1);
     }
 
     for (let i = this.particles.length - 1; i >= 0; i -= 1) {
@@ -511,6 +531,13 @@ export class CatchTheDropCanvasEngine {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
 
+    ctx.save();
+    if (this.shakeIntensity > 0.1) {
+      const sx = (Math.random() - 0.5) * 2 * this.shakeIntensity;
+      const sy = (Math.random() - 0.5) * 2 * this.shakeIntensity;
+      ctx.translate(sx, sy);
+    }
+
     // 1. Ambient rising bokeh ocean bubbles
     for (const b of BUBBLE_SEEDS) {
       const t = (this.time * b.speed + b.phase) % 1;
@@ -524,55 +551,66 @@ export class CatchTheDropCanvasEngine {
       ctx.fill();
     }
 
-    // 2. Permanently fixed bottom Crystal Tumbler Glass
+    // 2. Permanently fixed bottom Crystal Vessel
     this.renderFixedGlass(ctx);
 
-    // 3. Active falling droplet (+ emerald tractor-beam when dragging down to catch)
+    // 3. Active falling droplet + hydro wake or emerald pull-stream
     if (this.isPlaying) {
-      if (this.isDraggingToCatch) {
+      if (this.isPullingToGlass) {
         const beamGrad = ctx.createLinearGradient(
           this.dropX,
           this.dropY,
           this.glassCenterX,
           this.glassTopY
         );
-        beamGrad.addColorStop(0, "rgba(52, 211, 153, 0.5)");
-        beamGrad.addColorStop(1, "rgba(16, 185, 129, 0.05)");
+        beamGrad.addColorStop(0, "rgba(52, 211, 153, 0.55)");
+        beamGrad.addColorStop(1, "rgba(16, 185, 129, 0.06)");
         ctx.strokeStyle = beamGrad;
-        ctx.lineWidth = 2.6;
+        ctx.lineWidth = 3.2;
         ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(this.dropX, this.dropY + this.dropRadius * 0.6);
         ctx.lineTo(this.glassCenterX, this.glassTopY + 4);
         ctx.stroke();
+      } else {
+        const wakeGrad = ctx.createLinearGradient(
+          this.dropX,
+          this.dropY - this.dropRadius * 2.4,
+          this.dropX,
+          this.dropY - this.dropRadius * 0.9
+        );
+        wakeGrad.addColorStop(0, "rgba(56, 189, 248, 0)");
+        wakeGrad.addColorStop(1, "rgba(103, 232, 249, 0.34)");
+        ctx.strokeStyle = wakeGrad;
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(this.dropX - 11, this.dropY - this.dropRadius * 2.1);
+        ctx.lineTo(this.dropX - 9, this.dropY - this.dropRadius * 1.05);
+        ctx.moveTo(this.dropX + 11, this.dropY - this.dropRadius * 2.1);
+        ctx.lineTo(this.dropX + 9, this.dropY - this.dropRadius * 1.05);
+        ctx.stroke();
       }
       this.renderFallingDroplet(ctx, this.dropX, this.dropY, this.dropRadius);
     }
 
-    // 4. Split droplet halves flying apart with spin
-    for (const h of this.dropHalves) {
-      const alpha = Math.max(0, Math.min(1, h.life / 0.72));
+    // 4. Concentric hydro-shockwave rings
+    for (const ring of this.rings) {
+      const t = Math.max(0, Math.min(1, 1 - ring.life / ring.maxLife));
+      const eased = 1 - Math.pow(1 - t, 2.5);
+      const radius = 14 + ring.maxRadius * eased;
+      const alpha = Math.max(0, 1 - t);
       ctx.save();
-      ctx.translate(h.x, h.y);
-      ctx.rotate(h.angle);
-      const r = this.dropRadius * 0.85;
+      ctx.globalAlpha = 0.85 * alpha;
+      ctx.strokeStyle = ring.color;
+      ctx.lineWidth = Math.max(0.6, 3.4 * alpha);
       ctx.beginPath();
-      if (h.isLeft) {
-        ctx.rect(-r * 1.3, -r * 1.5, r * 1.3, r * 3.0);
-      } else {
-        ctx.rect(0, -r * 1.5, r * 1.3, r * 3.0);
-      }
-      ctx.clip();
-      this.traceTeardrop(ctx, 0, 0, r);
-      ctx.fillStyle = `rgba(56, 189, 248, ${(0.85 * alpha).toFixed(3)})`;
-      ctx.fill();
-      ctx.strokeStyle = `rgba(244, 114, 182, ${(0.9 * alpha).toFixed(3)})`;
-      ctx.lineWidth = 1.8;
+      ctx.arc(ring.x, ring.y, radius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 5. Splash & starburst particles
+    // 5. Splash & water-mist particles
     for (const p of this.particles) {
       const alpha = Math.max(0, Math.min(1, p.life / p.maxLife));
       ctx.globalAlpha = alpha;
@@ -583,21 +621,21 @@ export class CatchTheDropCanvasEngine {
     }
     ctx.globalAlpha = 1;
 
-    // 6. Fruit-Ninja glowing katana blade trail
-    if (this.bladeTrail.length >= 2) {
+    // 6. Signature Daily Drop Aqua-Mist hydro-ripple swipe arc
+    if (this.rippleTrail.length >= 2) {
       ctx.lineCap = "round";
-      for (let i = 1; i < this.bladeTrail.length; i += 1) {
-        const prev = this.bladeTrail[i - 1];
-        const curr = this.bladeTrail[i];
-        const progress = i / this.bladeTrail.length;
-        const fade = Math.max(0, 1 - curr.age / 0.19);
-        const w = progress * 10 * fade;
+      for (let i = 1; i < this.rippleTrail.length; i += 1) {
+        const prev = this.rippleTrail[i - 1];
+        const curr = this.rippleTrail[i];
+        const progress = i / this.rippleTrail.length;
+        const fade = Math.max(0, 1 - curr.age / 0.22);
+        const w = progress * 8.5 * fade;
         if (w <= 0.4) continue;
 
         ctx.save();
-        ctx.shadowColor = "rgba(244, 114, 182, 0.9)";
+        ctx.shadowColor = "rgba(56, 189, 248, 0.85)";
         ctx.shadowBlur = 12;
-        ctx.strokeStyle = `rgba(244, 114, 182, ${(0.55 * fade).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${(0.48 * fade).toFixed(3)})`;
         ctx.lineWidth = w * 2.0;
         ctx.beginPath();
         ctx.moveTo(prev.x, prev.y);
@@ -605,15 +643,24 @@ export class CatchTheDropCanvasEngine {
         ctx.stroke();
 
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = `rgba(255, 255, 255, ${(0.95 * fade).toFixed(3)})`;
-        ctx.lineWidth = w * 0.72;
+        ctx.strokeStyle = `rgba(224, 249, 255, ${(0.92 * fade).toFixed(3)})`;
+        ctx.lineWidth = w * 0.65;
         ctx.beginPath();
         ctx.moveTo(prev.x, prev.y);
         ctx.lineTo(curr.x, curr.y);
         ctx.stroke();
+
+        if (i % 3 === 0 && fade > 0.35) {
+          ctx.fillStyle = `rgba(103, 232, 249, ${(0.7 * fade).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(curr.x, curr.y + (i % 2 === 0 ? 5 : -5), 1.8 * fade, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
     }
+
+    ctx.restore();
   }
 
   private renderFixedGlass(ctx: CanvasRenderingContext2D): void {
@@ -627,7 +674,18 @@ export class CatchTheDropCanvasEngine {
     const leftBottom = left + w * 0.17;
     const rightBottom = left + w * 0.83;
 
-    // Soft radiant glow under fixed glass
+    // Danger-zone urgency pulse when untouched drop nears the rim
+    let urgency = 0;
+    if (this.isPlaying && !this.isPullingToGlass) {
+      const span = Math.max(1, this.glassTopY - this.spawnY);
+      const progress = Math.max(0, Math.min(1, (this.dropY - this.spawnY) / span));
+      if (progress > 0.72) {
+        urgency =
+          ((progress - 0.72) / 0.28) *
+          (0.65 + 0.35 * Math.abs(Math.sin(this.time * 16)));
+      }
+    }
+
     ctx.save();
     const glowGrad = ctx.createRadialGradient(
       this.glassCenterX,
@@ -638,9 +696,11 @@ export class CatchTheDropCanvasEngine {
       w * 0.62
     );
     if (this.glassMissFlash > 0.1) {
-      glowGrad.addColorStop(0, `rgba(251, 113, 133, ${(0.42 * this.glassMissFlash).toFixed(3)})`);
+      glowGrad.addColorStop(0, `rgba(251, 113, 133, ${(0.44 * this.glassMissFlash).toFixed(3)})`);
     } else if (this.glassCatchGlow > 0.1) {
-      glowGrad.addColorStop(0, "rgba(52, 211, 153, 0.38)");
+      glowGrad.addColorStop(0, "rgba(52, 211, 153, 0.40)");
+    } else if (urgency > 0.05) {
+      glowGrad.addColorStop(0, `rgba(251, 146, 60, ${(0.38 * urgency).toFixed(3)})`);
     } else {
       glowGrad.addColorStop(0, "rgba(34, 211, 238, 0.28)");
     }
@@ -660,7 +720,6 @@ export class CatchTheDropCanvasEngine {
       ctx.closePath();
     };
 
-    // Clipped animated cyan liquid inside fixed glass
     ctx.save();
     traceGlass();
     ctx.clip();
@@ -683,8 +742,8 @@ export class CatchTheDropCanvasEngine {
       const px = left + w * t;
       const py =
         surfaceY +
-        Math.sin(t * Math.PI * 2.2 + this.time * 3.2) * waveAmp +
-        Math.cos(t * Math.PI * 3.4 - this.time * 2.6) * (waveAmp * 0.35);
+        Math.sin(t * Math.PI * 2.2 + this.time * 3.4) * waveAmp +
+        Math.cos(t * Math.PI * 3.4 - this.time * 2.8) * (waveAmp * 0.35);
       ctx.lineTo(px, py);
     }
     ctx.lineTo(left + w + 8, bottomY + 8);
@@ -702,12 +761,11 @@ export class CatchTheDropCanvasEngine {
     ctx.fillStyle = liqGrad;
     ctx.fill();
 
-    // Surface meniscus shimmer
     ctx.beginPath();
     for (let i = 0; i <= steps; i += 1) {
       const t = i / steps;
       const px = left + w * t;
-      const py = surfaceY + Math.sin(t * Math.PI * 2.2 + this.time * 3.2) * waveAmp;
+      const py = surfaceY + Math.sin(t * Math.PI * 2.2 + this.time * 3.4) * waveAmp;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
@@ -715,7 +773,6 @@ export class CatchTheDropCanvasEngine {
     ctx.lineWidth = 2.4;
     ctx.stroke();
 
-    // Micro bubbles inside liquid
     ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
     for (let i = 0; i < 6; i += 1) {
       const bt = (this.time * 0.25 + i * 0.17) % 1;
@@ -729,27 +786,26 @@ export class CatchTheDropCanvasEngine {
     }
     ctx.restore();
 
-    // Outer glass rim & specular reflections
     const rimStroke =
       this.glassMissFlash > 0.1
         ? `rgba(251, 113, 133, ${(0.55 + this.glassMissFlash * 0.4).toFixed(3)})`
         : this.glassCatchGlow > 0.05
         ? `rgba(52, 211, 153, ${(0.55 + this.glassCatchGlow * 0.45).toFixed(3)})`
+        : urgency > 0.05
+        ? `rgba(251, 146, 60, ${(0.5 + urgency * 0.45).toFixed(3)})`
         : "rgba(255, 255, 255, 0.45)";
 
     traceGlass();
     ctx.strokeStyle = rimStroke;
-    ctx.lineWidth = 1.7 + this.glassCatchGlow * 1.1;
+    ctx.lineWidth = 1.7 + this.glassCatchGlow * 1.1 + urgency * 0.9;
     ctx.stroke();
 
-    // Top oval opening rim
     ctx.beginPath();
     ctx.ellipse(this.glassCenterX, topY + 1, (rightTop - leftTop) / 2, 5.5, 0, 0, Math.PI * 2);
     ctx.strokeStyle = rimStroke;
-    ctx.lineWidth = 1.5 + this.glassCatchGlow * 1.1;
+    ctx.lineWidth = 1.5 + this.glassCatchGlow * 1.1 + urgency * 0.9;
     ctx.stroke();
 
-    // Specular side highlights
     ctx.strokeStyle = "rgba(255,255,255,0.28)";
     ctx.lineWidth = 3.0;
     ctx.lineCap = "round";
@@ -773,7 +829,7 @@ export class CatchTheDropCanvasEngine {
     r: number
   ): void {
     ctx.save();
-    ctx.shadowColor = this.isDraggingToCatch
+    ctx.shadowColor = this.isPullingToGlass
       ? "rgba(52, 211, 153, 0.85)"
       : "rgba(56, 189, 248, 0.65)";
     ctx.shadowBlur = 18;
@@ -786,7 +842,7 @@ export class CatchTheDropCanvasEngine {
       cy,
       r * 1.35
     );
-    if (this.isDraggingToCatch) {
+    if (this.isPullingToGlass) {
       grad.addColorStop(0, "#ECFDF5");
       grad.addColorStop(0.55, "#34D399");
       grad.addColorStop(1, "#0284C7");
@@ -805,7 +861,6 @@ export class CatchTheDropCanvasEngine {
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    // Glossy specular highlight
     ctx.translate(cx - r * 0.28, cy + r * 0.12);
     ctx.rotate(-0.3);
     ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
