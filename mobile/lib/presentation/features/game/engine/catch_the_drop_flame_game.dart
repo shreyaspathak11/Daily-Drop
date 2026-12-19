@@ -100,6 +100,8 @@ class CatchTheDropFlameGame extends FlameGame {
   // Active drop physics
   bool _isPlaying = false;
   bool _isPaused = false;
+  bool _pendingSpawn = false;
+  double _pendingSpawnDuration = 8.5;
   double _dropX = 0;
   double _dropY = 0;
   double _fallSpeed = 48;
@@ -151,14 +153,23 @@ class CatchTheDropFlameGame extends FlameGame {
     _isPaused = paused;
   }
 
+  @override
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+    if (_pendingSpawn && size.x > 0 && size.y > 0) {
+      _pendingSpawn = false;
+      spawnDrop(durationSeconds: _pendingSpawnDuration);
+    }
+  }
+
   /// Spawns a fresh falling droplet at the top center for a new round.
   void spawnDrop({double durationSeconds = 8.5}) {
     if (size.x <= 0 || size.y <= 0) {
-      Future<void>.delayed(const Duration(milliseconds: 32), () {
-        if (isAttached) spawnDrop(durationSeconds: durationSeconds);
-      });
+      _pendingSpawn = true;
+      _pendingSpawnDuration = durationSeconds;
       return;
     }
+    _pendingSpawn = false;
     _isPlaying = true;
     _pointerDown = false;
     _isDraggingToCatch = false;

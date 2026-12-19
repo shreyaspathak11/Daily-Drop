@@ -214,7 +214,7 @@ export function CatchTheDropModal({
   onJumpToDrop,
 }: CatchTheDropModalProps) {
   const { data: gameData, isPending: gamePending } = useDailyGameQuery(open);
-  const submitScoreMutation = useSubmitGameScoreMutation();
+  const { mutateAsync: submitGameScore } = useSubmitGameScoreMutation();
 
   const [editionDate, setEditionDate] = useState(getTodayIstEditionDate());
   const [rounds, setRounds] = useState<GameRound[]>([]);
@@ -283,7 +283,7 @@ export function CatchTheDropModal({
       setStats(localUpdated);
 
       try {
-        const saved = await submitScoreMutation.mutateAsync({
+        const saved = await submitGameScore({
           editionDate: currentDate,
           score,
           totalRounds,
@@ -299,7 +299,7 @@ export function CatchTheDropModal({
         // Local stats already updated
       }
     },
-    [submitScoreMutation]
+    [submitGameScore]
   );
 
   const handleEngineOutcome = useCallback(
@@ -368,7 +368,11 @@ export function CatchTheDropModal({
     [finishGame]
   );
 
-  // Mount & run the persistent 60fps Canvas Physics Engine while modal is open
+  const handleEngineOutcomeRef = useRef(handleEngineOutcome);
+  handleEngineOutcomeRef.current = handleEngineOutcome;
+
+  // Mount & run the persistent 60fps Canvas Physics Engine ONCE per modal open
+  // (NEVER tear down on React state/phase re-renders!)
   useEffect(() => {
     if (!open) {
       if (autoAdvanceTimerRef.current !== null) {
@@ -384,7 +388,7 @@ export function CatchTheDropModal({
     if (!canvas) return;
 
     const engine = new CatchTheDropCanvasEngine(canvas, {
-      onRoundResolved: handleEngineOutcome,
+      onRoundResolved: (outcome) => handleEngineOutcomeRef.current(outcome),
       onDropMove: (pos) => {
         const pill = pillRef.current;
         if (!pill) return;
@@ -412,7 +416,7 @@ export function CatchTheDropModal({
       engine.destroy();
       engineRef.current = null;
     };
-  }, [open, handleEngineOutcome]);
+  }, [open]);
 
   // Hydrate game state from TanStack Query cache on open
   useEffect(() => {
@@ -638,7 +642,7 @@ export function CatchTheDropModal({
           <div
             ref={pillRef}
             className="pointer-events-none absolute inset-x-4 top-0 z-20 will-change-transform"
-            style={{ opacity: 0 }}
+            style={{ transform: "translate3d(0, 74px, 0)" }}
           >
             <div className="mx-auto max-w-[340px] rounded-2xl border border-sky-400/35 bg-[#0F1F3D]/80 px-4 py-2.5 text-center shadow-[0_10px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl">
               <p className="text-[9.5px] font-extrabold uppercase tracking-wider text-sky-300">
