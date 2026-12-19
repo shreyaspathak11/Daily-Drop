@@ -118,6 +118,77 @@ class _GlossyTeardropPainter extends CustomPainter {
       oldDelegate.state != state;
 }
 
+/// Storm Identity badge showing who the player is today (Dewdrop -> Hurricane).
+class StormIdentityPill extends StatelessWidget {
+  const StormIdentityPill({super.key, required this.rankInfo});
+
+  final DropRankProgress rankInfo;
+
+  static String journeyTagline(String rankId) => switch (rankId) {
+        'rainmaker' =>
+          'Your clouds are gathering — play daily to grow into a 🌀 Hurricane.',
+        'hailstorm' =>
+          'Serious storm momentum — keep playing daily to reach 🌀 Hurricane!',
+        'cloudburst' =>
+          'Almost apex power — one final daily surge unlocks 🌀 Hurricane!',
+        'hurricane' =>
+          'Apex storm unlocked — you rose all the way from 💧 Dewdrop to 🌀 Hurricane!',
+        _ =>
+          'Every 🌀 Hurricane starts as a single 💧 Dewdrop — play daily to grow your storm.',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = context.palette.isLight;
+    final isHurricane = rankInfo.current.id == 'hurricane';
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: SizeConfig.w(12),
+        vertical: SizeConfig.h(5),
+      ),
+      decoration: BoxDecoration(
+        color: isLight
+            ? const Color(0xFFE0F2FE)
+            : const Color(0xFF0EA5E9).withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: isLight
+              ? const Color(0xFF7DD3FC)
+              : const Color(0xFF38BDF8).withValues(alpha: 0.45),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${rankInfo.current.emoji} You\'re a ${rankInfo.current.name}',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: SizeConfig.sp(11.2),
+              fontWeight: FontWeight.w800,
+              color:
+                  isLight ? const Color(0xFF0369A1) : const Color(0xFFBAE6FD),
+            ),
+          ),
+          if (!isHurricane) ...[
+            SizedBox(width: SizeConfig.w(5)),
+            Text(
+              '→ 🌀 Hurricane',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: SizeConfig.sp(10.5),
+                fontWeight: FontWeight.w700,
+                color: isLight
+                    ? const Color(0xFF4F46E5)
+                    : const Color(0xFFA5B4FC),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Video-style single-track glowing white-dot rank bar across all 5 tiers:
 /// Dewdrop -> Rainmaker -> Hailstorm -> Cloudburst -> Hurricane.
 class VideoRankTrackBar extends StatelessWidget {
@@ -151,8 +222,8 @@ class VideoRankTrackBar extends StatelessWidget {
             ),
             Text(
               rankInfo.next != null
-                  ? '${rankInfo.xpToNext} XP → ${rankInfo.next!.name}'
-                  : '🌀 Max Rank',
+                  ? '${rankInfo.xpToNext} XP → ${rankInfo.next!.emoji} ${rankInfo.next!.name}'
+                  : '🌀 Apex Storm',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: SizeConfig.sp(10.5),
                 fontWeight: FontWeight.w600,
@@ -190,7 +261,7 @@ class VideoRankTrackBar extends StatelessWidget {
                         colors: [
                           Color(0xFF0EA5E9),
                           Color(0xFF38BDF8),
-                          Color(0xFF67E8F9),
+                          Color(0xFF818CF8),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(999),
@@ -231,39 +302,49 @@ class VideoRankTrackBar extends StatelessWidget {
             );
           },
         ),
-        SizeConfig.verticalSpacer(0.6),
+        SizeConfig.verticalSpacer(0.7),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: DropGameEngine.tiers.map((tier) {
             final isCurrent = tier.id == rankInfo.current.id;
+            final isApex = tier.id == 'hurricane';
             final reached = totalXp >= tier.minXp;
             return Flexible(
               child: Column(
                 children: [
                   Text(
+                    tier.emoji,
+                    style: TextStyle(fontSize: SizeConfig.sp(12.5)),
+                  ),
+                  SizedBox(height: SizeConfig.h(2)),
+                  Text(
                     tier.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: SizeConfig.sp(9.2),
+                      fontSize: SizeConfig.sp(9.0),
                       fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
                       color: isCurrent
                           ? (isLight
                               ? const Color(0xFF0284C7)
                               : const Color(0xFF67E8F9))
-                          : reached
+                          : isApex
                               ? (isLight
-                                  ? const Color(0xFF334155)
-                                  : Colors.white.withValues(alpha: 0.82))
-                              : (isLight
-                                  ? const Color(0xFF94A3B8)
-                                  : Colors.white.withValues(alpha: 0.40)),
+                                  ? const Color(0xFF4F46E5)
+                                  : const Color(0xFFA5B4FC))
+                              : reached
+                                  ? (isLight
+                                      ? const Color(0xFF334155)
+                                      : Colors.white.withValues(alpha: 0.82))
+                                  : (isLight
+                                      ? const Color(0xFF94A3B8)
+                                      : Colors.white.withValues(alpha: 0.40)),
                     ),
                   ),
                   Text(
                     '${tier.minXp}',
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: SizeConfig.sp(8.2),
+                      fontSize: SizeConfig.sp(8.0),
                       color: isLight
                           ? const Color(0xFF94A3B8)
                           : Colors.white.withValues(alpha: 0.36),

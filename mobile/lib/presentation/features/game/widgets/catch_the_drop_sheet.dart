@@ -494,7 +494,8 @@ class _CatchTheDropScreenState extends ConsumerState<CatchTheDropScreen> {
                     results: _results,
                     activeRoundIdx: _roundIdx,
                     isPlaying: _phase == _GamePhase.playing,
-                    rankName: gameState.rankInfo.current.name,
+                    rankName:
+                        '${gameState.rankInfo.current.emoji} ${gameState.rankInfo.current.name}',
                     onClose: () {
                       if (Navigator.of(context).canPop()) {
                         Navigator.of(context).pop();

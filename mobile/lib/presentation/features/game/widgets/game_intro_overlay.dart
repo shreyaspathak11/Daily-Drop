@@ -92,13 +92,30 @@ class _GameIntroOverlayState extends State<GameIntroOverlay> {
                         GameFrostedCard(
                           child: Column(
                             children: [
+                              StormIdentityPill(rankInfo: gameState.rankInfo),
+                              SizeConfig.verticalSpacer(0.9),
+                              Text(
+                                StormIdentityPill.journeyTagline(
+                                  gameState.rankInfo.current.id,
+                                ),
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: SizeConfig.sp(11.6),
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.4,
+                                  color: isLight
+                                      ? const Color(0xFF0369A1)
+                                      : const Color(0xFFBAE6FD),
+                                ),
+                              ),
+                              SizeConfig.verticalSpacer(0.8),
                               Text(
                                 'Pull real news drops down into the glass.\nSwipe across fake drops to pop & burst them!',
                                 textAlign: TextAlign.center,
                                 style: GoogleFonts.plusJakartaSans(
-                                  fontSize: SizeConfig.sp(12.6),
+                                  fontSize: SizeConfig.sp(12.2),
                                   fontWeight: FontWeight.w600,
-                                  height: 1.45,
+                                  height: 1.42,
                                   color: isLight
                                       ? const Color(0xFF334155)
                                       : Colors.white.withValues(alpha: 0.92),

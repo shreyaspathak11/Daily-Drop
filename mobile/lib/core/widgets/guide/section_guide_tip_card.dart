@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -44,7 +43,8 @@ class _SectionGuideTipCardState extends ConsumerState<SectionGuideTipCard> {
   void initState() {
     super.initState();
     final prefs = ref.read(sharedPrefsProvider);
-    _dismissed = prefs.getBool('$_sectionTipPrefix${widget.sectionKey}') ?? false;
+    _dismissed =
+        prefs.getBool('$_sectionTipPrefix${widget.sectionKey}') ?? false;
   }
 
   Future<void> _dismiss() async {
@@ -62,98 +62,66 @@ class _SectionGuideTipCardState extends ConsumerState<SectionGuideTipCard> {
     final palette = context.palette;
 
     return Container(
-      padding: EdgeInsets.all(SizeConfig.r(13)),
+      padding: EdgeInsets.symmetric(
+        horizontal: SizeConfig.w(13),
+        vertical: SizeConfig.h(11),
+      ),
       decoration: BoxDecoration(
-        color: palette.accentSoft,
-        borderRadius: BorderRadius.circular(SizeConfig.r(18)),
-        border: Border.all(color: palette.accentBorder),
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(SizeConfig.r(16)),
+        border: Border.all(color: palette.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: SizeConfig.r(30),
-            height: SizeConfig.r(30),
+            width: SizeConfig.r(26),
+            height: SizeConfig.r(26),
             decoration: BoxDecoration(
-              color: palette.accent.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(SizeConfig.r(10)),
+              color: palette.accentSoft,
+              shape: BoxShape.circle,
             ),
             child: Icon(
-              LucideIcons.compass,
-              size: SizeConfig.r(16),
+              LucideIcons.sparkles,
+              size: SizeConfig.r(13.5),
               color: palette.accent,
             ),
           ),
-          SizeConfig.horizontalSpacer(2.6),
+          SizedBox(width: SizeConfig.w(10)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.title,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: SizeConfig.sp(12.5),
-                          fontWeight: FontWeight.w700,
-                          color: palette.textPrimary,
-                        ),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: _dismiss,
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: SizeConfig.w(9),
-                          vertical: SizeConfig.h(4),
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.surface,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: palette.accentBorder),
-                        ),
-                        child: Text(
-                          'Got it',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: SizeConfig.sp(10.5),
-                            fontWeight: FontWeight.w700,
-                            color: palette.accent,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizeConfig.verticalSpacer(0.8),
-                for (final tip in widget.tips)
-                  Padding(
-                    padding: EdgeInsets.only(bottom: SizeConfig.h(3)),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '• ',
-                          style: TextStyle(
-                            fontSize: SizeConfig.sp(11.5),
-                            color: palette.accent,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            tip,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: SizeConfig.sp(11.5),
-                              height: 1.4,
-                              color: palette.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                Text(
+                  widget.title,
+                  style: AppFonts.label(
+                    size: SizeConfig.sp(12),
+                    weight: FontWeight.w700,
+                    color: palette.textPrimary,
                   ),
+                ),
+                SizedBox(height: SizeConfig.h(2)),
+                Text(
+                  widget.tips.join(' '),
+                  style: AppFonts.body(
+                    size: SizeConfig.sp(11.3),
+                    height: 1.4,
+                    color: palette.textMuted,
+                  ),
+                ),
               ],
+            ),
+          ),
+          SizedBox(width: SizeConfig.w(6)),
+          GestureDetector(
+            onTap: _dismiss,
+            child: Padding(
+              padding: EdgeInsets.all(SizeConfig.r(4)),
+              child: Icon(
+                LucideIcons.x,
+                size: SizeConfig.r(15),
+                color: palette.textMuted,
+              ),
             ),
           ),
         ],

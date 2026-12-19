@@ -156,10 +156,26 @@ class _GameVictoryOverlayState extends State<GameVictoryOverlay> {
                             ),
                           ),
                         ),
-                        SizeConfig.verticalSpacer(1.4),
+                        SizeConfig.verticalSpacer(1.2),
+                        StormIdentityPill(rankInfo: gameState.rankInfo),
+                        SizeConfig.verticalSpacer(1.0),
                         VideoRankTrackBar(
                           rankInfo: gameState.rankInfo,
                           totalXp: gameState.stats.totalXp,
+                        ),
+                        SizeConfig.verticalSpacer(0.7),
+                        Text(
+                          StormIdentityPill.journeyTagline(
+                            gameState.rankInfo.current.id,
+                          ),
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: SizeConfig.sp(10.6),
+                            fontWeight: FontWeight.w600,
+                            color: isLight
+                                ? const Color(0xFF0369A1)
+                                : const Color(0xFFBAE6FD),
+                          ),
                         ),
                         if (gameState.stats.missedDaysPenalty > 0) ...[
                           SizeConfig.verticalSpacer(0.6),

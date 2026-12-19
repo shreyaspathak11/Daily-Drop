@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -48,12 +49,17 @@ class ShortReelPage extends StatefulWidget {
 
 class _ShortReelPageState extends State<ShortReelPage>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _doubleTapController;
+  late final AnimationController _tapBurstController;
+  bool _burstIsDislike = false;
+  int _tapCount = 0;
+  DateTime? _lastTapTime;
+  Offset? _lastTapPos;
+  Timer? _tapCommitTimer;
 
   @override
   void initState() {
     super.initState();
-    _doubleTapController = AnimationController(
+    _tapBurstController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 720),
     );
@@ -61,20 +67,60 @@ class _ShortReelPageState extends State<ShortReelPage>
 
   @override
   void dispose() {
-    _doubleTapController.dispose();
+    _tapCommitTimer?.cancel();
+    _tapBurstController.dispose();
     super.dispose();
   }
 
-  void _handleDoubleTapLike() {
-    MotionCurves.impactLight();
-    _doubleTapController.forward(from: 0);
+  void _triggerTapReaction({required bool isDislike}) {
+    if (isDislike) {
+      MotionCurves.tapTick();
+    } else {
+      MotionCurves.impactLight();
+    }
+    setState(() => _burstIsDislike = isDislike);
+    _tapBurstController.forward(from: 0);
 
-    // Instagram behavior: double-tap likes (👍) if not already liked, never unlikes
-    final alreadyLiked = widget.drop.reactions.any(
-      (r) => r.emoji == '👍' && r.reactedByMe,
+    final emoji = isDislike ? '👎' : '👍';
+    final alreadySet = widget.drop.reactions.any(
+      (r) => r.emoji == emoji && r.reactedByMe,
     );
-    if (!alreadyLiked) {
-      widget.onToggleReaction('👍');
+    if (!alreadySet) {
+      widget.onToggleReaction(emoji);
+    }
+  }
+
+  void _handleCardTapUp(TapUpDetails details) {
+    final now = DateTime.now();
+    final pos = details.globalPosition;
+    final withinWindow = _lastTapTime != null &&
+        _lastTapPos != null &&
+        now.difference(_lastTapTime!).inMilliseconds < 320 &&
+        (pos - _lastTapPos!).distance < 42;
+
+    _tapCount = withinWindow ? _tapCount + 1 : 1;
+    _lastTapTime = now;
+    _lastTapPos = pos;
+
+    _tapCommitTimer?.cancel();
+    _tapCommitTimer = null;
+
+    if (_tapCount >= 3) {
+      _tapCount = 0;
+      _lastTapTime = null;
+      _lastTapPos = null;
+      _triggerTapReaction(isDislike: true);
+      return;
+    }
+
+    if (_tapCount == 2) {
+      _tapCommitTimer = Timer(const Duration(milliseconds: 240), () {
+        if (!mounted) return;
+        _tapCount = 0;
+        _lastTapTime = null;
+        _lastTapPos = null;
+        _triggerTapReaction(isDislike: false);
+      });
     }
   }
 
@@ -183,11 +229,11 @@ class _ShortReelPageState extends State<ShortReelPage>
       color: palette.background,
       child: Column(
         children: [
-          // 1 & 2. DOUBLE-TAP AREA (Hero Media + 3-Point Editorial Body) -> Double tap = Like (👍)
+          // 1 & 2. MULTI-TAP AREA: Double-Tap = Like (👍), Triple-Tap = Dislike (👎)
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onDoubleTap: _handleDoubleTapLike,
+              onTapUp: _handleCardTapUp,
               child: Column(
                 children: [
                   // 1. FULL-BLEED EDGE-TO-EDGE PARALLAX HERO MEDIA (isolated GPU Transform, zero card rebuilds)
@@ -233,12 +279,12 @@ class _ShortReelPageState extends State<ShortReelPage>
                             ),
                           ),
 
-                          // Instagram-style Double-Tap Like (👍) Pop Burst
+                          // Double-Tap Like (👍) / Triple-Tap Dislike (👎) Pop Burst
                           IgnorePointer(
                             child: AnimatedBuilder(
-                              animation: _doubleTapController,
+                              animation: _tapBurstController,
                               builder: (context, _) {
-                                final t = _doubleTapController.value;
+                                final t = _tapBurstController.value;
                                 if (t <= 0 || t >= 1) {
                                   return const SizedBox.shrink();
                                 }
@@ -258,13 +304,20 @@ class _ShortReelPageState extends State<ShortReelPage>
                                     : t > 0.68
                                         ? (1.0 - (t - 0.68) / 0.32)
                                         : 1.0;
-                                final rot = t < 0.35
-                                    ? -0.22 * math.sin(t / 0.35 * math.pi)
-                                    : 0.0;
-                                final ringScale =
-                                    0.55 + 1.15 * Curves.easeOutCubic.transform(t);
+                                final rot = _burstIsDislike
+                                    ? math.sin(t * math.pi * 4.0) *
+                                        0.16 *
+                                        (1.0 - t)
+                                    : (t < 0.35
+                                        ? -0.22 * math.sin(t / 0.35 * math.pi)
+                                        : 0.0);
+                                final ringScale = 0.55 +
+                                    1.15 * Curves.easeOutCubic.transform(t);
                                 final ringOpacity =
                                     (1.0 - t).clamp(0.0, 1.0) * 0.85;
+                                final ringColor = _burstIsDislike
+                                    ? const Color(0xFFFB7185)
+                                    : const Color(0xFF38BDF8);
 
                                 return Center(
                                   child: Stack(
@@ -280,7 +333,7 @@ class _ShortReelPageState extends State<ShortReelPage>
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
                                               border: Border.all(
-                                                color: const Color(0xFF38BDF8),
+                                                color: ringColor,
                                                 width: 3,
                                               ),
                                             ),
@@ -291,22 +344,29 @@ class _ShortReelPageState extends State<ShortReelPage>
                                         opacity: opacity.clamp(0.0, 1.0),
                                         child: Transform.translate(
                                           offset: Offset(
-                                            0,
+                                            _burstIsDislike
+                                                ? math.sin(t * math.pi * 4.0) *
+                                                    7.0 *
+                                                    (1.0 - t)
+                                                : 0,
                                             t > 0.68
-                                                ? -18 * ((t - 0.68) / 0.32)
+                                                ? (_burstIsDislike ? 14 : -18) *
+                                                    ((t - 0.68) / 0.32)
                                                 : 0,
                                           ),
                                           child: Transform.rotate(
                                             angle: rot,
                                             child: Transform.scale(
                                               scale: scale,
-                                              child: const Text(
-                                                '👍',
+                                              child: Text(
+                                                _burstIsDislike ? '👎' : '👍',
                                                 style: TextStyle(
                                                   fontSize: 66,
                                                   shadows: [
                                                     Shadow(
-                                                      color: Color(0xAA0EA5E9),
+                                                      color: ringColor
+                                                          .withValues(
+                                                              alpha: 0.68),
                                                       blurRadius: 24,
                                                     ),
                                                   ],

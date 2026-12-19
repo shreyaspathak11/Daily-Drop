@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Compass, X } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
 
 import { usePreferences } from "@/components/settings/preferences-provider";
 
@@ -34,6 +34,7 @@ export function SectionGuideTip({
 }: SectionGuideTipProps) {
   const { preferences } = usePreferences();
   const isLight = preferences.theme === "light";
+  const isAmoled = preferences.theme === "amoled";
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -59,52 +60,48 @@ export function SectionGuideTip({
 
   return (
     <div
-      className={`rounded-2xl border p-3.5 transition ${
+      className={`relative overflow-hidden rounded-2xl border px-3.5 py-3 transition ${
         isLight
-          ? "border-indigo-200/80 bg-indigo-50/70 text-slate-800"
-          : "border-cyan-400/25 bg-cyan-500/10 text-slate-100"
+          ? "border-slate-200/90 bg-white text-slate-800 shadow-sm"
+          : isAmoled
+          ? "border-white/10 bg-[#0B0E17] text-slate-100"
+          : "border-white/10 bg-[#0F182D]/90 text-slate-100"
       }`}
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-start gap-2.5">
           <span
-            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
+            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
               isLight
-                ? "bg-indigo-100 text-indigo-600"
-                : "bg-cyan-400/20 text-cyan-300"
+                ? "bg-indigo-50 text-indigo-600"
+                : "bg-sky-500/15 text-sky-300"
             }`}
           >
-            <Compass className="h-4 w-4" />
+            <Sparkles className="h-3.5 w-3.5" />
           </span>
           <div className="min-w-0">
             <p className="text-xs font-bold tracking-tight">{title}</p>
-            <ul
-              className={`mt-1 space-y-1 text-[11.5px] leading-relaxed ${
-                isLight ? "text-slate-600" : "text-slate-300"
+            <p
+              className={`mt-0.5 text-[11.5px] leading-relaxed ${
+                isLight ? "text-slate-500" : "text-slate-400"
               }`}
             >
-              {tips.map((tip) => (
-                <li key={tip} className="flex items-start gap-1.5">
-                  <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-current opacity-60" />
-                  <span>{tip}</span>
-                </li>
-              ))}
-            </ul>
+              {tips.join(" ")}
+            </p>
           </div>
         </div>
 
         <button
           type="button"
           onClick={handleDismiss}
-          aria-label="Dismiss section tip"
-          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition ${
+          aria-label="Dismiss tip"
+          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition ${
             isLight
-              ? "border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-100"
-              : "border-cyan-400/30 bg-[#0D1629] text-cyan-200 hover:bg-cyan-500/20"
+              ? "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              : "text-slate-500 hover:bg-white/10 hover:text-slate-200"
           }`}
         >
-          <span>Got it</span>
-          <X className="h-3 w-3" />
+          <X className="h-3.5 w-3.5" />
         </button>
       </div>
     </div>

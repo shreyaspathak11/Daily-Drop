@@ -616,6 +616,33 @@ html[data-theme="amoled"] body {
   animation: ddDoubleTapPop 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes ddTripleTapDislike {
+  0% {
+    opacity: 0;
+    transform: scale(0.35) translateX(0);
+  }
+  24% {
+    opacity: 1;
+    transform: scale(1.18) translateX(-6px) rotate(-10deg);
+  }
+  44% {
+    opacity: 1;
+    transform: scale(1.06) translateX(6px) rotate(8deg);
+  }
+  64% {
+    opacity: 0.96;
+    transform: scale(1) translateX(-3px) rotate(-3deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9) translateY(14px);
+  }
+}
+
+.animate-dd-triple-tap {
+  animation: ddTripleTapDislike 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-dd-react-useful,
   .animate-dd-react-insightful,

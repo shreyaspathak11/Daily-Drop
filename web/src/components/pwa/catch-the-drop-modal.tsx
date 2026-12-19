@@ -50,6 +50,21 @@ const LOCAL_PROGRESS_KEY = "dd_catch_drop_progress_v2";
 const TUTORIAL_SEEN_KEY = "dd_game_tutorial_seen_v1";
 const FEEDBACK_AUTO_ADVANCE_MS = 900;
 
+function getStormJourneyLine(rankId: string): string {
+  switch (rankId) {
+    case "rainmaker":
+      return "Your clouds are gathering — play daily to grow into a 🌀 Hurricane.";
+    case "hailstorm":
+      return "Serious storm momentum — keep playing daily to reach 🌀 Hurricane!";
+    case "cloudburst":
+      return "Almost apex power — one final daily surge unlocks 🌀 Hurricane!";
+    case "hurricane":
+      return "Apex storm unlocked — you rose all the way from 💧 Dewdrop to 🌀 Hurricane!";
+    default:
+      return "Every 🌀 Hurricane starts as a single 💧 Dewdrop — play daily to grow your storm.";
+  }
+}
+
 function durationForRound(index: number): number {
   return Math.max(4.7, Math.min(6.0, 6.0 - index * 0.24));
 }
@@ -800,7 +815,7 @@ export function CatchTheDropModal({
                 isLight ? "text-slate-800" : "text-slate-100"
               }`}
             >
-              {rankInfo.current.name}
+              {rankInfo.current.emoji} {rankInfo.current.name}
             </span>
           </div>
 
@@ -895,10 +910,32 @@ export function CatchTheDropModal({
             ) : (
               <>
                 <div className={`rounded-[26px] border p-5 text-center backdrop-blur-xl ${cardSurfaceClass}`}>
+                  {/* Player Storm Identity Pill: Dewdrop -> Hurricane */}
+                  <div className="mb-2.5 flex items-center justify-center">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold tracking-tight ${
+                        isLight
+                          ? "border-sky-200 bg-sky-50 text-sky-800"
+                          : "border-cyan-400/35 bg-cyan-500/15 text-cyan-200"
+                      }`}
+                    >
+                      <span>
+                        {rankInfo.current.emoji} You&apos;re a{" "}
+                        {rankInfo.current.name}
+                      </span>
+                      {rankInfo.current.id !== "hurricane" && (
+                        <span className={subtleTextClass}>→ 🌀 Hurricane</span>
+                      )}
+                    </span>
+                  </div>
+
                   <h2 className="text-xl font-extrabold tracking-tight">
                     Catch the Drop
                   </h2>
-                  <p className={`mt-1.5 text-xs leading-relaxed ${mutedTextClass}`}>
+                  <p className={`mt-1 text-[11.5px] font-medium leading-relaxed ${mutedTextClass}`}>
+                    {getStormJourneyLine(rankInfo.current.id)}
+                  </p>
+                  <p className={`mt-2 text-xs leading-relaxed ${mutedTextClass}`}>
                     <strong>Pull Down ↓</strong> into the glass for{" "}
                     <span className={isLight ? "font-bold text-emerald-700" : "text-emerald-300"}>
                       Real News
@@ -938,7 +975,7 @@ export function CatchTheDropModal({
                     </span>
                   </div>
 
-                  {/* Single-Track Rank Bar */}
+                  {/* Single-Track Storm Evolution Bar */}
                   <div className="mt-4">
                     <div className={`flex items-center justify-between text-[11px] font-bold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
                       <span>
@@ -947,8 +984,8 @@ export function CatchTheDropModal({
                       </span>
                       <span className={subtleTextClass}>
                         {rankInfo.next
-                          ? `${rankInfo.xpToNext} XP → ${rankInfo.next.name}`
-                          : "🌀 Max Rank"}
+                          ? `${rankInfo.xpToNext} XP → ${rankInfo.next.emoji} ${rankInfo.next.name}`
+                          : "🌀 Apex Storm"}
                       </span>
                     </div>
                     <div
@@ -957,25 +994,34 @@ export function CatchTheDropModal({
                       }`}
                     >
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-300 shadow-[0_0_10px_rgba(56,189,248,0.65)] transition-all duration-500"
+                        className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-indigo-400 shadow-[0_0_10px_rgba(56,189,248,0.65)] transition-all duration-500"
                         style={{ width: `${rankInfo.overallProgressPct}%` }}
                       />
                     </div>
-                    <div className={`mt-2 flex items-center justify-between text-[9.5px] font-medium ${subtleTextClass}`}>
-                      {DROP_RANK_TIERS.map((tier) => (
-                        <span
-                          key={tier.id}
-                          className={
-                            tier.id === rankInfo.current.id
-                              ? isLight
-                                ? "font-bold text-sky-700"
-                                : "font-bold text-cyan-200"
-                              : ""
-                          }
-                        >
-                          {tier.name}
-                        </span>
-                      ))}
+                    <div className={`mt-2 grid grid-cols-5 gap-1 text-[9px] font-medium ${subtleTextClass}`}>
+                      {DROP_RANK_TIERS.map((tier) => {
+                        const isCurrent = tier.id === rankInfo.current.id;
+                        const isApex = tier.id === "hurricane";
+                        return (
+                          <div
+                            key={tier.id}
+                            className={`flex flex-col items-center leading-tight ${
+                              isCurrent
+                                ? isLight
+                                  ? "font-extrabold text-sky-700"
+                                  : "font-extrabold text-cyan-200"
+                                : isApex
+                                ? isLight
+                                  ? "font-semibold text-indigo-600"
+                                  : "font-semibold text-indigo-300"
+                                : ""
+                            }`}
+                          >
+                            <span className="text-xs">{tier.emoji}</span>
+                            <span className="mt-0.5 truncate">{tier.name}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -1086,28 +1132,35 @@ export function CatchTheDropModal({
                       />
                     </div>
                   </div>
-                  <div className={`mt-2 flex items-center justify-between text-[9.5px] font-semibold ${subtleTextClass}`}>
-                    {DROP_RANK_TIERS.map((tier) => (
-                      <span
-                        key={tier.id}
-                        className={
-                          tier.id === rankInfo.current.id
-                            ? isLight
-                              ? "font-extrabold text-slate-900"
-                              : "font-extrabold text-white"
-                            : ""
-                        }
-                      >
-                        {tier.name}
-                      </span>
-                    ))}
+                  <div className={`mt-2 grid grid-cols-5 gap-1 text-[9px] font-semibold ${subtleTextClass}`}>
+                    {DROP_RANK_TIERS.map((tier) => {
+                      const isCurrent = tier.id === rankInfo.current.id;
+                      const isApex = tier.id === "hurricane";
+                      return (
+                        <div
+                          key={tier.id}
+                          className={`flex flex-col items-center leading-tight ${
+                            isCurrent
+                              ? isLight
+                                ? "font-extrabold text-slate-900"
+                                : "font-extrabold text-white"
+                              : isApex
+                              ? isLight
+                                ? "text-indigo-600"
+                                : "text-indigo-300"
+                              : ""
+                          }`}
+                        >
+                          <span className="text-xs">{tier.emoji}</span>
+                          <span className="mt-0.5 truncate">{tier.name}</span>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <p className={`mt-1.5 font-mono text-[10px] ${mutedTextClass}`}>
-                    {rankInfo.current.emoji} {rankInfo.current.name} ·{" "}
-                    {stats.totalXp} XP
-                    {rankInfo.next
-                      ? ` · ${rankInfo.xpToNext} XP to ${rankInfo.next.name}`
-                      : " · Max Rank!"}
+                  <p className={`mt-2 text-[11px] font-medium ${mutedTextClass}`}>
+                    {rankInfo.current.id === "hurricane"
+                      ? "🌀 Apex Hurricane — keep playing daily to defend your throne!"
+                      : `${rankInfo.current.emoji} ${rankInfo.current.name} (${stats.totalXp} XP) · Play daily to grow toward 🌀 Hurricane!`}
                   </p>
                 </div>
 

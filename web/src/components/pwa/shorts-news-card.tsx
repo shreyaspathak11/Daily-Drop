@@ -94,66 +94,91 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
   const [coverFailed, setCoverFailed] = useState(false);
   const [sharedFeedback, setSharedFeedback] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
-  const [doubleTapBurstKey, setDoubleTapBurstKey] = useState(0);
-  const [showDoubleTapBurst, setShowDoubleTapBurst] = useState(false);
-  const doubleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(
-    null
-  );
+  const [tapBurst, setTapBurst] = useState<{
+    key: number;
+    kind: "like" | "dislike";
+  } | null>(null);
+  const tapBurstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tapCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tapTrackerRef = useRef<{
+    count: number;
+    time: number;
+    x: number;
+    y: number;
+  }>({ count: 0, time: 0, x: 0, y: 0 });
+  const lastTouchHandledAtRef = useRef<number>(0);
 
   useEffect(() => {
     return () => {
-      if (doubleTapTimerRef.current) {
-        clearTimeout(doubleTapTimerRef.current);
-      }
+      if (tapBurstTimerRef.current) clearTimeout(tapBurstTimerRef.current);
+      if (tapCommitTimerRef.current) clearTimeout(tapCommitTimerRef.current);
     };
   }, []);
 
-  const triggerDoubleTapLike = () => {
-    setDoubleTapBurstKey((k) => k + 1);
-    setShowDoubleTapBurst(true);
-    if (doubleTapTimerRef.current) {
-      clearTimeout(doubleTapTimerRef.current);
-    }
-    doubleTapTimerRef.current = setTimeout(() => {
-      setShowDoubleTapBurst(false);
-    }, 760);
+  const triggerGestureReaction = (kind: "like" | "dislike") => {
+    setTapBurst((prev) => ({ key: (prev?.key ?? 0) + 1, kind }));
+    if (tapBurstTimerRef.current) clearTimeout(tapBurstTimerRef.current);
+    tapBurstTimerRef.current = setTimeout(() => setTapBurst(null), 760);
 
-    // Instagram behavior: double-tap likes (👍) if not already liked, never unlikes
-    const alreadyLiked = drop.reactions.some(
-      (r) => r.emoji === "👍" && r.reactedByMe
+    const targetEmoji: ReactionEmoji = kind === "like" ? "👍" : "👎";
+    const alreadySet = drop.reactions.some(
+      (r) => r.emoji === targetEmoji && r.reactedByMe
     );
-    if (!alreadyLiked) {
-      onToggleReaction(drop.id, "👍");
+    if (!alreadySet) {
+      onToggleReaction(drop.id, targetEmoji);
     }
   };
 
-  const handleTouchEndForDoubleTap = (
-    event: React.TouchEvent<HTMLDivElement>
-  ) => {
+  const registerCardTap = (clientX: number, clientY: number) => {
+    const now = Date.now();
+    const prev = tapTrackerRef.current;
+    const withinWindow =
+      now - prev.time < 320 && Math.hypot(clientX - prev.x, clientY - prev.y) < 38;
+    const nextCount = withinWindow ? prev.count + 1 : 1;
+
+    tapTrackerRef.current = {
+      count: nextCount,
+      time: now,
+      x: clientX,
+      y: clientY,
+    };
+
+    if (tapCommitTimerRef.current) {
+      clearTimeout(tapCommitTimerRef.current);
+      tapCommitTimerRef.current = null;
+    }
+
+    if (nextCount >= 3) {
+      tapTrackerRef.current = { count: 0, time: 0, x: 0, y: 0 };
+      triggerGestureReaction("dislike");
+      return;
+    }
+
+    if (nextCount === 2) {
+      // Brief pause so a 3rd tap upgrades cleanly into Triple-Tap Dislike (👎)
+      tapCommitTimerRef.current = setTimeout(() => {
+        tapCommitTimerRef.current = null;
+        tapTrackerRef.current = { count: 0, time: 0, x: 0, y: 0 };
+        triggerGestureReaction("like");
+      }, 240);
+    }
+  };
+
+  const handleTouchEndGesture = (event: React.TouchEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
     if (target?.closest("button, a, [role='button']")) return;
     const touch = event.changedTouches[0];
     if (!touch) return;
-
-    const now = Date.now();
-    const prev = lastTapRef.current;
-    if (
-      prev &&
-      now - prev.time < 300 &&
-      Math.hypot(touch.clientX - prev.x, touch.clientY - prev.y) < 32
-    ) {
-      lastTapRef.current = null;
-      triggerDoubleTapLike();
-    } else {
-      lastTapRef.current = { time: now, x: touch.clientX, y: touch.clientY };
-    }
+    lastTouchHandledAtRef.current = Date.now();
+    registerCardTap(touch.clientX, touch.clientY);
   };
 
-  const handleMouseDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+  const handleClickGesture = (event: React.MouseEvent<HTMLDivElement>) => {
+    // Avoid double-counting synthesized mouse click right after touch end
+    if (Date.now() - lastTouchHandledAtRef.current < 500) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest("button, a, [role='button']")) return;
-    triggerDoubleTapLike();
+    registerCardTap(event.clientX, event.clientY);
   };
 
   const bookmarked = isBookmarked(drop.id);
@@ -235,8 +260,8 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
       className="flex h-full w-full shrink-0 snap-start snap-always flex-col"
     >
       <article
-        onDoubleClick={handleMouseDoubleClick}
-        onTouchEnd={handleTouchEndForDoubleTap}
+        onClick={handleClickGesture}
+        onTouchEnd={handleTouchEndGesture}
         className={`relative flex h-full w-full flex-col overflow-hidden transition-colors select-none ${
           isLight
             ? "bg-white text-slate-900"
@@ -319,16 +344,28 @@ export const ShortsNewsCard = memo(function ShortsNewsCard({
             </Link>
           )}
 
-          {/* Instagram-style Double-Tap Like Pop Burst */}
-          {showDoubleTapBurst && (
+          {/* Double-Tap Like (👍) / Triple-Tap Dislike (👎) Pop Burst */}
+          {tapBurst && (
             <div
-              key={doubleTapBurstKey}
+              key={tapBurst.key}
               aria-hidden
               className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
             >
-              <span className="animate-dd-react-ring absolute h-24 w-24 rounded-full border-[3px] border-cyan-300/90" />
-              <span className="animate-dd-double-tap text-[72px] leading-none drop-shadow-[0_12px_28px_rgba(14,165,233,0.65)]">
-                👍
+              <span
+                className={`animate-dd-react-ring absolute h-24 w-24 rounded-full border-[3px] ${
+                  tapBurst.kind === "like"
+                    ? "border-cyan-300/90"
+                    : "border-rose-400/90"
+                }`}
+              />
+              <span
+                className={`text-[70px] leading-none ${
+                  tapBurst.kind === "like"
+                    ? "animate-dd-double-tap drop-shadow-[0_12px_28px_rgba(14,165,233,0.65)]"
+                    : "animate-dd-triple-tap drop-shadow-[0_12px_28px_rgba(244,63,94,0.6)]"
+                }`}
+              >
+                {tapBurst.kind === "like" ? "👍" : "👎"}
               </span>
             </div>
           )}
